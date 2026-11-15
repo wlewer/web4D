@@ -218,3 +218,38 @@ web4D/
 - **降级不致死**：`attachNative4D` 失败不再冒泡到 boot 的 catch（那样会弹致命错误框、`viewerReady` 不置位），改为 catch 后记 `native4dError`，状态栏显示「就绪（静态基准）· 原生 4D 未挂载：…」，静态模型仍可看。
 
 **复核结果**：`time4d` 透传链完整（`gaussian_renderer.ts:305` 每帧 `pc.getTime4D()` → `dispatchModel` → `packTime4D` → 16B flush）；shader 门控 `w < gate_threshold` 的 early return 与上游 `opacity < 0.02 return` 先例一致（`preprocess.wgsl:439-441`），不会破坏 sorter；`gateThreshold` 默认 0.02 与上游阈值对齐。
+
+### 2026-11-15 · v0.9.2 倒立真因（校正矩阵写成单位阵）+ 模型朝向旋转工具 + Gitee 仓库
+
+**倒立真因：不是坐标系数据错，是校正矩阵写错**
+
+五步取证：
+1. `wedding_settings.json`：`camera.position [0,1.5,6] → target [0,1,0]`、fov 50 → 标准 Y-up，与火箭一致；
+2. `render_onnx_preview.py` 标准 Y-up 投影 → **正立**（裙摆朝下、花艺在两侧）→ 数据没问题；
+3. 同数据 `--model-opencv`（diag(1,-1,-1)）→ 裙摆翻上、人物倒挂 → **与用户截图结构一致**；
+4. `grep -c getGaussianModels renderer/gaussian_renderer.ts` = **0** → `app.renderer` 是 `GaussianRenderer`，旧 A 分支（GaussianModel）**恒空**；
+5. `grep GaussianModel onnx-manager.ts` = **空** → ONNX 走 DynamicPointCloud，从不创建 GaussianModel → 引擎那层 `diag(1,-1,-1)` 在 ONNX 路径**根本不参与**。
+
+配合 `point_cloud.ts:59-64`（`pc.transform` 初值 = identity）→ **旧 `FIX_TABLE.auto.mat` 写的是 identity，等于把 identity 再写一遍**。日志照打「已应用」，画面纹丝不动。火箭/婚礼一直倒立都是这个原因。
+
+**修法**
+- `mat` 语义订正：直接写进 `pc.transform` 的最终矩阵，不再乘引擎 D。
+- `auto` 改为 `diag(1,-1,1)`（纯上下镜像，抵消引擎多翻的一次 Y，人物仍正面）；`diag(1,-1,-1)` 保留为 `rotx180`（画面正立但从背面看）。
+- 不再经 `getModels()`（返回 ModelInfo，剥掉了 pointCloud）→ 改用 `getFullModels()` 拿 `entry.pointCloud`，并在 `attachNative4D` 拿到 pc 的当帧就应用。
+- 加 `fixApplied` 标志：只应用一次，避免 60/600/2000ms 重试冲掉用户手动旋转。
+
+**新增旋转工具**（侧栏「模型朝向」）
+- 预设 `原样 / X180 / Y180 / Z180` 一键命中；三轴 ±90° 微调（左乘 = 绕世界轴）；复位；实时角度行。
+- 自研 4×4 列主序乘法 `mul4` + `axisRotation`，不引依赖。
+- 诊断接口 `__web4dDumpTransforms()` / `__web4dSetPreset('x180')`；就绪时自动 dump 一次。
+  **dump 打印的是渲染器每帧真正读到的 transform，不是"以为写进去的值"** —— 这是朝向问题最快的证据。
+
+**验证**
+- `verify/check-rotation-math.mjs` 15 项全过，含「X+90°×4 = identity」「预设正交性」「auto 只取反 Y」，以及**阴性对照**（故意用行主序乘法必须与列主序结果不同，否则测试无区分力）。
+- `render_onnx_preview.py` 加 `--gain`（密集场景默认 0.32 会过曝成白块，婚礼用 0.06~0.12）与无输入 ONNX 支持（native4d 把 time 烘成常量）。
+
+**Gitee 仓库（https://gitee.com/kk357924266/web4D）**
+- 本地初始化 git → `git reset origin/master`（远端已有 Initial commit + Apache-2.0 LICENSE，保留历史）→ 提交 `742263f`。
+- **301 文件 / 3.7 MB**（原目录 4.3 GB）。边界：只提交源码/配置/文档/脚本；排除 `node_modules`、`dist`、`.venv`、所有 `*.onnx|npz|bin|ply|webm|mp4|wasm`、`vendors/*/`、`4dv-local/`、`gracia-local/`、`4D-Video-Demo/`、`verify` 截图与中间产物、`.workbuddy/`。
+- README 重写：两条主线、快速启动、**从仓库重建资产的三条命令**、开源合规红线表、仓库结构、验证、已知限制。
+- push 失败：Gitee 存的 OAuth token 过期（403），需本地更新凭据后 `git push -u origin master`。

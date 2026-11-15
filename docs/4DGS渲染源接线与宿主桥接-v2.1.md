@@ -488,3 +488,80 @@ FreeTimeGS 路线的逐点运动模型 `pos(t)=pos0+motion·(t−muT)` + 时间�
 真正的"动"应该来自**相机运动**（`settings.json` 的 `cameraAnim` 样条关键帧
 `[-251,40,48] → [0,40,270] → [0,40,260] → [250,40,48]`），而不是模型自身位移。
 当前自动环绕是匀速绕 Y 轴，方向对、节奏与原厂不同；复刻样条关键帧是下一步 P1。
+
+## 12. v2.6 · 婚礼资产倒立真因：校正矩阵写成了单位阵（等于没修）
+
+### 12.1 现象
+
+`:3001/?model=wedding4d` 婚礼场景整体上下颠倒：花墙在上、新人头朝下悬在中间。
+同一份 ONNX 用离线标准针孔投影渲出来却是正立的 —— 说明**数据没错，是渲染端的朝向没被纠正**。
+
+### 12.2 取证链（五步，全部可复现）
+
+| # | 手段 | 结果 |
+|---|---|---|
+| 1 | 读 4DV 原厂 `wedding_settings.json` | `camera.position [0,1.5,6] → target [0,1,0]`、`fov 50`：相机在 y=1.5 平视 y=1，**标准 Y-up**，与火箭一致 |
+| 2 | `verify/render_onnx_preview.py`（标准 Y-up 针孔，引擎同款机位） | **正立**：新娘居中、裙摆向下垂、花艺在两侧 → 数据是 Y-up，无异常 |
+| 3 | 同上一份数据，加 `--model-opencv`（`pos=(x,-y,-z)` = diag(1,-1,-1)） | 裙摆翻到上方、人物倒挂 → **与用户截图结构一致** |
+| 4 | `grep -c getGaussianModels renderer/gaussian_renderer.ts` | **0** —— `app.renderer` 是 `GaussianRenderer`，旧代码 A 分支（GaussianModel 路径）**恒为空数组** |
+| 5 | `grep GaussianModel app/managers/onnx-manager.ts` | **空** —— ONNX 走 `DynamicPointCloud`，从不创建 GaussianModel，所以引擎那层 `diag(1,-1,-1)`（`GaussianModel.ts:179-188`）**根本不参与** |
+
+结合 `point_cloud.ts:59-64`（`pc.transform` 初值 = identity），得出关键结论：
+
+> 旧的 `FIX_TABLE.auto.mat` 写的是 **identity**，而 `euler` 写的是 `[π,0,0]` —— 两者自相矛盾。
+> ONNX 路径只走 `mat`，于是 `setTransform(identity)` 等于「把 identity 再写一遍」。
+> 日志照打「坐标校正 fix=auto 已应用」，**画面纹丝不动**。这才是火箭、婚礼一直倒立的真正原因，
+> 而不是坐标系数据有错。
+
+### 12.3 修法
+
+1. **`mat` 语义订正**：它直接写进 `pc.transform`，就是最终 model 矩阵，不要再乘任何引擎修正。
+2. **auto 改成 `diag(1,-1,1)`**：引擎在 identity 下渲染是倒的，说明它的投影比标准多翻了一次 Y；
+   抵消一次 Y 翻转的正确矩阵是纯上下镜像，人物仍**正面朝向相机**。
+   （`diag(1,-1,-1)` 同样能让画面正立，但它把 Z 也翻了，等于从背面看 —— 因此单独保留为 `rotx180` 备选。）
+3. **直接持 pointCloud 引用**，不再经 `getModels()`：后者返回 `ModelInfo`，`model-manager.ts:57-68`
+   显式 map 掉了 `pointCloud` 字段（这是上一次「拿不到 pointCloud」同一个坑）。
+   改为 `getFullModels()` → `entry.pointCloud`，并且**在拿到 pointCloud 的当帧就应用**（`attachNative4D` 内），
+   避免「先倒一下再转过来」。
+4. **只应用一次**（`fixApplied` 标志）：否则 `fixModelRetry` 的 60/600/2000ms 重试会把用户的手动旋转冲掉。
+
+### 12.4 新增：模型朝向 · 旋转工具
+
+不同来源的资产坐标系各异，靠猜默认值不可持续。侧栏新增一套**能自证的工具**：
+
+| 控件 | 作用 |
+|---|---|
+| 预设 `原样 0° / X 180° / Y 180° / Z 180°` | 一键命中正确朝向，不用连点 |
+| 三轴 `±90°` | 微调；左乘旋转矩阵 = 绕世界轴转，符合「在屏幕上把它翻过来」的直觉 |
+| `复位朝向` | 回到 `?fix=` 指定的标准校正 |
+| 实时角度行 | 显示 X/Y/Z 累计角度 |
+
+诊断接口：
+
+```js
+__web4dDumpTransforms()      // 打印每个点云当前真实在用的 transform 矩阵
+__web4dSetPreset('x180')     // 脚本化切换预设
+```
+
+`dumpTransforms()` 在就绪时自动打一次 —— 它打印的是**渲染器每帧真正读到的值**，
+而不是「我们以为写进去的值」，这是排查朝向问题最快的一条证据。
+
+### 12.5 数学自检
+
+`verify/check-rotation-math.mjs`（15 项，含阴性对照）：
+
+- 列主序乘法约定：`mul4(R,I)=R`、`mul4(I,R)=R`
+- 累加：`X +90° × 4 = identity`、`Z +90° × 2 = Z 180°`
+- 预设等价：`x180 = axisRotation('x',π)` 等
+- 正交性：所有预设 `M·Mᵀ = I`（不含缩放/错切）
+- `auto` 只取反 Y：`(0.3,0.8,-0.5) → (0.3,-0.8,-0.5)`
+- **阴性对照**：故意用行主序实现乘法，结果必须与列主序不同，否则该测试无区分力
+
+### 12.6 现场验收
+
+1. 刷新 `:3001/?model=wedding4d`，控制台应有
+   `[web4D] 坐标校正 fix=auto 已应用 · 点云 1 个 / GaussianModel 0 个 · matrix=[1,0,0,0,0,-1,…]`
+   以及一行 `[web4D] 点云#0 400000 点 transform = [[1,0,0,0],[0,-1,0,0],[0,0,1,0],[0,0,0,1]]`
+2. 若朝向仍不对：点「X 180°」或「Z 180°」预设，哪个正就用哪个 —— 把结果告知即可固化为默认。
+3. 若旋转按钮点了画面无变化，说明 `setTransform` 未落到渲染路径，此时 `__web4dDumpTransforms()`
+   的输出就是定位依据（对比点击前后的矩阵是否真的改变）。
