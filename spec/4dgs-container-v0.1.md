@@ -313,7 +313,7 @@ duration = max(header.min_duration, exp(log_duration))
 | **4DV.ai 私有 `.c.ply`** | chunk + 6×u32 | **L0** | `verify/decode_4dv_ply.py`（已解位段） | 位段真值校准 8 字段 ≤2.1e-4，10/10 |
 | **Visionary / ONNX** | `gaussian_f16` + `color_sh` | **L0**（降级视图） | §6.2 | 容器→ONNX 生成，ONNX 是容器的一个视图 |
 | **Spark / 3DGS 静态**（`.ply/.spz/.splat/.ksplat/.sog/.rad`） | 静态高斯 | **L0**（仅静态） | 单帧容器（无 `MOTN` 三元组） | 缺失时间通道时 `toMotionBin` 正确报错 |
-| **TSOG v1**（`.tsog`，ZIP + WebP） | 4D 播放包 | **L1 导出**（有损量化分发） | 见 §7.5（未实现） | 时间模型同构；`scales`/`sh0` 走 codebook（≤256 级）必然量化 |
+| **TSOG v1**（`.tsog`，ZIP + WebP） | 4D 播放包 | **L1 导出**（有损量化分发） | `tools/4dgs/tsog_export.py`（§7.5） | 时间模型同构；官方 `validate-tsog.mjs` 两资产 **PASS**；婚礼 19.25→**8.11 MB**，σ 相对误差中位 `0.34%` |
 | **Gracia `.mint`（rigel v4）** | 神经体渲染流 | **L2 不支持** | — | 不是高斯：`header + chunks` 交给 AI 体渲染解码器，无高斯参数可映射 |
 
 > 注意「L0 降级视图」与「L0 直映」的区别：ONNX 那一路是**容器 → ONNX**（单向降级），
@@ -431,21 +431,55 @@ pos     = position + velocity * (t - center)    # velocity 单位 = scene/归一
 > **`.4dgs` 做母版，TSOG v1 做分发。** 母版必须无损、可复现、可做逐位判据；
 > 分发格式必须小、有生态、可被第三方播放器直接打开。这与 `.spz` 之于 glTF 的关系同理。
 
-**实现要点（已核对条款，尚未实现导出器）**：
+**导出器已实现**：`tools/4dgs/tsog_export.py`（`.4dgs → .tsog`），
+验收 `verify/check_tsog_export.py`。实现时踩到的五个坑（都已进代码注释）：
 
 1. `alpha` 在 TSOG 里**已是线性**（`alpha = A/255`，明文「Do not apply a sigmoid」）。
    这与 `.ftgs.ply` 的 logit 语义**相反**，是本项目已知的第二处 opacity 表示分歧。
 2. `quats` 顺序是 **w,x,y,z**，且用「省略绝对值最大分量 + 从 A 通道记录省略下标
-   （252..255）」编码，缺失分量由 `sqrt(1-Σkept²)` 还原——不能直接存 4 个分量。
+   （252..255）」编码，缺失分量由 `sqrt(1-Σkept²)` 还原。
+   ⚠️ **编码端必须先整体取反到「省略分量 ≥ 0」**——解码端的 `sqrt(max(0,…))` 天然只给
+   非负值，省略分量为负的点会被翻成镜像旋转。这个小样本测不出来（对称协方差解出的
+   四元数 `w=1`、`omitted=w` 恒为正），真实资产上 `Σ` 相对 Frobenius 直接 **0.66**。
 3. 属性图**必须**是**无损 WebP（VP8L）**，禁止 `VP8`/`ALPH`/动画；`W*H >= count`，
-   行主序、左上角起、忽略尾部填充。
+   行主序、左上角起、忽略尾部填充。Pillow 必须 `lossless=True, exact=True`
+   （否则低 alpha 时 RGB 可能被改动，而规范要求 `MUST recover raw R,G,B,A`）。
 4. 坐标系是 **Y-up（X 右、Y 上、Z 后）**，与 4DV 原始数据一致。
    ⚠️ 导出时**不能**套用渲染侧的 `FIX_TABLE`（`diag(1,-1,1)`）——那是「渲染器看到的
    数据是倒的」的补偿，属于显示约定，不是资产属性。混用会让导出物整体上下翻转。
-5. `scales`/`sh0` 的 codebook 是**有损的根源**：若要「可接受的保真」，必须针对该资产
-   做 codebook 训练/聚类，而不是照抄示例值。这是导出器的核心工作量。
+5. **codebook 的两条硬约束**（这条最花钱）：
+   - **必须覆盖值域**：Lloyd 迭代的目标是最小化均方误差，会把中心往密集区收缩、丢掉
+     稀疏端点。实测 SH DC 的 codebook 只覆盖到 `±1.55`，而真实值到 `±1.88`（极值偏色
+     **17.7%**）。所以每次迭代后强制 `centers[0]=min`、`centers[-1]=max`。
+   - **必须裁掉死中心**：分位初始化会造出大量空簇，收敛后原地不动。实测 `scales` 只有
+     3 个唯一值时，256 项 codebook 里 **253 项没人用**，索引变成 `{0,85,171}` 这种稀疏
+     集合——既白占 `meta.json` 体积，又让「索引越界」这类判据无法被触发。
 
-> 方法论：**先查清「已经有人定了什么」，再决定自己定什么。** 本轮之前把「4DGS 无标准」
+**σ 的表达边界**（TSOG 无「恒活跃」概念，且要求 `σ` 为正）：
+
+归一化时间下 `dt` 最大为 1，取 `σ = 4` 时最差门控 `exp(−0.5/16) = 0.969`，视觉上等价
+常亮。凡 `σt <= 0`（容器契约的恒活跃）或 `σt/D >= 4` 的点，统一写成上限 `4`。
+**不能用分位截断定上限**：`σ/D` 是双峰的（婚礼中位 `0.0041`、尾部到 `5454`），99.9 分位
+会把上限拉到 `1e4` 量级，16 位线性量化的绝对精度变成 `0.18`，把 4.6 万个窄窗点直接压成 0
+（实测 `σ` 相对误差中位 **94.8%**）。
+
+**实测（`verify/check_tsog_export.py`，两个资产全绿）**：
+
+| 项 | 婚礼 400k / 11 s | 火箭 800k / 34 s |
+|---|---|---|
+| 官方 `validate-tsog.mjs --require-profile` | **PASS**（`level=container`） | **PASS** |
+| 体积 | **8.11 MB**（母版 19.25 MB → 42%） | **11.35 MB** |
+| 位置（signed-log 16 位） | `0.0008%` 场景对角线 | `0.0006%` |
+| 尺度（codebook 253 / 245 级） | 中位 `0.48%` / p95 `5.97%` | 中位 `0.52%` / p95 `7.71%` |
+| 协方差 Σ（旋转不变） | `6.19e-3` | `5.33e-3` |
+| 不透明度（A/255） | `max|Δα| = 1.57e-3` | `2.97e-8` |
+| SH DC（codebook 250 / 256 级） | 中位 `0.13%` / max `1.38%` | 中位 — / max — |
+| 时间中心 | `max|Δt| = 7.2e-5 s` | — |
+| 时间窗 σ（16 位线性） | 中位 `0.34%` / p95 `1.82%` | 中位 `0.28%` / p95 `6.30%` |
+| 恒活跃点 | 44,984（11.25%）· 最差门控 `0.9658` | 218,110（27.26%）· 最差门控 `0.9551` |
+| 求值一致性（9 时刻） | 位置 `0.008%` · α p99.9 `4.1e-3` | 位置 `0.0006%` · α p99.9 `1.0e-2` |
+
+> 方法论：**先查清「已经有人定了什么」，再决定自己定什么。** 上一版把「4DGS 无标准」
 > 写成了前提；事实是「无 ISO/MPEG 级标准，但已有社区规范性文本（TSOG v1）在用同一
 > 时间模型」。这个事实不推翻容器设计，但**改变它的定位**——从「唯一格式」变成「母版层」。
 
@@ -470,6 +504,8 @@ pos     = position + velocity * (t - center)    # velocity 单位 = scene/归一
 | **I** | **跨引擎读通**：FreeTimeGS 官方 `readFTGS()` 读我们导出的 `.ftgs.ply`（`verify/check_ftgs_official_player.mjs`） | 119 万点两资产全通过：位置逐位相同、速度 `0` 误差、Σ Frobenius `2.8e-7`、α `1.0e-6`、**时间窗被钳 `0%`**、求值 `max\|Δα\|=1.27e-5` | 位置 `0` 误差、Σ `8.8e-8`、时间窗 `0%`、`max\|Δα\|=8.65e-6` |
 | **I′** | 恒活跃哨兵往返（`σt=0` / 真实窄窗 / 烘焙哨兵 `6e4` 三类混合，1200 点） | `SGMT` **逐字节相同**（三类值全部还原） | — |
 | **I″** | 官方解析器读回后 `α` 的**画面级**保真 | 修复前 `max\|Δα\|=0.997` → 修复后 `1.27e-5`（降 4.8 万倍） | `0.982` → `8.65e-6` |
+| **J** | **TSOG v1 导出**：官方 `validate-tsog.mjs --require-profile` 通过（`verify/check_tsog_export.py` T1） | PASS · `level=container` · `profile 1` | PASS |
+| **J′** | TSOG 数值层：按规范公式解码后与容器比（T2–T10） | 位置 `0.0008%` · Σ `6.19e-3` · α `1.57e-3` · σ中位 `0.34%` · 求值位置 `0.008%` | 位置 `0.0006%` · Σ `5.33e-3` · α `2.97e-8` · σ中位 `0.28%` |
 
 > 判据 I 与前八条的区别：**它是唯一一条「另一端不是我们写的代码」的判据**。
 > A–H 全部可以通过「两端同源、共同误解同一个字段」而假绿——第 6.4 节的缺陷就是这样
@@ -499,6 +535,11 @@ pos     = position + velocity * (t - center)    # velocity 单位 = scene/归一
 | E11 | `opacity` 列填线性值（导致二次 sigmoid） | 不透明度必须对不上 | ✔ `max\|Δ\|=0.237` |
 | E12 | **把 header 的 `min_duration` 改回 `0.02`**（即修复前的写法，文件本身仍合法） | 官方解析器必须复现「时间窗被钳」+「α 画面级失真」 | ✔ 被钳 `79.6%`（婚礼）/ `48.3%`（火箭）· `max\|Δα\|=0.997` / `0.982` |
 | E13 | `σt=0` 写成 `log(1e-8)`（即修复前的写法） | 恒活跃点必须退化成「只在 μt 瞬间可见」 | ✔ 1200 点样本中 100 个恒活跃点全灭 |
+| E14 | `.tsog` 的 `meta.count` 改成「超过像素总数」 | 官方必须拒绝 | ✔ `mismatched or insufficient pixels` |
+| E15 | `scales.codebook` 删掉末项（索引越界） | 本地解码必须拒绝 | ✔ `scales 索引越界：max=252 >= codebook 252` |
+| E16 | `timeline.mins[1] = 0` | 官方必须拒绝（σ 必须为正） | ✔ `temporal scales must be positive standard deviations` |
+| E17 | `quats` 的 A 通道改成 250（官方不查像素） | 本地解码必须拒绝 | ✔ `A 通道必须为 252..255` |
+| E18 | 删掉 `scales.webp` | 官方必须拒绝（条目缺失） | ✔ `missing 'scales.webp'` |
 
 > E12 的特别之处：**它必须让文件保持「合法」**（E0 断言变异文件仍被官方解析器接受）。
 > 否则「判据变红」可能只是因为文件被弄坏了，而不是因为缺陷被复现——那是无效的阴性对照。
@@ -532,6 +573,13 @@ node verify/check_ftgs_official_player.mjs --duration 11
   verify/out/rocket-hq.4dgs -o verify/out/platform/rocket.ftgs.ply
 node verify/check_ftgs_official_player.mjs \
   --4dgs verify/out/rocket-hq.4dgs --ftgs verify/out/platform/rocket.ftgs.ply --duration 34
+
+# TSOG v1 导出 + 官方 CLI 校验 + 规范公式数值比对 + 5 项阴性对照
+.venv/Scripts/python.exe tools/4dgs/tsog_export.py export \
+  verify/out/native4d-wedding.4dgs -o verify/out/tsog/wedding.tsog --duration 11
+.venv/Scripts/python.exe verify/check_tsog_export.py \
+  --4dgs verify/out/native4d-wedding.4dgs \
+  --tsog verify/out/tsog/wedding.tsog --duration 11
 ```
 
 ---
@@ -545,7 +593,7 @@ node verify/check_ftgs_official_player.mjs \
 | FreeTimeGS | **只引用论文定义的数学式 (1)~(4)**，不 vendor 代码。`vendors/FreeTimeGS` 仅供参阅，`4dgs-viewer/src` 零引用 |
 | FreeTimeGS `.ftgs.ply` v1 | 仅依据其 README **公开的字段表与公式**独立实现读写器（`tools/4dgs/ftgs_ply.py`，含自研 binary PLY 编解码），**未复制任何上游代码**。文件格式属事实性接口，不受 AGPL 代码许可约束 |
 | 4DGT | CC BY-NC 4.0，禁商用，同样零引用 |
-| TSOG v1 | 仅阅读其**公开发布的规范文本**（`vendors/FreeTimeGS/player/docs/TSOG-SPEC.md`）以确认语义同构与字段规则，**未复制任何实现代码**。规范文本与实现分属不同版权对象；本规范 §7.5 的引用属事实性引用 |
+| TSOG v1 | 仅阅读其**公开发布的规范文本**（`vendors/FreeTimeGS/player/docs/TSOG-SPEC.md`）以确认语义同构与字段规则，**未复制任何实现代码**；导出器按规范公式从零实现，验收时**调用**其官方 CLI（Apache-2.0）作为第三方判据。该规范自身声明基于 **Xiaomi Research** 的 v4 Gaussian encoding，本仓库不分发任何 Xiaomi 代码或资产 |
 | 底层渲染内核 | Visionary（Apache-2.0，上游 commit `76a2b93`），改动清单见 `4dgs-viewer/src/UPSTREAM.md` |
 | 测试资产 | 婚礼/火箭数据版权归 4DV.ai，**仅本机技术验证，不入库、不再分发、不得商用** |
 
@@ -565,9 +613,9 @@ node verify/check_ftgs_official_player.mjs \
 | Q8 | `SPZ4` 能否由静态前缀自动生成 | 未开始 | 用 Spark 的 SPZ 写入器把 `POS0/OPAC/SCL0/QUAT/SH0C` 导出成 `.spz`，让 3D 生态直接读同一资产的静态视图 |
 | Q9 | 序列拟合的采样律是否升为规范条款 | 只在 §7.3 记录实测 | 建议 import 时**自动校验** `duration/(K-1) ≤ 2×σt_median`，不满足则告警 |
 | Q10 | `.ftgs.ply` 的 `SHAM` 对应物 | FreeTimeGS 无此概念 | 导出到 `.ftgs.ply` 时丢弃（属非规范扩展），需在文档显式声明有损 |
-| Q11 | **TSOG v1 导出器**（`.4dgs → .tsog`） | 只核对了条款（§7.5），未实现 | 工作量核心是 `scales`/`sh0` 的 codebook 训练（≤256 级）与 quats 的「省略分量」编码；ZIP 用 `zipfile`、WebP 用 Pillow（已确认 `features.check('webp')==True`，但需**强制 VP8L 无损**） |
+| Q11 | **TSOG v1 导出器**（`.4dgs → .tsog`） | **已实现**，两资产过官方校验（§7.5） | 剩余：`shN`（band 1–3 的 centroids + labels 两张图 + palette）尚未实现，当前对 `SH0C > 3 列`的资产**显式拒绝**而不是静默丢色 |
 | Q12 | `.ftgs.ply` 的 `min_duration` 是否要写进「平台雷达」 | 已修（写真实下限） | 建议在 `import` 侧反向校验：若 `min_duration < σt/D 的最小值`，说明文件被写过小值，可能来自别的工具，应告警 |
-| Q13 | 多套 opacity 表示并存 | `OPAC` 线性 / `.ftgs.ply` logit / **TSOG `A/255` 线性且明确禁止 sigmoid** | 在规范里维护一张「表示对照表」，避免未来每接一个格式就错一次 |
+| Q13 | 多套 opacity 表示并存 | `OPAC` 线性 / `.ftgs.ply` logit / **TSOG `A/255` 线性（禁止 sigmoid）** | 已在 §7.2 / §7.5 分别标注；建议后续单独抽一张「表示对照表」 |
 
 ---
 

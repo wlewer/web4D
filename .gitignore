@@ -63,6 +63,8 @@ verify/*.bak
 verify/*.log
 verify/out/
 *.4dgs
+*.tsog
+*.ftgs.ply
 *.log
 
 # ---- 数据库与任务存储 ----

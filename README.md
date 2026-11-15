@@ -70,7 +70,17 @@ start-4dgs.bat
 | 4DV `.c.ply` | `python verify\decode_4dv_ply.py …` | L0 |
 | Gracia `.mint`（rigel 神经体渲染） | — | **L2 不支持**，不是高斯 |
 
-容器也能反向导出回 `.ftgs.ply`（`ftgs_ply.py export`），便于与 FreeTimeGS 生态互通。
+容器也能反向导出回 `.ftgs.ply`（`ftgs_ply.py export`），便于与 FreeTimeGS 生态互通；
+以及导出 **TSOG v1**（`tsog_export.py export`）——那是目前**唯一有 MUST 条款文本**的
+4D 高斯播放规范，ZIP + 无损 WebP + codebook 量化，**必然有损但能被第三方播放器直接打开**：
+
+| 方向 | 命令 | 结果 |
+|---|---|---|
+| `.4dgs → .tsog`（分发） | `python tools\4dgs\tsog_export.py export a.4dgs -o a.tsog --duration 11` | 婚礼 400k **19.25 MB → 8.11 MB**；官方 `validate-tsog.mjs --require-profile` **PASS** |
+
+> **母版 / 分发两层**：`.4dgs` 无损、可做逐位判据，用来 authoring 和验收；`.tsog`/`.ftgs.ply`
+> 有损但小巧、有生态，用来分发。不要把母版当分发格式（太大），也不要把分发格式当母版
+> （量化不可逆）。
 
 **跨引擎读通是被验证过的，不是声称的**：`verify/check_ftgs_official_player.mjs` 直接
 `import` FreeTimeGS 仓库自带的官方解析器（`player/src/ftgs.js`，纯 ES module，不需构建、
@@ -140,7 +150,7 @@ node scripts/check-upstream.mjs   # 上游落后多少 commit / 我们改了哪�
 ```text
 4dgs-viewer/    4DGS 渲染引擎（Visionary 内核 + 自研资产接入 / 原生 4D 求值）
 spec/           格式规范（.4dgs 容器 v0.1）
-tools/4dgs/     容器参考编解码器 + 跨平台导入器（ftgs.ply 直映 / 逐帧序列拟合）
+tools/4dgs/     容器编解码器 + 跨平台导入器 + TSOG v1 分发导出器
 frontend/       React + Vite 宿主前端（播放器、项目管理）
 backend/        FastAPI + SQLAlchemy + CPU/GPU 适配器
 gpu-worker/     4DAnyone / GPU 任务服务
@@ -190,6 +200,13 @@ node verify\check_4dgs_ts.mjs
   verify\out\native4d-wedding.4dgs -o verify\out\platform\wedding.ftgs.ply
 node verify\check_ftgs_official_player.mjs --duration 11
 
+# TSOG v1 导出 + 官方 CLI 校验 + 规范公式数值比对 + 5 项阴性对照
+.venv\Scripts\python.exe tools\4dgs\tsog_export.py export `
+  verify\out\native4d-wedding.4dgs -o verify\out\tsog\wedding.tsog --duration 11
+.venv\Scripts\python.exe verify\check_tsog_export.py `
+  --4dgs verify\out\native4d-wedding.4dgs `
+  --tsog verify\out\tsog\wedding.tsog --duration 11
+
 # 容器 CLI：查看/转换
 .venv\Scripts\python.exe tools\4dgs\4dgs_ref.py verify verify\out\native4d-wedding.4dgs
 .venv\Scripts\python.exe tools\4dgs\4dgs_ref.py motionbin verify\out\native4d-wedding.4dgs out.motion.bin
@@ -201,7 +218,7 @@ node verify\check_ftgs_official_player.mjs --duration 11
 
 ## 七、边界与已知限制
 
-- **4DGS 格式无统一国际标准，但已有社区规范文本**：3DGS 已有 `.ply`/`.spz`/`.sog`/`KHR_gaussian_splatting`；4DGS 无 ISO/MPEG 级标准，各家私有容器互不兼容。但 **TSOG v1**（OpsiClear-4DGS 独立维护，Apache-2.0，2026-10-12 发布 1.0.0，带 MUST 条款）已在用**与本文档相同的时间模型**（`pos+velocity·(t−center)`、`alpha·exp(−0.5(dt/σ)²)`），只是编码为无损 WebP + codebook 量化（有损分发）。因此本仓库的 `.4dgs` v0.1（`spec/`）定位为**母版/authoring 格式**，TSOG 为**分发格式**，不自称标准——标准要靠被采用。
+- **4DGS 格式无统一国际标准，但已有社区规范文本**：3DGS 已有 `.ply`/`.spz`/`.sog`/`KHR_gaussian_splatting`；4DGS 无 ISO/MPEG 级标准，各家私有容器互不兼容。但 **TSOG v1**（OpsiClear-4DGS 独立维护，Apache-2.0，2026-10-12 发布 1.0.0，带 MUST 条款）已在用**与本文档相同的时间模型**（`pos+velocity·(t−center)`、`alpha·exp(−0.5(dt/σ)²)`），只是编码为无损 WebP + codebook 量化（有损分发）。因此本仓库的 `.4dgs` v0.1（`spec/`）定位为**母版/authoring 格式**，TSOG 为**分发格式**，且 `tsog_export.py` 已能把母版输出成通过官方校验器的 `.tsog`。不自称标准——标准要靠被采用。
 - **`.4dgs` 尚未接通渲染器**：TS 解码器（`4dgs-viewer/src/io/4dgs_container.ts`）已能读通，但引擎仍走「ONNX 静态基准 + motion.bin」两件套；改为单文件 `.4dgs` 需给 `PointCloud` 加外部属性缓冲入口，属核心路径改动。
 - **当前支持的资产来源**：4DV `.c.ply`（真实）。Gracia `.mint` 是神经体渲染（rigel v4），**无法转成高斯**，只能 iframe 内嵌原厂播放器。
 - **无骨骼动画**：4DGS 是显式高斯基元，没有网格/骨骼/蒙皮，three.js `SkinnedMesh`、Mixamo 无法驱动它。动态语义来自逐点运动 + 时间门控。
