@@ -1,12 +1,31 @@
 /**
  * web4D · 4DGS 播放器启动脚本
  *
- * 职责：等 Visionary App 初始化 → 加载 4DGS ONNX 资产 → 拉远相机 →
+ * 职责：等 Visionary App 初始化 → 加载 4DGS 资产 → 拉远相机 →
  *      把「时间轴」和「视角」两个轴暴露成中文 UI。
  * 不修改 vendor 源码；device 共享 shim 在 index.html 的 <head> 中注入。
+ *
+ * 资产有两种来源（v0.9.7）：
+ *   - **内置**：`?model=wedding4d`，走下面的 ASSETS 表（自带的演示资产）
+ *   - **宿主注入**：`?asset=<url>&motion=<url>&duration=<秒>`，任意第三方系统的资产
+ *     第二种是「插件化」的关键：宿主不需要改我们的源码，也不需要把资产放进我们的 public/。
+ *
+ * 协议：宿主 ↔ 播放器的消息格式全部在 `src/embed/protocol.ts`，本文件只实现 handlers。
  */
 
-// 通过 (window as any) 取引擎实例，避免与 vendor 自带的 Window 声明冲突
+import { createBridge, type Bridge } from './embed/bridge';
+import {
+  PROTOCOL_VERSION,
+  clampView,
+  normalizeTime,
+  type AssetInfo,
+  type Capabilities,
+  type ErrorCode,
+  type RotationPreset,
+} from './embed/protocol';
+
+/** 播放器构建版本，上报给宿主做能力报表（改协议/上线时记得动它） */
+const VIEWER_BUILD = '0.9.7';
 
 // 两套可切换资产：程序化合成（验证用）/ 4DV 真实重建资产（解码后转码）
 // duration：该资产真实时间轴秒数（对齐原厂 settings.json 的 animTracks.duration）。
@@ -62,10 +81,64 @@ const ASSETS: Record<string, {
     duration: 11, autoOrbit: true,
   },
 };
-const assetKey = new URLSearchParams(location.search).get('model') || 'proc';
-const ASSET = ASSETS[assetKey] || ASSETS.proc;
+/**
+ * 解析本次要加载的资产。
+ *
+ * 优先级：`?asset=`（宿主注入）> `?model=`（内置演示）> 默认程序化资产。
+ *
+ * 宿主注入模式下 `duration` 必须由宿主管；缺省按 8s 处理并 warn ——
+ * 因为时间轴的秒数换算（`t * duration`）一旦错了，整个 4D 效果会整体快/慢，
+ * 而画面上看不出来「是时间轴错了」还是「资产本来就长这样」。
+ */
+interface ResolvedAsset {
+  key: string;
+  url: string;
+  motion?: string;
+  name: string;
+  count: string;
+  source: string;
+  duration: number;
+  autoOrbit: boolean;
+}
+
+function resolveAsset(): ResolvedAsset {
+  const q = new URLSearchParams(location.search);
+  const injected = q.get('asset');
+  if (injected) {
+    const durRaw = Number(q.get('duration'));
+    const duration = Number.isFinite(durRaw) && durRaw > 0 ? durRaw : 8;
+    if (!(Number.isFinite(durRaw) && durRaw > 0)) {
+      console.warn('[web4D] ?asset= 模式缺少合法 duration，按 8s 处理；时间轴秒数会不准');
+    }
+    const motion = q.get('motion') || undefined;
+    let host = '自定义来源';
+    try {
+      host = new URL(injected, location.href).host || host;
+    } catch {
+      /* 相对路径也能用，host 保持默认 */
+    }
+    return {
+      key: 'host',
+      url: injected,
+      motion,
+      name: q.get('name') || injected.split('/').pop() || 'asset',
+      count: motion ? '宿主注入资产 · 原生 4D GPU 求值' : '宿主注入资产 · 静态基准',
+      source: `宿主注入 · ${host}`,
+      duration,
+      autoOrbit: q.get('orbit') === '0' ? false : true,
+    };
+  }
+
+  const key = q.get('model') || 'proc';
+  const hit = ASSETS[key] ?? ASSETS.proc;
+  return { ...hit, key: ASSETS[key] ? key : 'proc' };
+}
+
+const ASSET = resolveAsset();
+const assetKey = ASSET.key;
 const MODEL_URL = ASSET.url;
 const DEFAULT_CAMERA: [number, number, number] = [0, 1.2, 4.2];
+
 
 // ---- 坐标校正（倒立真因） -------------------------------------------------
 // 现象：同一份 ONNX，离线针孔投影（Y-up）渲出来正立（verify/rocket-engine-cam.png），
@@ -341,13 +414,10 @@ function fixModelRetry() {
 // 原来写死 4s 会把 34s 的火箭压成 8.5 倍速播放，用户体感"只有一秒"。
 const CYCLE_SECONDS = ASSET.duration || 4;
 
-// 宿主内嵌模式：Player.tsx 用 iframe 加载 ?model=<key>&embed=1，
+// 宿主内嵌模式：宿主用 iframe 加载 `?embed=1&asset=…`，
 // 由宿主提供 (view,time)；独立窗口模式（无 embed 参数）行为完全不变。
 const EMBED = new URLSearchParams(location.search).get('embed') === '1';
 if (EMBED) document.body.classList.add('embed');
-// 边界靠「命名空间 + e.source === window.parent」双重判定，
-// 不依赖 document.referrer（部分浏览器/隐私设置会给出空值，导致消息被静默丢弃）。
-const HOST_NS = '__web4d';
 
 const el = (id: string) => document.getElementById(id) as HTMLElement;
 const slider = el('timeSlider') as HTMLInputElement;
@@ -464,13 +534,15 @@ function pauseAutoOrbit() {
 }
 
 // ---------------------------------------------------------------------------
-// 宿主桥接：只在 ?embed=1 且消息确实来自父窗口时生效。
-// 消息格式：{ __web4d: 'host', type: 'frame', t, view, playing } / 'resetView' / 'ping'
-// 回传格式：{ __web4d: 'viewer', type: 'ready' | 'error', ... }
+// 宿主桥接（v0.9.7 起走协议层）
+//
+// 旧实现是这个文件里手写的一段 `window.addEventListener('message')`，只认
+// `frame / resetView / ping` 三条消息，且 `postMessage(..., '*')` 不校验 origin。
+// 现在把「校验 / 版本 / origin / 回执 / 事件」全部交给 `embed/bridge.ts`，
+// 这里只实现 handlers —— 协议改了不用动渲染，渲染改了不用动协议。
 // ---------------------------------------------------------------------------
 function postToHost(msg: Record<string, unknown>) {
-  if (!EMBED) return;
-  window.parent?.postMessage({ [HOST_NS]: 'viewer', ...msg }, '*');
+  bridge?.notify(msg as Record<string, unknown> & { type: string });
 }
 
 /**
@@ -479,61 +551,172 @@ function postToHost(msg: Record<string, unknown>) {
  * orbit controller 每帧由 position/center 反推 forward 并重算 rotationQ，
  * 因此写入的位置会被保留，俯仰角与缩放半径也一并保留。
  */
-function setHostView(viewNorm: number) {
+function setHostView(viewNorm: number): boolean {
   const cm = app?.getCameraManager?.();
   const cam = cm?.getCamera?.();
-  if (!cm || !cam) return;
+  if (!cm || !cam) return false;
   const center = cm.getOrbitCenter?.() || [0, 0, 0];
   const p = cam.positionV;
   const dx = p[0] - center[0], dy = p[1] - center[1], dz = p[2] - center[2];
   const r = Math.max(Math.hypot(dx, dy, dz), 0.05);
   const elev = Math.max(-1.2, Math.min(1.2, Math.asin(Math.max(-1, Math.min(1, dy / r)))));
-  const v = Number(viewNorm);
-  const yaw = (((Number.isFinite(v) ? v : 0) % 1 + 1) % 1) * Math.PI * 2;
+  const yaw = clampView(Number(viewNorm)) * Math.PI * 2;
   const rXZ = r * Math.cos(elev);
   p[0] = center[0] + rXZ * Math.sin(yaw);
   p[1] = center[1] + r * Math.sin(elev);
   p[2] = center[2] + rXZ * Math.cos(yaw);
+  return true;
 }
 
 let lastHostView: number | null = null;
-// 只有 ONNX 资产真正加载完才算就绪；否则 ping 会在模型加载途中误报 ready（假绿）
+// 只有资产真正加载完才算就绪；否则会在模型加载途中误报 ready（假绿）
 let viewerReady = false;
 let viewerPointCount = 0;
+/** WebGPU 不可用/初始化失败 —— 决定上报 E_NO_WEBGPU 还是 E_ASSET_FETCH */
+let gpuFailed = false;
 
-window.addEventListener('message', (e: MessageEvent) => {
-  if (!EMBED || e.source !== window.parent) return;
-  const d = e.data;
-  if (!d || d[HOST_NS] !== 'host') return;
-  switch (d.type) {
-    case 'frame': {
-      if (!viewerReady) return;
-      const tv = Number(d.t);
-      applyTime(Number.isFinite(tv) ? tv : 0);
-      // 只有宿主视角真的变化时才接管相机；否则把控制权留给 iframe 内原生 6DoF 拖拽。
-      const vv = Number(d.view);
-      if (Number.isFinite(vv) && (lastHostView === null || Math.abs(vv - lastHostView) > 1e-4)) {
-        setHostView(vv);
-        lastHostView = vv;
-      }
-      break;
-    }
-    case 'resetView':
-      applyCamera();
-      lastHostView = null;
-      break;
-    case 'ping':
-      // 模型未就绪时不回 ready，让宿主保持「连接中」，避免状态提前变绿
-      if (viewerReady) {
-        postToHost({ type: 'ready', asset: assetKey, pointCount: viewerPointCount });
-      }
-      break;
+const assetInfo = (): AssetInfo | null => {
+  if (!viewerReady) return null;
+  const info: AssetInfo = {
+    main: MODEL_URL,
+    duration: ASSET.duration,
+    name: ASSET.name,
+    backend: native4dPC && ASSET.motion ? 'native4d' : 'static',
+  };
+  if (ASSET.motion) info.motion = ASSET.motion;
+  return info;
+};
+
+/**
+ * 截图。WebGPU 的交换链在 present 之后会被清空，所以必须**在 rAF 里立刻拷**；
+ * 拷完要检测内容，全空就抛 E_SNAPSHOT_BLANK —— 返回一张透明 PNG 比报错更糟，
+ * 宿主会把它当缩略图存下来，事后没人知道为什么图是空的。
+ */
+async function captureCanvas(scale: number): Promise<{ dataUrl: string; width: number; height: number }> {
+  const src = document.getElementById('canvas') as HTMLCanvasElement | null;
+  if (!src || !src.width || !src.height) {
+    throw Object.assign(new Error('画布尚未创建'), { code: 'E_UNSUPPORTED' as ErrorCode });
   }
-});
+  const bmp = await new Promise<ImageBitmap>((resolve, reject) => {
+    requestAnimationFrame(() => {
+      createImageBitmap(src).then(resolve, reject);
+    });
+  });
+  const w = Math.max(1, Math.round(bmp.width * (Number.isFinite(scale) ? scale : 1)));
+  const h = Math.max(1, Math.round(bmp.height * (Number.isFinite(scale) ? scale : 1)));
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext('2d');
+  if (!ctx) throw Object.assign(new Error('2D 上下文不可用'), { code: 'E_UNSUPPORTED' as ErrorCode });
+  ctx.drawImage(bmp, 0, 0, w, h);
+
+  // 抽样检测：既不透明也不发亮 ⇒ 认为是空帧
+  const px = ctx.getImageData(0, 0, w, h).data;
+  let seen = 0;
+  for (let i = 0; i < px.length; i += 4 * 61) {
+    if (px[i + 3] > 8 || px[i] > 8 || px[i + 1] > 8 || px[i + 2] > 8) {
+      if (++seen > 6) break;
+    }
+  }
+  if (seen <= 6) {
+    throw Object.assign(new Error('截图取到空帧'), { code: 'E_SNAPSHOT_BLANK' as ErrorCode });
+  }
+  return { dataUrl: out.toDataURL('image/png'), width: w, height: h };
+}
+
+let bridge: Bridge | null = null;
+
+if (EMBED) {
+  bridge = createBridge({
+    statsIntervalMs: 1000,
+    handlers: {
+      seek(t) {
+        if (!viewerReady) return 0;
+        const nt = normalizeTime(t);
+        applyTime(nt);
+        return nt;
+      },
+      play() {
+        setPlaying(true);
+        return true;
+      },
+      pause() {
+        setPlaying(false);
+        return false;
+      },
+      setView(view) {
+        // 只有宿主视角真的变化时才接管相机；否则把控制权留给 iframe 内原生 6DoF 拖拽。
+        const v = clampView(view);
+        if (lastHostView !== null && Math.abs(v - lastHostView) < 1e-4) return true;
+        if (!setHostView(v)) return false;
+        lastHostView = v;
+        return true;
+      },
+      resetView() {
+        if (!app) return false;
+        applyCamera();
+        lastHostView = null;
+        return true;
+      },
+      setRotation(preset: RotationPreset) {
+        return setRotPreset(preset);
+      },
+      snapshot(scale) {
+        return captureCanvas(scale);
+      },
+      getStats() {
+        const fpsEl = document.getElementById('fps');
+        const fps = Number(fpsEl?.textContent) || 0;
+        return { fps, activePoints: viewerPointCount };
+      },
+      getAsset() {
+        return assetInfo();
+      },
+      /**
+       * 能力集必须是**静态能力**（这台播放器/这个浏览器支持什么），
+       * 不能夹带加载进度相关的状态。踩过的坑：`native4d: !!native4dPC` 在 hello
+       * 时刻恒为 false（那时 motion 还没挂载），宿主据此以为"不支持 4D"，
+       * 而 readiness 事件里又说 backend=native4d —— 自相矛盾。
+       * 「这个资产实际用了哪条路」由 `ready.asset.backend` 回答。
+       */
+      getCapabilities(): Omit<Capabilities, 'originPolicy'> {
+        return {
+          protocolVersion: PROTOCOL_VERSION,
+          viewer: VIEWER_BUILD,
+          webgpu: !gpuFailed && typeof navigator !== 'undefined' && !!navigator.gpu,
+          native4d: true,
+          cameraControl: true,
+          snapshot: true,
+          formats: ['4dgs', 'onnx', 'ftgs.ply', 'ply', 'spz', 'splat', 'sog'],
+          rotation: true,
+        };
+      },
+      dispose() {
+        setPlaying(false);
+        if (orbitRafId) cancelAnimationFrame(orbitRafId);
+        orbitRafId = 0;
+        bridge?.destroy();
+      },
+    },
+  });
+  console.log(`[web4D] 嵌入协议 v${PROTOCOL_VERSION} 已就绪 · origin 策略 ${bridge.originPolicy}`);
+}
 
 function bindUI() {
   const assetSelect = el('assetSelect') as HTMLSelectElement;
-  assetSelect.value = ASSETS[assetKey] ? assetKey : 'proc';
+  if (assetKey === 'host') {
+    // 宿主注入资产：内置资产表不适用，禁掉切换（换资产必须由宿主重新导航，
+    // 因为引擎的模型注册/pointCloud 生命周期不能安全热替换）
+    const only = document.createElement('option');
+    only.value = 'host';
+    only.textContent = `宿主注入 · ${ASSET.name}`;
+    assetSelect.innerHTML = '';
+    assetSelect.appendChild(only);
+    assetSelect.disabled = true;
+  } else {
+    assetSelect.value = assetKey;
+  }
   assetSelect.addEventListener('change', () => {
     // 重新加载整页，避免 App 内部多次 loadONNXModel 造成状态残留；
     // 用 URLSearchParams 保留 embed / fix 等其它参数，别把它们冲掉
@@ -712,29 +895,39 @@ async function waitForPointCloud(timeoutMs = 5000): Promise<any | null> {
   return null;
 }
 
+/** 向上报加载进度；宿主用它做进度条，别让用户对着黑屏猜 */
+function progress(phase: 'init' | 'download' | 'infer' | 'attach' | 'done', ratio: number, message?: string) {
+  postToHost({ type: 'progress', phase, ratio, ...(message ? { message } : {}) });
+}
+
 async function boot() {
   try {
     if (!navigator.gpu) {
+      gpuFailed = true;
       el('noWebGPU').classList.remove('hidden');
       setStatus('当前浏览器不支持 WebGPU', true);
-      postToHost({ type: 'error', message: '当前浏览器不支持 WebGPU' });
+      bridge?.notifyError('E_NO_WEBGPU', '当前浏览器不支持 WebGPU（需要 Chrome/Edge 113+ 且 shader-f16）');
       return;
     }
     bindUI();
     setStatus('初始化 WebGPU …');
+    progress('init', 0.05, '初始化 WebGPU');
     app = await waitForApp();
 
-    setStatus(`加载 4DGS ONNX 资产（${ASSET.name}）…`);
+    setStatus(`加载 4DGS 资产（${ASSET.name}）…`);
     el('loadingOverlay').classList.remove('hidden');
+    progress('download', 0.2, `加载 ${ASSET.name}`);
     // 有 motion.bin → 原生 4D 路径：ONNX 只推理一次产出静态基准，
     // 运动学交给 GPU compute（之后每帧零推理）
     const staticOnly = !!ASSET.motion;
     await app.loadONNXModel(MODEL_URL, ASSET.name, staticOnly);
+    progress('infer', 0.6, '静态基准推理完成');
     // 原生 4D 挂载失败不该把整个播放器判死刑：静态基准已经能出图，
     // 降级为「只读静态」并在状态栏说明，而不是弹致命错误框。
     let native4dError = '';
     if (ASSET.motion) {
       try {
+        progress('attach', 0.8, '挂载 4D 运动学');
         await attachNative4D(ASSET.motion);
       } catch (e) {
         native4dError = e instanceof Error ? e.message : String(e);
@@ -758,7 +951,7 @@ async function boot() {
       !!native4dError
     );
     applyTime(0);
-    viewerReady = true; // 必须先于下面的 ready 回执
+    viewerReady = true; // 必须先于 ready 事件：宿主拿到 ready 就该能 seek
     // 把当前真实在用的变换矩阵打到控制台：倒立排查时这行就是证据
     dumpTransforms();
     (window as any).__web4dDumpTransforms = dumpTransforms;
@@ -766,7 +959,9 @@ async function boot() {
     if (EMBED) {
       // 内嵌模式禁用本地时间循环：时间由宿主每帧下发，避免双时钟互相打架
       setPlaying(false);
-      postToHost({ type: 'ready', asset: assetKey, pointCount: viewerPointCount });
+      progress('done', 1, '就绪');
+      const info = assetInfo();
+      if (info) postToHost({ type: 'ready', asset: info, pointCount: viewerPointCount });
     } else {
       setPlaying(true);
       orbitRafId = requestAnimationFrame(orbitLoop);   // 独立窗口：自动环绕展示整圈
@@ -779,8 +974,11 @@ async function boot() {
     setStatus(`加载失败：${msg}`, true);
     el('errorMessage').textContent = msg;
     el('errorModal').classList.remove('hidden');
-    postToHost({ type: 'error', message: msg });
+    // 资产 404 / CORS / 解析失败都归到 fetch：宿主能做的都是「换 URL 或修 CORS」，重试没意义
+    const code: ErrorCode = gpuFailed || /WebGPU|adapter|device/i.test(msg) ? 'E_NO_WEBGPU' : 'E_ASSET_FETCH';
+    bridge?.notifyError(code, msg);
   }
 }
+
 
 boot();

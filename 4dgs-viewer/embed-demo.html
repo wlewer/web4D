@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>web4D · 宿主接入示例（插件嵌入）</title>
+<style>
+  /* 这一整段样式都是**宿主自己的**，与播放器无关 —— 用来证明 Shadow DOM 隔离有效 */
+  :root{--bg:#0b0c11;--panel:#14161f;--line:#2b3040;--fg:#eef0f6;--muted:#98a0b5;--accent:#8b6cff;--cyan:#35e0c0}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+    font:13px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  /* 故意给所有 input 降高度、加粗边框：如果播放器控件没用 Shadow DOM，它会被这条污染 */
+  input[type=range]{height:18px;border:2px solid #ff0066;background:#ff0066}
+  input,select,button{font:inherit}
+  .wrap{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+  header{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:2px solid var(--line)}
+  header h1{margin:0;font-size:14px;letter-spacing:.5px}
+  header h1 em{font-style:normal;color:var(--accent)}
+  #stage{position:relative;min-height:0;background:#05060a}
+  .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-top:2px solid var(--line);background:var(--panel)}
+  button{background:var(--accent);color:#fff;border:0;padding:6px 11px;font-weight:700;cursor:pointer}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--fg)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  #status{padding:8px 14px;font-size:11px;color:var(--cyan);border-top:1px solid var(--line);word-break:break-all}
+  #status.err{color:#ff8f8f}
+  .badge{padding:2px 7px;border:1px solid var(--line);color:var(--muted);font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>宿主系统 · <em>嵌入 4D 高斯播放器</em></h1>
+    <span class="badge" id="capBadge">能力：未握手</span>
+    <span class="badge" id="stateBadge">状态：idle</span>
+    <span class="badge" id="fpsBadge">fps -</span>
+  </header>
+
+  <!-- 播放器就嵌在这里。宿主只需要给它一个尺寸，别的都不用管 -->
+  <div id="stage"></div>
+
+  <div class="ctl">
+    <button id="btnPlay">播放/暂停</button>
+    <button class="ghost" id="btnSeek">seek 0.5</button>
+    <button class="ghost" id="btnView">视角 0.25</button>
+    <button class="ghost" id="btnRot">朝向 X180</button>
+    <button class="ghost" id="btnShot">截图</button>
+    <button class="ghost" id="btnReset">重置视角</button>
+    <button class="ghost" id="btnDispose">销毁</button>
+    <button class="ghost" id="btnReload">重连</button>
+    <span style="color:var(--muted);font-size:11px" id="hint">
+      宿主时间轴权威：这里每个按钮都走 SDK 的 Promise 化命令
+    </span>
+  </div>
+  <div id="status">等待接入…</div>
+</div>
+
+<script type="module">
+import { Web4DPlayer, Web4DError, defineWeb4DPlayer, describeErrorCode } from '/src/embed/index.ts';
+
+defineWeb4DPlayer();          // 注册 <web4d-player>，本页没用到但确保不报错
+
+const q = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+const statusEl = $('status');
+
+const state = { player: null, logs: [], lastSnapshot: null, lastError: null };
+
+function setStatus(text, isError = false) {
+  statusEl.textContent = text;
+  statusEl.classList.toggle('err', isError);
+  state.logs.push({ t: Date.now(), text, isError });
+}
+
+function badge() {
+  const p = state.player;
+  $('stateBadge').textContent = `状态：${p ? p.getState() : 'idle'}`;
+  const c = p?.getCapabilities();
+  if (c) {
+    $('capBadge').textContent = `v${c.protocolVersion} · webgpu=${c.webgpu} · native4d=${c.native4d} · origin=${c.originPolicy}`;
+  }
+}
+
+/**
+ * 唯一的接入入口：一个 container + 一个资产 URL。
+ * 注意 viewerUrl —— 生产环境指向独立部署的播放器域名，与本页跨域也能用
+ * （origin 白名单由 SDK 自动拼进 iframe URL）。
+ */
+async function boot(opts = {}) {
+  const viewerUrl = opts.viewerUrl ?? q.get('viewer') ?? '/';
+  const asset = opts.asset ?? {
+    main: q.get('asset') ?? '/models/native4d-wedding.onnx',
+    motion: q.get('motion') ?? '/models/native4d-wedding.motion.bin',
+    duration: Number(q.get('duration')) || 11,
+    name: 'demo',
+  };
+  const timeoutMs = Number(opts.timeoutMs ?? q.get('timeout')) || 8000;
+
+  setStatus(`连接 ${viewerUrl} …`);
+  state.player?.dispose();
+  stage.innerHTML = '';
+
+  try {
+    const player = await Web4DPlayer.create({
+      container: stage,
+      viewerUrl,
+      asset,
+      timeoutMs,
+      hostName: 'demo-host',
+      ...(opts.allowedOrigins ? { allowedOrigins: opts.allowedOrigins } : {}),
+    });
+    state.player = player;
+    state.lastError = null;
+
+    player.on('state', ({ state: s, code }) => {
+      badge();
+      setStatus(`状态 → ${s}${code ? ` (${code})` : ''}`);
+    });
+    player.on('progress', ({ phase, ratio, message }) => {
+      setStatus(`进度 ${phase} ${(ratio * 100).toFixed(0)}%${message ? ' · ' + message : ''}`);
+    });
+    player.on('error', ({ code, message }) => {
+      state.lastError = { code, message };
+      setStatus(`${describeErrorCode(code)} · ${message}`, true);
+    });
+    player.on('warn', ({ message }) => setStatus(`警告：${message}`, true));
+    player.on('stats', ({ fps, activePoints }) => {
+      $('fpsBadge').textContent = `fps ${fps}${activePoints ? ` · ${activePoints} 点` : ''}`;
+    });
+    player.on('time', ({ seconds }) => { $('fpsBadge').title = `t=${seconds.toFixed(2)}s`; });
+
+    badge();
+    setStatus(`就绪 · ${player.getPointCount()} 个高斯基元 · backend=${player.getAsset()?.backend}`);
+    return {
+      state: player.getState(),
+      caps: player.getCapabilities(),
+      asset: player.getAsset(),
+      pointCount: player.getPointCount(),
+    };
+  } catch (e) {
+    const code = e instanceof Web4DError ? e.code : 'E_ASSET_FETCH';
+    const msg = e instanceof Error ? e.message : String(e);
+    state.player = null;
+    state.lastError = { code, message: msg };
+    setStatus(`连接失败：${describeErrorCode(code)} · ${msg}`, true);
+    badge();
+    throw e;
+  }
+}
+
+// ---- 宿主自己的按钮（每一步都是「宿主调 SDK」，不是播放器内部逻辑）----
+$('btnPlay').onclick = () => {
+  const p = state.player;
+  if (!p) return;
+  if (p.isPlaying) p.pause();
+  else p.play();
+};
+$('btnSeek').onclick = async () => {
+  try {
+    const t = await state.player.seek(0.5);
+    setStatus(`seek → t=${t.toFixed(3)}（含回执）`);
+  } catch (e) { setStatus(`seek 失败：${e.message}`, true); }
+};
+$('btnView').onclick = async () => {
+  try {
+    state.player.setView(0.25);
+    setStatus('视角 → 0.25（绕 Y 轴 90°，无回执，下一帧生效）');
+  } catch (e) { setStatus(`setView 失败：${e.message}`, true); }
+};
+$('btnRot').onclick = async () => {
+  try {
+    await state.player.setRotation('x180');
+    setStatus('朝向 → x180');
+  } catch (e) { setStatus(`setRotation 失败：${e.message}`, true); }
+};
+$('btnShot').onclick = async () => {
+  try {
+    const shot = await state.player.snapshot(0.5);
+    state.lastSnapshot = shot.dataUrl.slice(0, 64);
+    setStatus(`截图 ${shot.width}×${shot.height} · ${(shot.dataUrl.length / 1024).toFixed(0)} KB`);
+  } catch (e) { setStatus(`截图失败：${e.code ?? ''} ${e.message}`, true); }
+};
+$('btnReset').onclick = async () => {
+  try { await state.player.resetView(); setStatus('视角已重置'); }
+  catch (e) { setStatus(`重置失败：${e.message}`, true); }
+};
+$('btnDispose').onclick = () => {
+  state.player?.dispose();
+  state.player = null;
+  setStatus('已销毁（iframe 已移除、GPU 资源已释放）');
+  badge();
+};
+$('btnReload').onclick = () => { boot().catch(() => {}); };
+
+// 给验收脚本用的把手：不含任何「作弊」逻辑，只是把内部状态读出来
+window.__demo = {
+  state,
+  boot,
+  get player() { return state.player; },
+  get logs() { return state.logs.slice(); },
+  get lastError() { return state.lastError; },
+  get lastSnapshot() { return state.lastSnapshot; },
+  Web4DPlayer,
+  Web4DError,
+};
+
+// 默认自动连一次；?auto=0 关掉（验收脚本要自己控制时序）
+if (q.get('auto') !== '0') boot().catch(() => {});
+</script>
+</body>
+</html>

@@ -138,7 +138,9 @@ export default function Player() {
   // 下发 (view,time) 给内嵌 4DGS 渲染源；只从 ref 取 contentWindow，闭包过期无影响
   const postToGs = (msg: Record<string, unknown>) => {
     gsFrameRef.current?.contentWindow?.postMessage(
-      { __web4d: "host", ...msg },
+      // v: 嵌入协议版本（4dgs-viewer/src/embed/protocol.ts 的 PROTOCOL_VERSION）。
+      // 播放器侧对「缺 v」的旧消息有兼容窗口，但新代码必须显式带上，便于将来并存多版本。
+      { __web4d: "host", v: 1, ...msg },
       GS_ORIGIN
     );
   };

@@ -303,3 +303,17 @@ web4D/
 - 规范：§7.1 矩阵 TSOG 改「已实现」、**§7.5 全面重写**（五个坑 + σ 表达边界 + 两资产实测表）、§8.1 判据 J/J′、§8.2 阴性对照 E14–E18、§8.3 复现命令、§9 合规（声明 TSOG 自身基于 Xiaomi v4、本仓库不分发其代码/资产）、§10 Q11 标完成 + 残余（shN）。路线文档 §15；README 增「母版/分发两层」与命令；`.gitignore` 增 `*.tsog` `*.ftgs.ply`。
 - 回归：容器 / 双实现 / 平台导入 / 跨引擎×2 / TSOG（婚礼+火箭+sigma 边界）全绿，`tsc --noEmit` 退出码 0。
 - 未完成：`shN`（band 1–3，centroids+labels+palette）；TSOG 全量属性校验需浏览器 WebGL2；引擎直读 `.4dgs`/`.ftgs.ply`（`PointCloud` 外部属性缓冲入口，核心路径）；P3 LOD+`CHNK`；真机 GPU；Gitee push。
+
+### 2026-11-15 · v0.9.7 插件化：把「能渲染」补成「别人用得起来」
+- **先把成熟度摆清**：容器/跨平台导入/TSOG 分发/原生 4D 求值都已有第三方或逐位判据（资产层，护城河在这里）；但**接入层是 0**——内嵌只是一个写死资产表的页面 + 3 条 postMessage。用户要的「作为插件融入其他系统」差的正是这一层，所以本轮只做这一层，不动渲染核心。
+- **改造前的 5 个硬伤（都带证据）**：H1 资产表硬编码 `web4d-boot.ts:14-64`；H2 协议只有 `frame/resetView/ping` 且无 requestId/无回执/无超时（旧 `:504-532`）；H3 `postMessage(...,'*')` 只校验 `e.source===window.parent`、不校验 origin（旧 `:471-474`）；H4 无能力协商；H5 无 dispose/进度/降级契约。
+- 已落地 `4dgs-viewer/src/embed/`：`protocol.ts`（协议单一真源，**零 import** 以便 Node 直接编译单测）、`bridge.ts`（播放器侧：origin 三道闸 + 版本 + 回执 + 事件 + 1Hz stats）、`host-sdk.ts`（`Web4DPlayer`：状态机 / Promise 化命令 + 超时 / 宿主时钟 / dispose）、`web4d-element.ts`（`<web4d-player>`：Shadow DOM + 内置控件 + 降级 slot，**基类惰性取**以免 SSR import 崩）、`index.ts` + `vite.sdk.config.ts` + `npm run build:sdk` → **34.9 KB 零依赖 ESM**。
+- 协议三条硬决策：**D1 资产是构造参数不是运行时命令**（引擎 ONNX/pointCloud 生命周期不能热替换，切资产走整页重载，SDK 把它包成 `load()` 的 Promise）；**D2 `frame` 是状态覆盖不是事件**（幂等可丢、无 requestId、无 ack，否则 60fps = 60 次 ack 风暴）；**D4 版本精确相等**（宽容解析会把不兼容变成"能跑但卡"，最难查）。
+- **验收抓出 2 个 SDK 真 bug（都是"永远转圈且无报错"型）**：① `resolveConnect` 一进来就清 `connectWaiter`，capabilities 先到而 asset 还没来时 waiter 被永久丢弃 → `create()` 永不 resolve；② 握手超时按 `state` 判断，而播放器会先自发 `ready` 把 state 置成 ready → 「不回应 hello」的播放器让 `create()` 永不超时。修法：resolve 需 capabilities+ready **两件齐**；超时判据改成「有没有拿到 capabilities」，与 state 无关。
+- **兼容窗口**：老宿主（`frontend/src/pages/Player.tsx` v0.8.x）发的裸帧没有 `v` 字段，若直接判非法，老宿主表现是**画面卡住且无任何报错**。故 `validateHostCommand` 对「缺 v」按 v1 处理并 warn 一次（**v 存在但不等于 1 仍判 `E_VERSION`**，兼容 ≠ 放任）；同时给 `Player.tsx` 补 `v:1`。回归确认旧路径：`t 0.000→0.500`、camPos `[0,1.2,4.2]→[4.2,1.2,0]`、console error 0。
+- **能力集不许夹带状态**：`native4d: !!native4dPC` 在 hello 时刻恒 false（motion 还没挂载），而 `ready.asset.backend` 又说 native4d —— 宿主看到自相矛盾的徽章。改成静态能力（native4d=true 表示"支持"），"这次实际走了哪条路"由 `backend` 回答。
+- 播放器侧改造：`web4d-boot.ts` 用 bridge 替换内联监听；新增 `resolveAsset()` 支持 `?asset=&motion=&duration=` **宿主注入**（`.duration` 缺失时 warn，因为 `t*duration` 换算错了画面上看不出来）；新增 `captureCanvas()`（rAF 内 `createImageBitmap`，**抽样检测空帧**，空则抛 `E_SNAPSHOT_BLANK` 而不是给一张透明图）；新增 `progress` 五阶段上报。
+- 验收：`verify/check_embed_protocol.mjs` **50/50**（字面量夹具钉死线上形状 + 10 条拒绝矩阵 + 回执义务表 + 数值口径 + 事件校验 + URL 构造 + 5 条阴性对照）；`verify/check_embed_runtime.mjs` **34/34**（真 iframe / 真 postMessage / 真 Shadow DOM；4 条故障模式替身 noack→E_TIMEOUT、v2→E_VERSION、nohello→E_TIMEOUT、nowebgpu→E_NO_WEBGPU；origin 白名单成对判据「0 条回包 vs 有回包」；真播放器 `?asset=` 注入在**真机 GPU** 上 ready 24000 点；元素 Shadow DOM 隔离用「宿主 18px / 内部 4px」客观断言）。
+- 判据踩坑：`frames().find(url.includes('embed-mock.html'))` 会命中**主 frame**（它的 query 里就含这个字符串），读到一堆 undefined 使判据恒假；阴性对照的载体页用了 `embed-mock.html` 自己当宿主，它启动就把 ready 发给自己的 parent（顶层页 parent 是自己）→ 凭空多一条 ready 使判据假红。两处都记进注释。
+- 文档：`docs/4DGS插件化与宿主嵌入-v1.0.md`（成熟度表 + 5 硬伤 + 四档选型 + 协议/时序/状态机 + 安全 + 性能 + **三层护城河** + P1/P2 清单 + 判据与阴性对照表 + 未验证项）；README 增「作为插件嵌入其它系统」与两条验收命令；`.gitignore` 增 `4dgs-viewer/dist-sdk/`。
+- 未完成：`snapshot` 取到真图（只有"取不到要报错"这条路径验过）；同页多实例压测；`IntersectionObserver` 自动暂停；`poster`；资产托管 + 签名 URL 的 `GET /api/embed/{id}`；`shN`；引擎直读 `.4dgs`（需 `PointCloud` 外部属性缓冲入口，核心路径，独立 PR）；Gitee push（token 过期 403）。

@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:sdk": "vite build --config vite.sdk.config.ts",
     "preview": "vite preview",
     "postinstall": "node scripts/fix_onnx.mjs",
     "asset": "python tools/make_4dgs_onnx.py --out public/models/web4d-4dgs.onnx"

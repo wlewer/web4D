@@ -88,6 +88,48 @@ start-4dgs.bat
 导出时照抄 `min_duration 0.02`，把 79.6% 的点时间窗抬宽 4.85 倍，导致「该灭的点一直亮」
 （`max|Δα| = 0.997`），而自身闭环全绿。修法与完整分析见 `spec/` §6.4。
 
+### 作为插件嵌入其它系统（v0.9.7 新增）
+
+播放器可以当成一个**插件**放进任何第三方系统，宿主不需要改我们的源码、也不要把资产搬进本仓库：
+
+```html
+<!-- 最省事：一个标签（Shadow DOM 隔离，宿主样式污染不进来） -->
+<script type="module">
+  import { defineWeb4DPlayer } from 'https://your-cdn/web4d-player.js';
+  defineWeb4DPlayer();
+</script>
+<web4d-player src="/api/assets/wedding.4dgs" duration="11" controls autoplay
+              style="height:480px"></web4d-player>
+```
+
+```ts
+// 要完整控制权：SDK（34.9 KB / 零依赖 / 可跨域）
+import { Web4DPlayer } from 'web4d-player';
+const player = await Web4DPlayer.create({
+  container: document.querySelector('#stage'),
+  viewerUrl: 'https://viewer.example.com/',
+  asset: { main: '/api/assets/wedding.4dgs', duration: 11 },
+});
+await player.seek(0.5);        // 命令 Promise 化：有回执、有超时、有错误码
+player.play();                 // 时间权威在宿主，可与页面其它内容对齐
+```
+
+资产由宿主注入（`?asset=&motion=&duration=`），所以同一个播放器部署能给任意系统用：
+
+```powershell
+npm --prefix 4dgs-viewer run build:sdk   # → 4dgs-viewer/dist-sdk/web4d-player.js
+```
+
+| 档位 | 形态 | 适合 |
+|---|---|---|
+| S0 | `<iframe src="…?embed=1&asset=…">` | 任何后台 / CMS |
+| S1 | `<web4d-player>` | 非前端团队、低代码、官网 |
+| S2 | `Web4DPlayer` SDK | Vue/React/Next/uni-app |
+| S3 | 直接说协议（`./protocol` 导出校验函数） | 微前端基座、不能引第三方 JS 的环境 |
+
+协议契约（消息表 / 回执义务 / 状态机 / 错误码 / origin 白名单）、以及「插件化之后项目独特性
+落在哪一层」的分析，见 [`docs/4DGS插件化与宿主嵌入-v1.0.md`](docs/4DGS插件化与宿主嵌入-v1.0.md)。
+
 ---
 
 ## 三、从仓库重建可运行环境
@@ -212,6 +254,19 @@ node verify\check_ftgs_official_player.mjs --duration 11
 .venv\Scripts\python.exe tools\4dgs\4dgs_ref.py motionbin verify\out\native4d-wedding.4dgs out.motion.bin
 ```
 
+### 插件嵌入（不需要 GPU / 不需要模型）
+
+```powershell
+# 协议层：50 项判据（字面量夹具 + 拒绝矩阵 + 回执义务表 + 数值口径 + 阴性对照）
+node verify\check_embed_protocol.mjs
+
+# 运行时：34 项判据（真 iframe / 真 postMessage / 真 Shadow DOM）
+#   自动拉起 vite dev；--headed 可看画面
+#   含 4 条阴性对照：不 ack → E_TIMEOUT、版本 +1 → E_VERSION、不握手 → E_TIMEOUT、
+#   无 GPU → E_NO_WEBGPU；以及 origin 白名单的「0 条回包 vs 有回包」成对判据
+node verify\check_embed_runtime.mjs
+```
+
 后端与 GPU Worker 的测试见 `backend/tests`、`gpu-worker/tests`。
 
 ---
@@ -224,3 +279,4 @@ node verify\check_ftgs_official_player.mjs --duration 11
 - **无骨骼动画**：4DGS 是显式高斯基元，没有网格/骨骼/蒙皮，three.js `SkinnedMesh`、Mixamo 无法驱动它。动态语义来自逐点运动 + 时间门控。
 - **坐标系因来源而异**：不同资产可能是 Y-up / Y-down / OpenCV 系，需用朝向工具校正。
 - **GPU 模式**需要真实 NVIDIA GPU 和 4DAnyone 权重。
+- **插件嵌入的已知边界**：`snapshot` 只在「取不到就报 `E_SNAPSHOT_BLANK`」这条路径上验过，取到真图要在目标机型真跑；同页多实例（每实例一个 WebGPU device）未压测，建议 ≤2；不给 `?hostOrigin=` 时播放器会以 `originPolicy:'open'` 兜底（并在 `capabilities` 里如实上报），生产接入请走 SDK。

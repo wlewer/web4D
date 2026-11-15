@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>web4D · 假播放器（协议测试替身）</title>
+<style>
+  html,body{margin:0;height:100%;background:#101018;color:#c8cde0;font:13px/1.6 Consolas,monospace}
+  #box{padding:14px}
+  b{color:#ffd23f}
+  .row{display:flex;gap:14px;flex-wrap:wrap}
+  #log{white-space:pre-wrap;font-size:11px;color:#7c849c;max-height:44vh;overflow:auto;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="box">
+  <div class="row">
+    <span>mode=<b id="mode"></b></span>
+    <span>t=<b id="t">0.000</b></span>
+    <span>view=<b id="view">-</b></span>
+    <span>playing=<b id="playing">0</b></span>
+    <span>msg=<b id="count">0</b></span>
+  </div>
+  <div id="log"></div>
+</div>
+<script>
+/**
+ * 假播放器 —— **故意不 import 我们的 protocol.ts**。
+ *
+ * 它是协议测试的「第三方实现」：消息形状在这里按 JSON 字面量手写一遍，
+ * 如果 SDK 那边把字段名/类型写错，这个替身不会跟着一起错，判据才有意义。
+ * （这一点和 verify/check_ftgs_official_player.mjs 用 FreeTimeGS 官方解析器做判据同理。）
+ *
+ * mode 决定它演哪种故障，用来做**阴性对照**：
+ *   ok      正常：回 hello → capabilities，readyDelay 后发 ready，命令都回 ack
+ *   noack   收命令但永不回执        → SDK 必须超时（E_TIMEOUT），不能一直等
+ *   v2      所有回包版本号 = 2      → SDK 必须判 E_VERSION
+ *   nowebgpu 只发 error(E_NO_WEBGPU) → SDK 必须进 error 态且错误码正确
+ *   nohello  对 hello 完全不回       → create() 必须超时，不能假 ready
+ */
+const q = new URLSearchParams(location.search);
+const mode = q.get('mode') || 'ok';
+const readyDelay = Number(q.get('readyDelay')) || 120;
+const V = mode === 'v2' ? 2 : 1;
+const asset = {
+  main: q.get('asset') || '/models/mock-4dgs.onnx',
+  duration: Number(q.get('duration')) || 11,
+  name: q.get('name') || 'mock-4dgs',
+  backend: q.get('backend') === 'static' ? 'static' : 'native4d',
+};
+if (q.get('motion')) asset.motion = q.get('motion');
+
+const state = { mode, t: 0, view: null, playing: false, received: 0, sent: 0, ready: false, hellos: 0, disposed: false };
+window.__mockState = state;
+
+const $ = (id) => document.getElementById(id);
+$('mode').textContent = mode;
+
+function log(line) {
+  const el = $('log');
+  el.textContent = `${new Date().toISOString().slice(11, 23)}  ${line}\n` + el.textContent;
+}
+
+function post(msg) {
+  state.sent++;
+  // 故意用 '*'：替身不关心 origin，origin 白名单是**播放器侧**的判据，用真播放器测
+  window.parent.postMessage({ __web4d: 'viewer', v: V, ...msg }, '*');
+}
+
+const capabilities = {
+  protocolVersion: V,
+  viewer: 'mock-1.0.0',
+  webgpu: mode !== 'nowebgpu',
+  native4d: true,
+  cameraControl: true,
+  snapshot: true,
+  formats: ['4dgs', 'onnx', 'ftgs.ply'],
+  rotation: true,
+  originPolicy: 'open',
+};
+
+function sendReady() {
+  state.ready = true;
+  post({ type: 'ready', asset, pointCount: 123456 });
+  log('→ ready');
+}
+
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || d.__web4d !== 'host') return;
+  state.received++;
+  $('count').textContent = state.received;
+  log(`← ${d.type}${d.requestId ? ' #' + d.requestId : ''}`);
+
+  switch (d.type) {
+    case 'hello':
+      if (mode === 'nohello') return;              // 阴性对照：握手黑洞
+      state.hellos++;
+      post({ type: 'capabilities', requestId: d.requestId, capabilities });
+      if (mode === 'nowebgpu') {
+        post({ type: 'error', code: 'E_NO_WEBGPU', message: '假播放器：模拟无 WebGPU' });
+        return;
+      }
+      setTimeout(sendReady, readyDelay);
+      break;
+
+    case 'frame':
+      state.t = d.t;
+      if (typeof d.view === 'number') state.view = d.view;
+      state.playing = !!d.playing;
+      $('t').textContent = Number(d.t).toFixed(3);
+      $('view').textContent = state.view === null ? '-' : Number(state.view).toFixed(3);
+      $('playing').textContent = state.playing ? '1' : '0';
+      break;                                        // 高频状态同步，不回执
+
+    case 'seek':
+      state.t = d.t;
+      $('t').textContent = Number(d.t).toFixed(3);
+      if (mode !== 'noack') post({ type: 'ack', requestId: d.requestId, result: { t: d.t } });
+      break;
+
+    case 'setView':
+      state.view = d.view;
+      $('view').textContent = Number(d.view).toFixed(3);
+      if (mode !== 'noack') post({ type: 'ack', requestId: d.requestId, result: { view: d.view } });
+      break;
+
+    case 'setRotation':
+      if (mode !== 'noack') post({ type: 'ack', requestId: d.requestId, result: { preset: d.preset } });
+      break;
+
+    case 'snapshot':
+      if (mode !== 'noack') {
+        post({ type: 'ack', requestId: d.requestId, result: { dataUrl: 'data:image/png;base64,iVBORw0KGgo=', width: 2, height: 2 } });
+      }
+      break;
+
+    case 'dispose':
+      state.disposed = true;
+      post({ type: 'ack', requestId: d.requestId });
+      post({ type: 'disposed' });
+      break;
+
+    case 'play':
+    case 'pause':
+    case 'resetView':
+      if (mode !== 'noack') post({ type: 'ack', requestId: d.requestId, result: {} });
+      break;
+
+    default:
+      break;
+  }
+});
+
+// 播放器启动完会主动上报 ready（不等 hello）——真播放器就是这个时序。
+// `?eager=0` 关掉，改成「hello 之后才 ready」，用来覆盖 SDK 的另一条时序分支：
+//   eager=1（默认）→ ready 先到，capabilities 后到
+//   eager=0        → capabilities 先到，ready 后到
+const eager = q.get('eager') !== '0';
+if (eager) {
+  setTimeout(() => {
+    if (mode === 'nowebgpu') {
+      post({ type: 'error', code: 'E_NO_WEBGPU', message: '假播放器：模拟无 WebGPU' });
+      return;
+    }
+    sendReady();
+  }, 60);
+}
+</script>
+</body>
+</html>
