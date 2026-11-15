@@ -1,0 +1,14 @@
+# 行尾规范 —— 这里的每一条都有实际故障对应，改动前先看 verify/check_bat_lint.py
+#
+# 通用：其余文件按平台默认处理（写在前面的会被后面的具体规则覆盖）
+* text=auto
+
+# Windows 批处理必须 CRLF。cmd.exe 不把裸 LF 当行尾，整份文件会被拼成一行
+# 再切碎，于是 '5001' / 'ly)' / '4DV' 这类残片被当成命令执行，双击直接闪退。
+# 入库时存 LF（git 规范化），任何平台检出都还原成 CRLF。
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# 给记事本双击打开的中文说明，保持 CRLF 才能正常换行
+README-START.txt text eol=crlf
