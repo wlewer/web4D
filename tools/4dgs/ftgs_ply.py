@@ -166,6 +166,17 @@ def write_ply(path: str, columns: dict[str, np.ndarray], comments: list[str] | N
 
 OPACITY_FLOOR = 1e-4  # FreeTimeGS 头注释 `opacity_floor 0.0001`
 
+#: FreeTimeGS 训练侧的 duration 下限（归一化时间单位），见其 `src/freetime_ops.py`
+#: `MIN_DURATION = 0.02`。**导出时只能把它当地板，不能照抄**——详见
+#: `sections_to_ftgs()` 里的注释与 `verify/check_ftgs_official_player.mjs` P7。
+FTGS_MIN_DURATION_REF = 0.02
+
+#: 「恒活跃」在 FTGS 通道里的哨兵。容器契约用 `sigmaT <= 0` 表示恒活跃，
+#: 而 FTGS 只支持有限 σ，故导出时写一个极大的归一化 σ（门控恒为 1），
+#: 导入时按阈值还原回 0。**不能写 log(1e-8)**——那会被读成「只在 μt 瞬间可见」。
+FTGS_SIGMA_ALWAYS_NORM = 1.0e6
+FTGS_SIGMA_ALWAYS_THRESHOLD = 1.0e5
+
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-np.asarray(x, dtype=np.float64)))
@@ -311,7 +322,10 @@ def ftgs_to_sections(
 
     # 时间通道：归一化 → 秒
     mu_t = (props["time"] * duration).astype(np.float32)
-    sigma_t = (np.exp(props["log_duration"]) * duration).astype(np.float32)
+    sig_norm = np.exp(props["log_duration"])
+    # 恒活跃哨兵 → 容器契约 σT=0；其余如实换算回秒
+    sigma_t = np.where(sig_norm >= FTGS_SIGMA_ALWAYS_THRESHOLD,
+                       0.0, sig_norm * duration).astype(np.float32)
     if use_velocity and "velocity_0" in props:
         motion = (np.stack([props["velocity_0"], props["velocity_1"], props["velocity_2"]],
                            axis=1) / duration).astype(np.float32)
@@ -385,6 +399,28 @@ def sections_to_ftgs(sections: dict, header, *, duration: float | None = None,
     sigma_t = np.asarray(sections["SGMT"], dtype=np.float64).reshape(-1)
 
     rot = _xyzw_to_wxyz(quat)
+
+    # ---- 时间窗的归一化与 min_duration ----
+    #
+    # 坑（实测，见 check_ftgs_official_player.mjs P7）：FreeTimeGS 的 player 做
+    #     duration = max(header.min_duration, exp(log_duration))
+    # 若 header 照抄训练侧的 0.02，则所有 σ/D < 0.02 的点都会被抬宽。
+    # 真实 4DV 资产恰好落在这一侧——婚礼 400k 有 79.6% 的活跃点 σ/D < 0.02，
+    # 中位 0.0041（比 0.02 小 4.9 倍）。后果不是报错，而是**该灭的点一直亮**：
+    # 官方解析器读回后 α 的最大绝对偏差 0.997（α∈[0,1]），画面从「点状生灭」
+    # 退化成「整段常亮」，且任何自身的 reader 都不会告发。
+    #
+    # 正解：min_duration 只是「该文件允许的最短 duration」，写该资产真实下限即可
+    # （player 只校验 >0 且 finite）。FTGS 的 0.02 是它自己训练的观测下限，
+    # 不是格式强制。
+    active = sigma_t > 0
+    sig_norm = np.where(active, sigma_t / duration, FTGS_SIGMA_ALWAYS_NORM)
+    if active.any():
+        real_min = float(sig_norm[active].min())
+        min_duration = min(FTGS_MIN_DURATION_REF, real_min)
+    else:
+        min_duration = FTGS_MIN_DURATION_REF
+
     columns = {
         "x": pos0[:, 0], "y": pos0[:, 1], "z": pos0[:, 2],
         "nx": np.zeros(n), "ny": np.zeros(n), "nz": np.zeros(n),
@@ -399,7 +435,7 @@ def sections_to_ftgs(sections: dict, header, *, duration: float | None = None,
         "scale_2": np.log(np.maximum(scale[:, 2], 1e-20)),
         "rot_0": rot[:, 0], "rot_1": rot[:, 1], "rot_2": rot[:, 2], "rot_3": rot[:, 3],
         "time": mu_t / duration,
-        "log_duration": np.log(np.maximum(sigma_t / duration, 1e-8)),
+        "log_duration": np.log(sig_norm),
         "velocity_0": motion[:, 0] * duration,
         "velocity_1": motion[:, 1] * duration,
         "velocity_2": motion[:, 2] * duration,
@@ -410,7 +446,7 @@ def sections_to_ftgs(sections: dict, header, *, duration: float | None = None,
     write_ply(out_path, columns, comments=[
         "ftgs_version 1", "time_units normalized",
         f"sh_degree {sh_degree}", "use_velocity 1",
-        "min_duration 0.02", f"opacity_floor {OPACITY_FLOOR}",
+        f"min_duration {min_duration:.9g}", f"opacity_floor {OPACITY_FLOOR}",
         f"web4d_source 4dgs-container v{header.version_major}.{header.version_minor}",
     ], order=order)
     return {"num_points": n, "sh_degree": sh_degree, "duration": duration}

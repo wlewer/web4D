@@ -14,6 +14,10 @@ __pycache__/
 .pytest_cache/
 .test-tmp/
 
+# 验证脚本里 tsc 的临时编译输出（check_4dgs_ts.mjs / check_ftgs_official_player.mjs）
+4dgs-viewer/.tmp-4dgs*/
+4dgs-viewer/.tmp-*/
+
 # ---- 构建产物 ----
 dist/
 build/

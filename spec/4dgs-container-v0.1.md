@@ -32,6 +32,7 @@
 | `.ply` 3DGS | 源数据形态 | 只作输入，不作交付格式（体积大 10×、无索引） |
 | `.spz` v4（Niantic） | **语义对齐对象** | 静态属性的**含义**照抄（位置/尺度/旋转/不透明度/SH），但字节布局允许 `SPZ4` section 整块透传（见 §5.13），不重造量化 |
 | `.sog` / PC-SOGS（PlayCanvas） | 同类思路 | 借鉴「分级 + 属性分块」的组织方式 |
+| **TSOG v1**（OpsiClear-4DGS，Apache-2.0，2026-10-12 发布 1.0.0） | **语义独立验证 + 分发格式** | 它用 ZIP + 无损 WebP + codebook 量化表达**同一个时间模型**（`pos+velocity·(t−center)`、`alpha·exp(−0.5(dt/σ)²)`），且带 MUST/MUST NOT 条款。详见 §7.5：本容器做母版，TSOG 做分发 |
 | `KHR_gaussian_splatting`（Khronos glTF 扩展） | 互操作目标 | 未来的 `KHR_gaussian_splatting_animation` 提案应能由本容器**无损映射**；字段命名刻意与其对齐 |
 | FreeTimeGS（CVPR 2025） | **语义来源** | 只借 `motion / μt / σt` 三个量的**数学定义**，**不引用其代码**（AGPL-3.0，见 §9） |
 | MPEG 动态高斯 | 长期路径 | 本容器 + 参考实现可作为「测试素材 + 参考解码器」递交 |
@@ -242,6 +243,47 @@ color_sh[:, 0:3]     = sh（deg=0 时），其余补 0
 
 > 方法论：**「能解出数值」不等于「解出的是真值」**。凡是经过降级流水线的中间产物，都要先判断它是否被 clamp 过，再决定能不能当源。
 
+### 6.4 陷阱：导出 `.ftgs.ply` 时照抄 `min_duration 0.02` 会把窄时间窗整体抬宽
+
+这一条是**跨引擎验证才抓到的**，自身闭环永远抓不到。
+
+FreeTimeGS 的官方播放器在读取时做：
+
+```text
+duration = max(header.min_duration, exp(log_duration))
+```
+
+`min_duration` 是它**训练侧**的常量 `MIN_DURATION = 0.02`（归一化时间单位，见其
+`src/freetime_ops.py`），导出脚本会把它写进 header。若我们导出时照抄这个值，凡是
+`σt/duration < 0.02` 的点都会被抬宽。
+
+真实 4DV 资产恰好整体落在这一侧：
+
+| 资产 | 活跃点 `σt/D < 0.02` 占比 | 归一化 `σt/D` 中位 | 被抬宽倍数（中位） |
+|---|---:|---:|---:|
+| 婚礼 400k / 11 s | **79.6%** | `0.004125` | **4.85×** |
+| 火箭 800k / 34 s | **48.3%** | — | — |
+
+后果不是报错，而是**该灭的点一直亮**：官方解析器读回后，`α` 的最大绝对偏差
+**0.997**（`α ∈ [0,1]`，等于「完全透明」被判成「完全不透明」），画面从「点状生灭」
+退化成「整段常亮」。
+
+**为什么自身闭环发现不了**：`.4dgs → .ftgs.ply → .4dgs` 的两端共用同一套对 header
+的理解，我们的 reader 不做这个 clamp，于是「往返逐位相同」照样全绿。**自己的 reader
+不会告发自己的 writer。**
+
+**正解**：`min_duration` 的语义只是「**该文件**允许的最短 duration」，不是「FTGS 训练
+配置的副本」。写该资产真实的归一化下限即可（播放器只校验 `> 0` 且 finite）。FTGS 的
+`0.02` 是它自己训练时的观测地板，不是格式强制。
+
+同时 `σt <= 0`（本规范约定的「恒活跃」）**不能**写成 `log(1e-8)`——那会被读成
+「只在 μt 一瞬间可见」。要写一个极大的归一化 σ（参考实现用 `1e6`，门控恒为 1），
+并在导入端按阈值 `1e5` 还原回 `0`，从而保证 `σt = 0`、真实窄窗、烘焙哨兵 `6e4`
+三类值都能**逐位往返**。
+
+> 方法论：**「两边一致」不等于「两边都对」**。闭环的两端若同源，只能证明自洽。
+> 必须把其中一端换成第三方实现，才可能暴露对同一字段的不同理解。
+
 ---
 
 ## 7. 降级与互操作
@@ -271,6 +313,7 @@ color_sh[:, 0:3]     = sh（deg=0 时），其余补 0
 | **4DV.ai 私有 `.c.ply`** | chunk + 6×u32 | **L0** | `verify/decode_4dv_ply.py`（已解位段） | 位段真值校准 8 字段 ≤2.1e-4，10/10 |
 | **Visionary / ONNX** | `gaussian_f16` + `color_sh` | **L0**（降级视图） | §6.2 | 容器→ONNX 生成，ONNX 是容器的一个视图 |
 | **Spark / 3DGS 静态**（`.ply/.spz/.splat/.ksplat/.sog/.rad`） | 静态高斯 | **L0**（仅静态） | 单帧容器（无 `MOTN` 三元组） | 缺失时间通道时 `toMotionBin` 正确报错 |
+| **TSOG v1**（`.tsog`，ZIP + WebP） | 4D 播放包 | **L1 导出**（有损量化分发） | 见 §7.5（未实现） | 时间模型同构；`scales`/`sh0` 走 codebook（≤256 级）必然量化 |
 | **Gracia `.mint`（rigel v4）** | 神经体渲染流 | **L2 不支持** | — | 不是高斯：`header + chunks` 交给 AI 体渲染解码器，无高斯参数可映射 |
 
 > 注意「L0 降级视图」与「L0 直映」的区别：ONNX 那一路是**容器 → ONNX**（单向降级），
@@ -351,6 +394,61 @@ motion  = Σ W_k(t_k−μt)(p_k−p̄) / Σ W_k(t_k−μt)²
 | 全部 | 帧点数与顺序一致 | 逐点错位 → 画面撕裂 | 点数不等即报错 |
 | 原始时长 | 必须显式给出 | 归一化时间按 1 秒解释 → μt 全错 | `--duration` 必填；E2 阴性对照锁住 |
 
+### 7.5 与 TSOG v1 的关系（母版 / 分发两层）
+
+**事实**：FreeTimeGS 播放器目录下带一份 `docs/TSOG-SPEC.md`——TSOG **Version 1，
+Specification release 1.0.0，2026-10-12**，由 OpsiClear-4DGS 独立维护（Apache-2.0），
+带 MUST / MUST NOT / SHOULD 条款。它规定的是「Xiaomi Research version-4 Gaussian
+encoding 的一个受支持子集 + 播放默认值 + 一条内嵌音轨」。这是目前**唯一一份有规范性
+条款文本的 4D 高斯播放规范**。
+
+**它的时间模型与本规范同构**（§6.3 continuous + §7 translation motion）：
+
+```text
+center  = lerp(mins[0], maxs[0], q/65535)      # 归一化 0..1
+sigma   = lerp(mins[1], maxs[1], q/65535)      # 线性正标准差
+opacity = baseAlpha * exp(-0.5 * (dt/sigma)^2)  # dt = t - center
+pos     = position + velocity * (t - center)    # velocity 单位 = scene/归一化时间
+```
+
+逐项对应本容器：`center↔μt/D`、`sigma↔σt/D`、`baseAlpha↔OPAC`、`velocity↔MOTN·D`、
+`position↔POS0`。**一个独立团队、用不同编码（ZIP + 无损 WebP + codebook 量化 + 16 位
+双图）表达的，是同一个数学结构。** 这是本规范时间模型的外部佐证，比任何自测都有说服力。
+
+**但两者不应互相取代**，因为取舍正好相反：
+
+| | `.4dgs`（本规范） | TSOG v1 |
+|---|---|---|
+| 容器 | 单文件：32 B 头 + TOC + 64 B 对齐 section | ZIP：`meta.json` + 多张 WebP |
+| 静态属性 | `POS0/COV6/OPAC` 存 **f32 原样**，零量化 | `scales`/`sh0` 走 **codebook（≤256 级）**、`means` 16 位、`quats` 8 位/分量 |
+| 精度 | 无损（相对 GPU 精度） | **有损**（量化误差随 codebook 大小变化） |
+| 体积 | 婚礼 400k = 19.25 MB | 更小（WebP 熵编码 + 量化） |
+| 生态 | 无（本规范要靠参考实现推广） | 有（PlayCanvas / SuperSplat / FreeTimeGS player 系） |
+| 用途 | **母版 / authoring / 验收基准** | **分发 / 播放** |
+
+所以定位是两层，而不是二选一：
+
+> **`.4dgs` 做母版，TSOG v1 做分发。** 母版必须无损、可复现、可做逐位判据；
+> 分发格式必须小、有生态、可被第三方播放器直接打开。这与 `.spz` 之于 glTF 的关系同理。
+
+**实现要点（已核对条款，尚未实现导出器）**：
+
+1. `alpha` 在 TSOG 里**已是线性**（`alpha = A/255`，明文「Do not apply a sigmoid」）。
+   这与 `.ftgs.ply` 的 logit 语义**相反**，是本项目已知的第二处 opacity 表示分歧。
+2. `quats` 顺序是 **w,x,y,z**，且用「省略绝对值最大分量 + 从 A 通道记录省略下标
+   （252..255）」编码，缺失分量由 `sqrt(1-Σkept²)` 还原——不能直接存 4 个分量。
+3. 属性图**必须**是**无损 WebP（VP8L）**，禁止 `VP8`/`ALPH`/动画；`W*H >= count`，
+   行主序、左上角起、忽略尾部填充。
+4. 坐标系是 **Y-up（X 右、Y 上、Z 后）**，与 4DV 原始数据一致。
+   ⚠️ 导出时**不能**套用渲染侧的 `FIX_TABLE`（`diag(1,-1,1)`）——那是「渲染器看到的
+   数据是倒的」的补偿，属于显示约定，不是资产属性。混用会让导出物整体上下翻转。
+5. `scales`/`sh0` 的 codebook 是**有损的根源**：若要「可接受的保真」，必须针对该资产
+   做 codebook 训练/聚类，而不是照抄示例值。这是导出器的核心工作量。
+
+> 方法论：**先查清「已经有人定了什么」，再决定自己定什么。** 本轮之前把「4DGS 无标准」
+> 写成了前提；事实是「无 ISO/MPEG 级标准，但已有社区规范性文本（TSOG v1）在用同一
+> 时间模型」。这个事实不推翻容器设计，但**改变它的定位**——从「唯一格式」变成「母版层」。
+
 ---
 
 ## 8. 一致性判据（可执行）
@@ -369,6 +467,13 @@ motion  = Σ W_k(t_k−μt)(p_k−p̄) / Σ W_k(t_k−μt)²
 | F | `.ftgs.ply` v1 直映后**求值公式**与源公式逐点一致 | `max\|Δpos\|=1.5e-3`、`max\|Δα\|=4.5e-3` | — |
 | G | 真实资产 `.4dgs → .ftgs.ply → .4dgs` 往返 | `POS0/MOTN/MUT0/SGMT/SH0C` 逐位相同、Σ `1.7e-7`、motion.bin 逐字节 | — |
 | H | 逐帧序列拟合（合成 16 帧） | motion `0.02%` / μt `0.02%` / σt `1.1%` / pos0 `0.003%` | — |
+| **I** | **跨引擎读通**：FreeTimeGS 官方 `readFTGS()` 读我们导出的 `.ftgs.ply`（`verify/check_ftgs_official_player.mjs`） | 119 万点两资产全通过：位置逐位相同、速度 `0` 误差、Σ Frobenius `2.8e-7`、α `1.0e-6`、**时间窗被钳 `0%`**、求值 `max\|Δα\|=1.27e-5` | 位置 `0` 误差、Σ `8.8e-8`、时间窗 `0%`、`max\|Δα\|=8.65e-6` |
+| **I′** | 恒活跃哨兵往返（`σt=0` / 真实窄窗 / 烘焙哨兵 `6e4` 三类混合，1200 点） | `SGMT` **逐字节相同**（三类值全部还原） | — |
+| **I″** | 官方解析器读回后 `α` 的**画面级**保真 | 修复前 `max\|Δα\|=0.997` → 修复后 `1.27e-5`（降 4.8 万倍） | `0.982` → `8.65e-6` |
+
+> 判据 I 与前八条的区别：**它是唯一一条「另一端不是我们写的代码」的判据**。
+> A–H 全部可以通过「两端同源、共同误解同一个字段」而假绿——第 6.4 节的缺陷就是这样
+> 躲过了 A2 闭环。
 
 **体积**（含 6.2 的压缩策略）：
 
@@ -392,6 +497,11 @@ motion  = Σ W_k(t_k−μt)(p_k−p̄) / Σ W_k(t_k−μt)²
 | E9 | 序列**时长单位误用**（4 s 传成 1 s） | μt 必须整体偏移 | ✔ 中位偏差 `1.495 s` |
 | E10 | `.ftgs.ply` 的 `time_units` 改成 `seconds` | 未定义取值 | ✔ 拒绝 |
 | E11 | `opacity` 列填线性值（导致二次 sigmoid） | 不透明度必须对不上 | ✔ `max\|Δ\|=0.237` |
+| E12 | **把 header 的 `min_duration` 改回 `0.02`**（即修复前的写法，文件本身仍合法） | 官方解析器必须复现「时间窗被钳」+「α 画面级失真」 | ✔ 被钳 `79.6%`（婚礼）/ `48.3%`（火箭）· `max\|Δα\|=0.997` / `0.982` |
+| E13 | `σt=0` 写成 `log(1e-8)`（即修复前的写法） | 恒活跃点必须退化成「只在 μt 瞬间可见」 | ✔ 1200 点样本中 100 个恒活跃点全灭 |
+
+> E12 的特别之处：**它必须让文件保持「合法」**（E0 断言变异文件仍被官方解析器接受）。
+> 否则「判据变红」可能只是因为文件被弄坏了，而不是因为缺陷被复现——那是无效的阴性对照。
 
 > E6/E7 是「只查一个方向」的经典漏洞；E8–E11 是「数值全合法但语义错」的一类——
 > 这类错误**格式校验永远发现不了**，只能靠阴性对照把它们钉住。
@@ -409,6 +519,19 @@ node verify/check_4dgs_ts.mjs
 
 # 平台导入：.ftgs.ply 直映 + 逐帧序列拟合 + 帧数扫描 + 4 项阴性对照
 .venv/Scripts/python.exe verify/check_platform_import.py
+
+# 跨引擎读通：用 FreeTimeGS 官方解析器读我们的产物（判据 I / I′ / I″ + E12 / E13）
+#   先导出待测文件
+.venv/Scripts/python.exe tools/4dgs/ftgs_ply.py export \
+  verify/out/native4d-wedding.4dgs -o verify/out/platform/wedding.ftgs.ply
+#   再跑（含把 min_duration 改回 0.02 的阴性对照）
+node verify/check_ftgs_official_player.mjs --duration 11
+
+# 火箭 800k（第二个资产，σ 分布不同：被钳比例 48.3% 而非 79.6%）
+.venv/Scripts/python.exe tools/4dgs/ftgs_ply.py export \
+  verify/out/rocket-hq.4dgs -o verify/out/platform/rocket.ftgs.ply
+node verify/check_ftgs_official_player.mjs \
+  --4dgs verify/out/rocket-hq.4dgs --ftgs verify/out/platform/rocket.ftgs.ply --duration 34
 ```
 
 ---
@@ -422,6 +545,7 @@ node verify/check_4dgs_ts.mjs
 | FreeTimeGS | **只引用论文定义的数学式 (1)~(4)**，不 vendor 代码。`vendors/FreeTimeGS` 仅供参阅，`4dgs-viewer/src` 零引用 |
 | FreeTimeGS `.ftgs.ply` v1 | 仅依据其 README **公开的字段表与公式**独立实现读写器（`tools/4dgs/ftgs_ply.py`，含自研 binary PLY 编解码），**未复制任何上游代码**。文件格式属事实性接口，不受 AGPL 代码许可约束 |
 | 4DGT | CC BY-NC 4.0，禁商用，同样零引用 |
+| TSOG v1 | 仅阅读其**公开发布的规范文本**（`vendors/FreeTimeGS/player/docs/TSOG-SPEC.md`）以确认语义同构与字段规则，**未复制任何实现代码**。规范文本与实现分属不同版权对象；本规范 §7.5 的引用属事实性引用 |
 | 底层渲染内核 | Visionary（Apache-2.0，上游 commit `76a2b93`），改动清单见 `4dgs-viewer/src/UPSTREAM.md` |
 | 测试资产 | 婚礼/火箭数据版权归 4DV.ai，**仅本机技术验证，不入库、不再分发、不得商用** |
 
@@ -441,6 +565,9 @@ node verify/check_4dgs_ts.mjs
 | Q8 | `SPZ4` 能否由静态前缀自动生成 | 未开始 | 用 Spark 的 SPZ 写入器把 `POS0/OPAC/SCL0/QUAT/SH0C` 导出成 `.spz`，让 3D 生态直接读同一资产的静态视图 |
 | Q9 | 序列拟合的采样律是否升为规范条款 | 只在 §7.3 记录实测 | 建议 import 时**自动校验** `duration/(K-1) ≤ 2×σt_median`，不满足则告警 |
 | Q10 | `.ftgs.ply` 的 `SHAM` 对应物 | FreeTimeGS 无此概念 | 导出到 `.ftgs.ply` 时丢弃（属非规范扩展），需在文档显式声明有损 |
+| Q11 | **TSOG v1 导出器**（`.4dgs → .tsog`） | 只核对了条款（§7.5），未实现 | 工作量核心是 `scales`/`sh0` 的 codebook 训练（≤256 级）与 quats 的「省略分量」编码；ZIP 用 `zipfile`、WebP 用 Pillow（已确认 `features.check('webp')==True`，但需**强制 VP8L 无损**） |
+| Q12 | `.ftgs.ply` 的 `min_duration` 是否要写进「平台雷达」 | 已修（写真实下限） | 建议在 `import` 侧反向校验：若 `min_duration < σt/D 的最小值`，说明文件被写过小值，可能来自别的工具，应告警 |
+| Q13 | 多套 opacity 表示并存 | `OPAC` 线性 / `.ftgs.ply` logit / **TSOG `A/255` 线性且明确禁止 sigmoid** | 在规范里维护一张「表示对照表」，避免未来每接一个格式就错一次 |
 
 ---
 

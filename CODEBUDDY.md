@@ -274,3 +274,17 @@ web4D/
 - 规范补强：`spec/4dgs-container-v0.1.md` 新增 §5.2 **SH 列序**（通道块优先，与 3DGS PLY 逐列相同，可整块 memcpy；反例：系数优先会静默错色且无法被校验发现）、§7.1 **平台支持矩阵**（L0 直映／L1 拟合／L2 不支持，含 Gracia 明确 L2）、§7.2 `.ftgs.ply` 字段映射与两处刻意不照抄（`opacity_floor` 留渲染侧、`use_velocity=0` 写零而非省三元组）、§7.3 采样律、§7.4 可辨识性硬边界；§8 增判据 F/G/H 与阴性对照 E8–E11；§9 增「只读 README 字段表独立实现，未复制 AGPL 代码」；§10 增 Q8–Q10。
 - 回归：三套脚本全绿（容器 / 双实现 / 平台导入）+ `4dgs-viewer npx tsc --noEmit` 通过。
 - **未完成**：跨引擎读通 demo（把 `.ftgs.ply` 喂 FreeTimeGS 自带 `player/`，格式已对齐未跑）；`SPZ4` 自动生成（Q8）；import 自动校验采样律（Q9）；引擎直读 `.4dgs`（核心路径）；真机 GPU 三项；Gitee push（token 过期 403）。
+
+### 2026-11-15 · v0.9.5 跨引擎读通（把判据的一端换成第三方）+ 发现 TSOG v1
+- **先回审上一步，找到判据体系的结构性盲区**：v0.9.4 的 A2 判据「真实资产 `.4dgs → .ftgs.ply → .4dgs` 往返五个字段逐位相同」看似很硬，但**两端都是我们自己的代码**，对同一 header 字段若有相同误解，往返照样逐位相同。**闭环只能证明自洽，不能证明正确。**
+- **做法**：`vendors/FreeTimeGS/player/src/ftgs.js` 是纯 ES module（`parseHeader`/`readFTGS`，只依赖 `Blob`/`DataView`），**不需构建前端、不需 GPU**，可直接在 Node 里 import。新增 `verify/check_ftgs_official_player.mjs`：官方解析器读我们的 `.ftgs.ply`，与容器解码逐点比。判据 P1–P8 + 阴性对照 E0–E2。
+- **抓到 1 个画面级真缺陷**：导出时照抄 FTGS 训练侧 `min_duration 0.02`（归一化时间）。官方播放器做 `duration = max(header.min_duration, exp(log_duration))`，而真实 4DV 资产整体落在其下——婚礼 400k 有 **79.6%** 活跃点 `σt/D < 0.02`（中位 `0.004125`，被抬宽 **4.85×**）、火箭 800k 有 **48.3%**。后果：**该灭的点一直亮**，`max|Δα|` = **0.997 / 0.982**（α∈[0,1]），且不报错、不花屏、自身闭环全绿。修法：`min_duration` 语义是「该文件允许的最短 duration」，写真实归一化下限即可（播放器只校验 `>0` 且 finite）；修复后 `被钳 0%`、`max|Δα|` 降到 **1.27e-5 / 8.65e-6**（降 4.8 万倍）。
+- **抓到第 2 个缺陷**：`σt <= 0`（容器契约「恒活跃」）原来写成 `log(max(σt/D, 1e-8))` → 读回 σ≈1e-8 → 该点从「全程可见」退化成「只在 μt 闪一下」。修法：写哨兵 `1e6`（门控恒 1），导入端按阈值 `1e5` 还原为 `0`。构造 1200 点三分区样本（`σt=0` 100 个 / 真实窄窗 700 个 / 烘焙哨兵 `6e4` 300 个）验证 `SGMT` **逐字节往返**，P7b「恒活跃点仍全片可见」0/100 失效。
+- **自己的 3 条判据口径错（假红）**：P5 协方差逐元素相对误差取 max → `4.8e-2`，正确口径 Frobenius 归一化 = `2.8e-7`（被放大的都是接近 0 的非对角项）；P8a 位置逐点相对误差 → `4.5e-3`，正确口径「绝对差/bbox 对角线」= `6.85e-6 %`；P8b alpha 相对误差 → `100%`，正确口径绝对差 = `1.27e-5`。**相对误差在零点附近没有定义**，凡可过零的量必须用「绝对差/该量自然尺度」。
+- **阴性对照 E1 阈值也是拍脑袋**：最初写「被钳 ≥50%」，火箭只有 48.3% 于是假失败。改为「被钳 >10% **且** max rel >1」（1/10 图元行为错误肉眼必见），两资产都过。**阈值要由「是否构成系统性失真」定，不是由某个样本的数字反推。**
+- **重大外部发现：TSOG v1 存在**。`vendors/FreeTimeGS/player/docs/TSOG-SPEC.md` = TSOG Version 1，Specification release **1.0.0（2026-10-12）**，OpsiClear-4DGS 独立维护（Apache-2.0），带 MUST/MUST NOT/SHOULD 条款，规定「Xiaomi v4 Gaussian encoding 的受支持子集 + 播放默认值 + 内嵌音轨」。其 §6.3+§7 时间模型与本容器**逐项同构**（`center↔μt/D`、`sigma↔σt/D`、`baseAlpha↔OPAC`、`velocity↔MOTN·D`、`position↔POS0`）——**独立团队、完全不同的编码，表达同一个数学结构**，是对容器时间模型最有力的外部佐证。
+- **它不推翻容器，而是改变定位**：TSOG 的属性图必须**无损 WebP(VP8L)**，但 `scales`/`sh0` 走 **codebook（≤256 级）**、`means` 16 位、`quats` 8 位/分量 → **必然有损**。故：**`.4dgs` 做母版（authoring/验收基准），TSOG v1 做分发（小、有生态）**，与 `.spz` 之于 glTF 同理。
+- **三个已记档的坑**：① opacity 三种表示并存（`OPAC` 线性 / `.ftgs.ply` logit / TSOG `A/255` 线性且**明文禁止 sigmoid**）；② TSOG quats 不是四分量（省略绝对值最大分量，A 通道 252..255 记省略下标，缺失由 `sqrt(1-Σkept²)` 还原）；③ TSOG 是 **Y-up**，导出时**不能套渲染侧 `FIX_TABLE`（`diag(1,-1,1)`）**——那是显示补偿，不是资产属性，混用会整体上下翻转。
+- 规范同步：`spec/4dgs-container-v0.1.md` 新增 §1 TSOG 行、**§6.4 `min_duration` 陷阱**、§7.1 矩阵 TSOG 行（L1 导出）、**§7.5 母版/分发两层关系**、§8.1 判据 I/I′/I″、§8.2 阴性对照 E12/E13、§8.3 复现命令、§9 TSOG 合规声明、§10 Q11–Q13。路线文档新增 §14。
+- 回归：容器验收 / 双实现 / 平台导入 / 跨引擎（婚礼+火箭+sigma 边界）四套全绿，`4dgs-viewer` `tsc --noEmit` 退出码 0。
+- 未完成：TSOG 导出器（条款已核对，Pillow `webp=True` 但需强制 VP8L；核心是 codebook 聚类 + quats 省略分量编码）；引擎直读 `.4dgs`/`.ftgs.ply`（需 `PointCloud` 外部属性缓冲入口，核心路径）；P3 LOD+`CHNK`；真机 GPU；Gitee push。
