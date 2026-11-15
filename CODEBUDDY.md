@@ -253,3 +253,14 @@ web4D/
 - **301 文件 / 3.7 MB**（原目录 4.3 GB）。边界：只提交源码/配置/文档/脚本；排除 `node_modules`、`dist`、`.venv`、所有 `*.onnx|npz|bin|ply|webm|mp4|wasm`、`vendors/*/`、`4dv-local/`、`gracia-local/`、`4D-Video-Demo/`、`verify` 截图与中间产物、`.workbuddy/`。
 - README 重写：两条主线、快速启动、**从仓库重建资产的三条命令**、开源合规红线表、仓库结构、验证、已知限制。
 - push 失败：Gitee 存的 OAuth token 过期（403），需本地更新凭据后 `git push -u origin master`。
+
+### 2026-11-15 · v0.9.3 `.4dgs` 容器规范 v0.1（P2 IR + P4 标准化）
+- **先回审 P1**（不允许跳过）：重跑 `check_native4d.py` 与 §11.2 同值（活跃点 75,925→63,399、位移 1.15）。同时修正一处判断错误——「按 `w(t)` 剔除」**已在 shader 完成**：`preprocess.wgsl:474` 在 `w<gate` 时 `return`，早于 `:625` 的 `atomicAdd(keys_size)`，故被剔除点不占排序/绘制槽位。P3 真正剩余的是「LOD 分级 + `CHNK` 时间分块」。
+- 已落地：`spec/4dgs-container-v0.1.md`——32 B 头（magic `"4DGS"` / vmaj vmin / flags / N / shDegree / posEnc / timeEnc / alignLog2 / t0 / duration / nSec / tocOff）+ 32 B×n TOC（fourcc / codec / raw / stored / offset u64 / crc32）+ 64 B 对齐 section。三条硬原则：**超集不新造**（3D 解码器忽略时间 section 得到 `t=μt` 的合法静态场）、**静态零损失**（f32 原样，不量化）、**时间通道=GPU 精度**（f16，可字节级重组 `motion.bin`）。
+- 已落地：`tools/4dgs/4dgs_ref.py`（Python 参考编解码器，`pack/unpack/motionbin/dump/verify`）+ `4dgs-viewer/src/io/4dgs_container.ts`（浏览器侧**独立** TS 解码器，自带 CRC32 表、`DecompressionStream` 解压、`toMotionBin()`）。
+- 已落地：`verify/check_4dgs_container.py` 13 项全绿——可重现（两次打包 sha256 同）、`POS0/COV6/OPAC` **逐位相同**、`SH0C` 最大误差 `4.88e-04`（f16 ulp 内）、容器 → `motion.bin` **逐字节相同**（4,800,000 B）、剥掉时间通道仍可读、**7 项阴性对照全拒绝**（CRC/截断/num_points+1/未知 fourcc/codec=2/flags 单向/三元组残缺）。
+- 已落地：`verify/check_4dgs_ts.mjs` 双实现对照——文件 sha256、TOC 全字段、`motion_bin` sha256、`pos0/opac/sh` 字节 sha256 全等；婚礼 400k 与火箭 800k 两个资产均通过。**只有一份实现时任何布局都能"跑通"，双实现对得上才算规范确定。**
+- 体积：婚礼 400k **19.25 MB vs ONNX 177.60 MB（9.2×）**；火箭 800k **33.46 MB vs 355.20 MB（10.6×）**，且火箭 `MOTN` 全零 → deflate 后 0.00 MB（验证「每 section 独立压缩、省 >5% 才压」策略有效）。
+- **新陷阱（写进规范 §6.3）**：从降级基线 ONNX 反算时间通道会被钳制值污染——`native4d-wedding.onnx` 的 `INV_SIGMA2` 有 **92.9%** 取值精确落在 `[0.5, 50]` 两端（sigma clamp 痕迹），反算 `σT∈[0.141,1.414]`，而 `motion.bin` 真实 `σT` 中位 **0.045** → 门控宽 3 倍以上，画面退化成"几乎静止的云"，且不报错不花屏。参考实现加了两道闸：落边界比例 >30% 即告警并要求 `--motion`；`--static-only` 显式产出 3D 降级容器。实测婚礼告警 / 火箭静默（连续分布），区分度清晰。
+- 文档：`docs/4DGS渲染器技术路线与标准方案-v1.0.md` 新增 §12（回审结论 / 容器决策表 / 体积表 / 验收 / 陷阱 / 未完成清单）；README 增 `spec/` `tools/4dgs/` 与验证命令；`.gitignore` 增 `verify/out/` 与 `*.4dgs`（二进制派生物不入库）。
+- **未完成**：引擎直接读 `.4dgs`（需给 `PointCloud` 加外部属性缓冲入口，核心路径，须独立 PR + 真机回归）；`zstd` / 位置量化 / `SPZ4` 生成 / `CAMT` 样条细则（规范 §10 Q1–Q5）；真机 GPU 三项确认；Gitee push（token 过期 403）。

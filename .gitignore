@@ -57,6 +57,8 @@ verify/*.jpg
 verify/*.jpeg
 verify/*.bak
 verify/*.log
+verify/out/
+*.4dgs
 *.log
 
 # ---- 数据库与任务存储 ----

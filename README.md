@@ -120,6 +120,8 @@ node scripts/check-upstream.mjs   # 上游落后多少 commit / 我们改了哪�
 
 ```text
 4dgs-viewer/    4DGS 渲染引擎（Visionary 内核 + 自研资产接入 / 原生 4D 求值）
+spec/           格式规范（.4dgs 容器 v0.1）
+tools/4dgs/     容器参考编解码器（Python，规范的"可执行定义"）
 frontend/       React + Vite 宿主前端（播放器、项目管理）
 backend/        FastAPI + SQLAlchemy + CPU/GPU 适配器
 gpu-worker/     4DAnyone / GPU 任务服务
@@ -130,6 +132,7 @@ vendors/        第三方仓库（不入库；仅 NOTICE 台账入库）
 
 关键文档：
 
+- `spec/4dgs-container-v0.1.md` — **`.4dgs` 容器规范**（字节布局、时间语义、与 SPZ v4 / glTF 的关系、一致性判据）
 - `docs/4DGS渲染器技术路线与标准方案-v1.0.md` — 标准现状、路线选型、分阶段方案与验收判据
 - `docs/4DGS研究格式.md` — 三种格式位布局、ONNX 契约、映射表
 - `docs/4DGS渲染源接线与宿主桥接-v2.1.md` — 渲染源注册、宿主桥接、坐标系排查
@@ -151,6 +154,18 @@ cd .. && node verify\check-rotation-math.mjs
   --onnx 4dgs-viewer\public\models\native4d-wedding.onnx `
   --motion 4dgs-viewer\public\models\native4d-wedding.motion.bin `
   --duration 11 --times 0,2,4,6,8,11
+
+# .4dgs 容器：打包 + 13 项判据 + 7 项阴性对照
+.venv\Scripts\python.exe verify\check_4dgs_container.py `
+  --onnx 4dgs-viewer\public\models\native4d-wedding.onnx `
+  --motion 4dgs-viewer\public\models\native4d-wedding.motion.bin
+
+# .4dgs 容器：Python ↔ TypeScript 双实现对照（依赖上一步的摘要）
+node verify\check_4dgs_ts.mjs
+
+# 容器 CLI：查看/转换
+.venv\Scripts\python.exe tools\4dgs\4dgs_ref.py verify verify\out\native4d-wedding.4dgs
+.venv\Scripts\python.exe tools\4dgs\4dgs_ref.py motionbin verify\out\native4d-wedding.4dgs out.motion.bin
 ```
 
 后端与 GPU Worker 的测试见 `backend/tests`、`gpu-worker/tests`。
@@ -159,7 +174,8 @@ cd .. && node verify\check-rotation-math.mjs
 
 ## 七、边界与已知限制
 
-- **4DGS 格式无统一标准**：3DGS 已有 `.ply`/`.spz`/`.sog`/`KHR_gaussian_splatting`，4DGS 仍是各家私有容器，互不兼容。
+- **4DGS 格式无统一标准**：3DGS 已有 `.ply`/`.spz`/`.sog`/`KHR_gaussian_splatting`，4DGS 仍是各家私有容器，互不兼容。本仓库的 `.4dgs` v0.1（`spec/`）是**面向该空白的草案 + 双实现**，不自称标准——标准要靠被采用。
+- **`.4dgs` 尚未接通渲染器**：TS 解码器（`4dgs-viewer/src/io/4dgs_container.ts`）已能读通，但引擎仍走「ONNX 静态基准 + motion.bin」两件套；改为单文件 `.4dgs` 需给 `PointCloud` 加外部属性缓冲入口，属核心路径改动。
 - **当前支持的资产来源**：4DV `.c.ply`（真实）。Gracia `.mint` 是神经体渲染（rigel v4），**无法转成高斯**，只能 iframe 内嵌原厂播放器。
 - **无骨骼动画**：4DGS 是显式高斯基元，没有网格/骨骼/蒙皮，three.js `SkinnedMesh`、Mixamo 无法驱动它。动态语义来自逐点运动 + 时间门控。
 - **坐标系因来源而异**：不同资产可能是 Y-up / Y-down / OpenCV 系，需用朝向工具校正。
