@@ -59,6 +59,19 @@ start-4dgs.bat
 
 侧栏「模型朝向 · 旋转工具」可一键切 ±180° 预设或按轴 ±90° 微调，用于把倒置/侧翻的资产转正（不同来源的资产坐标系不同）。
 
+### 各平台的模型怎么进来
+
+`.4dgs` 容器的定位是「各平台 4DGS 产物的共同汇点」。保真等级分三档，**不支持就明确拒绝**（详见 `spec/4dgs-container-v0.1.md` §7.1）：
+
+| 来源 | 命令 | 等级 |
+|---|---|---|
+| FreeTimeGS `.ftgs.ply` v1 | `python tools\4dgs\ftgs_ply.py import a.ftgs.ply -o a.4dgs --duration 8` | **L0 零损失**（往返逐位相同） |
+| 4DGaussians / 4DGT / Instant4D 逐帧 PLY | `python tools\4dgs\sequence_fit.py fit --dir out\gaussian_pertimestamp --duration 4 -o a.4dgs` | **L1 拟合**（帧间隔须 ≲ σT，否则 σT 不可辨识） |
+| 4DV `.c.ply` | `python verify\decode_4dv_ply.py …` | L0 |
+| Gracia `.mint`（rigel 神经体渲染） | — | **L2 不支持**，不是高斯 |
+
+容器也能反向导出回 `.ftgs.ply`（`ftgs_ply.py export`），便于与 FreeTimeGS 生态互通。
+
 ---
 
 ## 三、从仓库重建可运行环境
@@ -121,7 +134,7 @@ node scripts/check-upstream.mjs   # 上游落后多少 commit / 我们改了哪�
 ```text
 4dgs-viewer/    4DGS 渲染引擎（Visionary 内核 + 自研资产接入 / 原生 4D 求值）
 spec/           格式规范（.4dgs 容器 v0.1）
-tools/4dgs/     容器参考编解码器（Python，规范的"可执行定义"）
+tools/4dgs/     容器参考编解码器 + 跨平台导入器（ftgs.ply 直映 / 逐帧序列拟合）
 frontend/       React + Vite 宿主前端（播放器、项目管理）
 backend/        FastAPI + SQLAlchemy + CPU/GPU 适配器
 gpu-worker/     4DAnyone / GPU 任务服务
@@ -162,6 +175,9 @@ cd .. && node verify\check-rotation-math.mjs
 
 # .4dgs 容器：Python ↔ TypeScript 双实现对照（依赖上一步的摘要）
 node verify\check_4dgs_ts.mjs
+
+# 跨平台导入：.ftgs.ply 直映 + 逐帧序列拟合 + 帧数扫描 + 阴性对照
+.venv\Scripts\python.exe verify\check_platform_import.py
 
 # 容器 CLI：查看/转换
 .venv\Scripts\python.exe tools\4dgs\4dgs_ref.py verify verify\out\native4d-wedding.4dgs

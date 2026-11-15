@@ -264,3 +264,13 @@ web4D/
 - **新陷阱（写进规范 §6.3）**：从降级基线 ONNX 反算时间通道会被钳制值污染——`native4d-wedding.onnx` 的 `INV_SIGMA2` 有 **92.9%** 取值精确落在 `[0.5, 50]` 两端（sigma clamp 痕迹），反算 `σT∈[0.141,1.414]`，而 `motion.bin` 真实 `σT` 中位 **0.045** → 门控宽 3 倍以上，画面退化成"几乎静止的云"，且不报错不花屏。参考实现加了两道闸：落边界比例 >30% 即告警并要求 `--motion`；`--static-only` 显式产出 3D 降级容器。实测婚礼告警 / 火箭静默（连续分布），区分度清晰。
 - 文档：`docs/4DGS渲染器技术路线与标准方案-v1.0.md` 新增 §12（回审结论 / 容器决策表 / 体积表 / 验收 / 陷阱 / 未完成清单）；README 增 `spec/` `tools/4dgs/` 与验证命令；`.gitignore` 增 `verify/out/` 与 `*.4dgs`（二进制派生物不入库）。
 - **未完成**：引擎直接读 `.4dgs`（需给 `PointCloud` 加外部属性缓冲入口，核心路径，须独立 PR + 真机回归）；`zstd` / 位置量化 / `SPZ4` 生成 / `CAMT` 样条细则（规范 §10 Q1–Q5）；真机 GPU 三项确认；Gitee push（token 过期 403）。
+
+### 2026-11-15 · v0.9.4 跨平台导入（P2 完成：`.ftgs.ply` 直映 + 逐帧序列拟合）
+- **事实核查先行**：读 `vendors/FreeTimeGS/README.md`「FTGS PLY layout, version 1」+ `src/export_ftgs_ply.py`，确认该框架**已公开可移植格式与求值公式**（`pos=xyz+velocity·dt`、`α=max(sigmoid(opacity)·exp(-0.5(dt/exp(log_duration))²),1e-4)`），与我们的容器语义同构，只差「归一化时间↔秒」标量。**结论：各平台兼容不需要发明中间层，站到开源社区血统最正的那一支上即可。**
+- 已落地：`tools/4dgs/ftgs_ply.py`——自研 binary PLY 读写（零依赖）+ `.ftgs.ply` v1 ↔ `.4dgs` 双向映射（logit↔线性、log-scale↔线性、wxyz↔xyzw、`time·D`、`exp(log_duration)·D`、`velocity/D`）+ 特征分解反解 Σ 实现可逆导出；CLI `import/export/info`。
+- 已落地：`tools/4dgs/sequence_fit.py`——逐帧 3DGS PLY（4DGaussians `time_XXXXX.ply` / 4DGT / Instant4D）→ 加权矩估计反解 `motion/muT/σT`（μt=加权时间质心、motion=加权 LS 斜率、σt²=加权二阶中心矩，无初值无迭代）+ 静态属性取每点最可见帧；拆出纯数组核 `fit_kinematics()` 便于内存内做采样密度实验。
+- 已落地：`verify/check_platform_import.py`——A 直映（POS0/OPAC 误差 0）、A′ **公式一致性**（容器公式 vs FreeTimeGS 文档公式，9 时刻×2 万点，`max|Δpos|=1.5e-3`）、A2 真实资产闭环（婚礼 400k `.4dgs→.ftgs.ply→.4dgs`：POS0/MOTN/MUT0/SGMT/SH0C **逐位相同**、Σ `1.7e-7`、motion.bin 逐字节）、C 序列拟合（motion 0.02%/μt 0.02%/σt 1.1%）、C2 帧数扫描、C3 真实资产采样律、D 四项阴性对照（帧序打乱 σt 367.8%／时长单位误用 μt 偏 1.495s／`time_units=seconds` 拒绝／opacity 二次 sigmoid Δ=0.237）。
+- **两条被数据推翻的估计**：① σt 可辨识需 **12 帧**（K=6→49%、K=8→14.4%、K=12→1.3%），`MIN_FRAMES_FOR_SIGMA` 由 6 改为 12，低于直接拒绝；② 序列拟合真限制是**采样密度**：真实婚礼 σT 中位 0.045s/时长 11s，K=16（帧间隔 0.688s）σt 误差 31.7%、motion 100%，K=256（0.043s）才降到 1.4% → **K ≳ 4×duration/σt**。「逐帧导出再压 4D」掉质量是采样没含信息，不是算法不行。
+- 规范补强：`spec/4dgs-container-v0.1.md` 新增 §5.2 **SH 列序**（通道块优先，与 3DGS PLY 逐列相同，可整块 memcpy；反例：系数优先会静默错色且无法被校验发现）、§7.1 **平台支持矩阵**（L0 直映／L1 拟合／L2 不支持，含 Gracia 明确 L2）、§7.2 `.ftgs.ply` 字段映射与两处刻意不照抄（`opacity_floor` 留渲染侧、`use_velocity=0` 写零而非省三元组）、§7.3 采样律、§7.4 可辨识性硬边界；§8 增判据 F/G/H 与阴性对照 E8–E11；§9 增「只读 README 字段表独立实现，未复制 AGPL 代码」；§10 增 Q8–Q10。
+- 回归：三套脚本全绿（容器 / 双实现 / 平台导入）+ `4dgs-viewer npx tsc --noEmit` 通过。
+- **未完成**：跨引擎读通 demo（把 `.ftgs.ply` 喂 FreeTimeGS 自带 `player/`，格式已对齐未跑）；`SPZ4` 自动生成（Q8）；import 自动校验采样律（Q9）；引擎直读 `.4dgs`（核心路径）；真机 GPU 三项；Gitee push（token 过期 403）。
