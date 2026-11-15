@@ -1,0 +1,762 @@
+{
+  "state": {
+    "title": "4DV.ai - 4D Video Player (web4D 本地镜像)",
+    "webgpu": true,
+    "canvases": [
+      {
+        "w": 1440,
+        "h": 900
+      }
+    ],
+    "bodyText": "Interact",
+    "video": []
+  },
+  "reqs": [
+    {
+      "url": "http://127.0.0.1:3002/viewer/rocket?nowheel&lang=en&showdemo=4dv",
+      "type": "document",
+      "method": "GET",
+      "status": 200,
+      "size": "2208"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/C_3xCDAx.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "1862175"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/Be5bLcal.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "3009229"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/AyrTUibM.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "1925"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/CRCo5WDd.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "71950"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/DHKXqodT.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "2053"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/BhXS7_97.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "1946"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/DNExpmKu.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "1977"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/apx_e1TU.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "2791"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/D9l_CDyZ.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "1973"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/DHumdHNS.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "2240"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/3cWjYSIK.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "1896"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/BDrUZRXg.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "2413"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/sjWSP3XK.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "2009"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/CFHS3BRu.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "1865"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/Ci60nj7m.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "2009"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/Bw6XjQOE.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "2324"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/BAKD8Oay.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "3248"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/BLs4XQk_.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "2230"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/Dg9MF2S_.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "1880"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/Cvsk-yfu.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "83262"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/main.DQh4pUYJ.css",
+      "type": "stylesheet",
+      "method": "GET",
+      "status": 200,
+      "size": "55116"
+    },
+    {
+      "url": "blob:http://127.0.0.1:3002/91efc287-318d-4f22-877c-91af7e859f6b",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "10329"
+    },
+    {
+      "url": "https://o4511410060722176.ingest.us.sentry.io/api/4511410082021376/envelope/?sentry_version=7&sentry_key=08f533f6f1b6eac82e09249d16c75ef5&sentry_client=sentry.javascript.react%2F10.53.1",
+      "type": "fetch",
+      "method": "POST",
+      "status": 200,
+      "size": "2"
+    },
+    {
+      "url": "https://pd.4dv.ai/static/dead-clicks-autocapture.js?v=1.378.1",
+      "type": "script",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "https://pd.4dv.ai/array/phc_pDf42HioSaQeexfGGvrbYdmGpcTJwGUaKLsfsgdS8Nna/config.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "https://o4511410060722176.ingest.us.sentry.io/api/4511410082021376/envelope/?sentry_version=7&sentry_key=08f533f6f1b6eac82e09249d16c75ef5&sentry_client=sentry.javascript.react%2F10.53.1",
+      "type": "fetch",
+      "method": "POST",
+      "status": 200,
+      "size": "2"
+    },
+    {
+      "url": "https://pd.4dv.ai/flags/?v=2&ip=0&_=1794676207234&ver=1.378.1&compression=base64",
+      "type": "fetch",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/4dv-player-watermark.C5SHP63d.png",
+      "type": "image",
+      "method": "GET",
+      "status": 200,
+      "size": "25111"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/js/BXPJCIAh.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "18649"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/rocket_18_nosh_settings.json",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "1081"
+    },
+    {
+      "url": "blob:http://127.0.0.1:3002/34b05e9d-28f8-4ac5-9bd4-43dc3cadf03d",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "444468"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/rocket_35s_audio.wav",
+      "type": "xhr",
+      "method": "GET",
+      "status": 200,
+      "size": "6704004"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer-static/Gineso-ConMed.png",
+      "type": "xhr",
+      "method": "GET",
+      "status": 200,
+      "size": "80103"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket.jpg",
+      "type": "image",
+      "method": "GET",
+      "status": 200,
+      "size": "148718"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/rocket.webm",
+      "type": "media",
+      "method": "GET",
+      "status": 206,
+      "size": "9700040"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer-static/Gineso-ConMed.json",
+      "type": "xhr",
+      "method": "GET",
+      "status": 200,
+      "size": "18875"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer-static/Gineso-ConMed.png",
+      "type": "xhr",
+      "method": "GET",
+      "status": 200,
+      "size": "80103"
+    },
+    {
+      "url": "blob:http://127.0.0.1:3002/4381b0ab-968b-4750-ab30-2847c9544582",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "1090"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/05.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "10327346"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/compressed_ply_bg-_WkIMGpi.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "70193"
+    },
+    {
+      "url": "blob:http://127.0.0.1:3002/772c91d9-5fa4-4e2d-b488-770f5eac6f77",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "11892"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/temporalTree_bg-Cr07y8l1.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "28391"
+    },
+    {
+      "url": "blob:http://127.0.0.1:3002/f819ce9b-0793-4e00-984d-0824739f90dd",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "48553"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/gsplatSorter_bg-BpTIivQ5.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "41517"
+    },
+    {
+      "url": "https://pd.4dv.ai/static/web-vitals.js?v=1.378.1",
+      "type": "script",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/new_jazz/new_jazz.jpg",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/fashion/fashion.jpg",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/wedding_1205.jpg",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/cat/cat.jpg",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/new/timtalk.png",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/new/corgi.webp",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/new/0512_dance_color.png",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/new/dance.png",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/new/new_jazz.png",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/new/ysjf-sjg.webp",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/new/shiku_dtwd.png",
+      "type": "image",
+      "method": "GET",
+      "status": 404
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer-static/font/Gineso-ConMed.ttf",
+      "type": "font",
+      "method": "GET",
+      "status": 200,
+      "size": "139856"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/06.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "14894754"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/temporalTree_bg-Cr07y8l1.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "28391"
+    },
+    {
+      "url": "blob:http://127.0.0.1:3002/00288b96-ab60-4cce-acbf-0dd062b37a71",
+      "type": "script",
+      "method": "GET",
+      "status": 200,
+      "size": "48553"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/gsplatSorter_bg-BpTIivQ5.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "41517"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/viewer/super-4d.png",
+      "type": "other",
+      "method": "GET",
+      "status": 200,
+      "size": "89439"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/07.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "16763306"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/temporalTree_bg-Cr07y8l1.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "28391"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/gsplatSorter_bg-BpTIivQ5.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "41517"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/08.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "9526770"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/02.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "10459466"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/03.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "10898346"
+    }
+  ],
+  "logs": [
+    "warning: The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127",
+    "timeEnd: [loadTimelineIndexes]: 204.703125 ms",
+    "timeEnd: [updateTexture.position] window=15.000 resource=1: 37.360107421875 ms",
+    "timeEnd: [temporalTree.initBuffer] window=15.000: 40.10400390625 ms",
+    "timeEnd: [updateTexture.covar] window=15.000 resource=1: 86.498046875 ms",
+    "timeEnd: [updateTexture.color] window=15.000 resource=1: 51.423095703125 ms",
+    "timeEnd: [updateTexture.motion] window=15.000 resource=1: 34.173095703125 ms",
+    "timeEnd: [updateTexture.shN] window=15.000 resource=1: 0.305908203125 ms",
+    "timeEnd: [updateTexture.time] window=15.000 resource=1: 35.743896484375 ms",
+    "timeEnd: [temporalTree.build] window=15.000: 250.093017578125 ms",
+    "timeEnd: [updateSortingData]: 104.14501953125 ms",
+    "timeEnd: ♻️[updateDataCycle]: 396.125 ms",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "timeEnd: [loadTimelineIndexes]: 237.009033203125 ms",
+    "timeEnd: [temporalTree.initBuffer] window=20.000: 18.998046875 ms",
+    "timeEnd: [updateTexture.position] window=20.000 resource=1: 215.55810546875 ms",
+    "timeEnd: [temporalTree.build] window=20.000: 278.447021484375 ms",
+    "timeEnd: [updateTexture.covar] window=20.000 resource=1: 258.4130859375 ms",
+    "timeEnd: [updateTexture.color] window=20.000 resource=1: 101.126953125 ms",
+    "timeEnd: [updateTexture.motion] window=20.000 resource=1: 68.074951171875 ms",
+    "timeEnd: [updateTexture.shN] window=20.000 resource=1: 0.029052734375 ms",
+    "timeEnd: [updateTexture.time] window=20.000 resource=1: 52.763916015625 ms",
+    "timeEnd: [updateSortingData]: 138.234130859375 ms",
+    "timeEnd: ♻️[updateDataCycle]: 835.613037109375 ms",
+    "error: The script has an unsupported MIME type ('text/html').",
+    "timeEnd: [loadTimelineIndexes]: 318.43701171875 ms",
+    "timeEnd: [temporalTree.initBuffer] window=25.000: 43.47900390625 ms",
+    "timeEnd: [updateTexture.position] window=25.000 resource=1: 57.696044921875 ms",
+    "timeEnd: [updateTexture.covar] window=25.000 resource=1: 68.924072265625 ms",
+    "timeEnd: [updateTexture.color] window=25.000 resource=1: 35.083984375 ms",
+    "timeEnd: [updateTexture.motion] window=25.000 resource=1: 50.14013671875 ms",
+    "timeEnd: [updateTexture.shN] window=25.000 resource=1: 0.032958984375 ms",
+    "timeEnd: [updateTexture.time] window=25.000 resource=1: 34.923828125 ms",
+    "timeEnd: [temporalTree.build] window=25.000: 298.045166015625 ms",
+    "timeEnd: [updateSortingData]: 107.333984375 ms",
+    "timeEnd: ♻️[updateDataCycle]: 449.81884765625 ms",
+    "timeEnd: [loadTimelineIndexes]: 74.06591796875 ms",
+    "timeEnd: [temporalTree.initBuffer] window=30.000: 10.114013671875 ms",
+    "timeEnd: [updateTexture.position] window=30.000 resource=1: 50.756103515625 ms",
+    "timeEnd: [temporalTree.build] window=30.000: 80.012939453125 ms",
+    "timeEnd: [updateTexture.covar] window=30.000 resource=1: 85.0830078125 ms",
+    "timeEnd: [updateTexture.color] window=30.000 resource=1: 35.123046875 ms",
+    "timeEnd: [updateTexture.motion] window=30.000 resource=1: 34.442138671875 ms",
+    "timeEnd: [updateTexture.shN] window=30.000 resource=1: 0.030029296875 ms",
+    "timeEnd: [updateTexture.time] window=30.000 resource=1: 33.569091796875 ms",
+    "timeEnd: [updateSortingData]: 6.269775390625 ms",
+    "timeEnd: ♻️[updateDataCycle]: 246.806884765625 ms",
+    "timeEnd: [loadTimelineIndexes]: 78.5810546875 ms",
+    "timeEnd: [temporalTree.initBuffer] window=0.000: 9.570068359375 ms",
+    "timeEnd: [updateTexture.position] window=0.000 resource=1: 34.614013671875 ms",
+    "timeEnd: [temporalTree.build] window=0.000: 89.924072265625 ms",
+    "timeEnd: [updateTexture.covar] window=0.000 resource=1: 67.06298828125 ms",
+    "timeEnd: [updateTexture.color] window=0.000 resource=1: 34.44384765625 ms",
+    "timeEnd: [updateTexture.motion] window=0.000 resource=1: 34.39697265625 ms",
+    "timeEnd: [updateTexture.shN] window=0.000 resource=1: 0.031982421875 ms",
+    "timeEnd: [updateTexture.time] window=0.000 resource=1: 34.269775390625 ms",
+    "timeEnd: [updateSortingData]: 11.56103515625 ms",
+    "timeEnd: ♻️[updateDataCycle]: 218.223876953125 ms",
+    "timeEnd: [loadTimelineIndexes]: 102.568115234375 ms",
+    "timeEnd: [temporalTree.initBuffer] window=5.000: 2.072998046875 ms",
+    "timeEnd: [updateTexture.position] window=5.000 resource=1: 52.0419921875 ms",
+    "timeEnd: [temporalTree.build] window=5.000: 111.56884765625 ms",
+    "timeEnd: [updateTexture.covar] window=5.000 resource=1: 69.531005859375 ms",
+    "timeEnd: [updateTexture.color] window=5.000 resource=1: 50.06494140625 ms",
+    "timeEnd: [updateTexture.motion] window=5.000 resource=1: 33.080810546875 ms",
+    "timeEnd: [updateTexture.shN] window=5.000 resource=1: 0.035888671875 ms",
+    "timeEnd: [updateTexture.time] window=5.000 resource=1: 36.0419921875 ms",
+    "timeEnd: [updateSortingData]: 10.265869140625 ms",
+    "timeEnd: ♻️[updateDataCycle]: 252.31005859375 ms"
+  ],
+  "external": [
+    {
+      "url": "https://o4511410060722176.ingest.us.sentry.io/api/4511410082021376/envelope/?sentry_version=7&sentry_key=08f533f6f1b6eac82e09249d16c75ef5&sentry_client=sentry.javascript.react%2F10.53.1",
+      "type": "fetch",
+      "method": "POST",
+      "status": 200,
+      "size": "2"
+    },
+    {
+      "url": "https://pd.4dv.ai/static/dead-clicks-autocapture.js?v=1.378.1",
+      "type": "script",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "https://pd.4dv.ai/array/phc_pDf42HioSaQeexfGGvrbYdmGpcTJwGUaKLsfsgdS8Nna/config.js",
+      "type": "script",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "url": "https://o4511410060722176.ingest.us.sentry.io/api/4511410082021376/envelope/?sentry_version=7&sentry_key=08f533f6f1b6eac82e09249d16c75ef5&sentry_client=sentry.javascript.react%2F10.53.1",
+      "type": "fetch",
+      "method": "POST",
+      "status": 200,
+      "size": "2"
+    },
+    {
+      "url": "https://pd.4dv.ai/flags/?v=2&ip=0&_=1794676207234&ver=1.378.1&compression=base64",
+      "type": "fetch",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "url": "https://pd.4dv.ai/static/web-vitals.js?v=1.378.1",
+      "type": "script",
+      "method": "GET",
+      "status": 200
+    }
+  ],
+  "ply": [
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/05.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "10327346"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/06.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "14894754"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/07.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "16763306"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/08.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "9526770"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/02.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "10459466"
+    },
+    {
+      "url": "http://127.0.0.1:3002/4dgs/demo/rocket/40w%2Bsh0/03.c.ply",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "10898346"
+    }
+  ],
+  "wasm": [
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/compressed_ply_bg-_WkIMGpi.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "70193"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/temporalTree_bg-Cr07y8l1.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "28391"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/gsplatSorter_bg-BpTIivQ5.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "41517"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/temporalTree_bg-Cr07y8l1.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "28391"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/gsplatSorter_bg-BpTIivQ5.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "41517"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/temporalTree_bg-Cr07y8l1.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "28391"
+    },
+    {
+      "url": "http://127.0.0.1:3002/viewer/assets/gsplatSorter_bg-BpTIivQ5.wasm",
+      "type": "fetch",
+      "method": "GET",
+      "status": 200,
+      "size": "41517"
+    }
+  ],
+  "decodeLogs": [
+    "timeEnd: [loadTimelineIndexes]: 204.703125 ms",
+    "timeEnd: [updateTexture.position] window=15.000 resource=1: 37.360107421875 ms",
+    "timeEnd: [temporalTree.initBuffer] window=15.000: 40.10400390625 ms",
+    "timeEnd: [updateTexture.covar] window=15.000 resource=1: 86.498046875 ms",
+    "timeEnd: [updateTexture.color] window=15.000 resource=1: 51.423095703125 ms",
+    "timeEnd: [updateTexture.motion] window=15.000 resource=1: 34.173095703125 ms",
+    "timeEnd: [updateTexture.shN] window=15.000 resource=1: 0.305908203125 ms",
+    "timeEnd: [updateTexture.time] window=15.000 resource=1: 35.743896484375 ms",
+    "timeEnd: [temporalTree.build] window=15.000: 250.093017578125 ms",
+    "timeEnd: ♻️[updateDataCycle]: 396.125 ms",
+    "timeEnd: [loadTimelineIndexes]: 237.009033203125 ms",
+    "timeEnd: [temporalTree.initBuffer] window=20.000: 18.998046875 ms",
+    "timeEnd: [updateTexture.position] window=20.000 resource=1: 215.55810546875 ms",
+    "timeEnd: [temporalTree.build] window=20.000: 278.447021484375 ms",
+    "timeEnd: [updateTexture.covar] window=20.000 resource=1: 258.4130859375 ms",
+    "timeEnd: [updateTexture.color] window=20.000 resource=1: 101.126953125 ms",
+    "timeEnd: [updateTexture.motion] window=20.000 resource=1: 68.074951171875 ms",
+    "timeEnd: [updateTexture.shN] window=20.000 resource=1: 0.029052734375 ms",
+    "timeEnd: [updateTexture.time] window=20.000 resource=1: 52.763916015625 ms",
+    "timeEnd: ♻️[updateDataCycle]: 835.613037109375 ms",
+    "timeEnd: [loadTimelineIndexes]: 318.43701171875 ms",
+    "timeEnd: [temporalTree.initBuffer] window=25.000: 43.47900390625 ms",
+    "timeEnd: [updateTexture.position] window=25.000 resource=1: 57.696044921875 ms",
+    "timeEnd: [updateTexture.covar] window=25.000 resource=1: 68.924072265625 ms",
+    "timeEnd: [updateTexture.color] window=25.000 resource=1: 35.083984375 ms",
+    "timeEnd: [updateTexture.motion] window=25.000 resource=1: 50.14013671875 ms",
+    "timeEnd: [updateTexture.shN] window=25.000 resource=1: 0.032958984375 ms",
+    "timeEnd: [updateTexture.time] window=25.000 resource=1: 34.923828125 ms",
+    "timeEnd: [temporalTree.build] window=25.000: 298.045166015625 ms",
+    "timeEnd: ♻️[updateDataCycle]: 449.81884765625 ms",
+    "timeEnd: [loadTimelineIndexes]: 74.06591796875 ms",
+    "timeEnd: [temporalTree.initBuffer] window=30.000: 10.114013671875 ms",
+    "timeEnd: [updateTexture.position] window=30.000 resource=1: 50.756103515625 ms",
+    "timeEnd: [temporalTree.build] window=30.000: 80.012939453125 ms",
+    "timeEnd: [updateTexture.covar] window=30.000 resource=1: 85.0830078125 ms",
+    "timeEnd: [updateTexture.color] window=30.000 resource=1: 35.123046875 ms",
+    "timeEnd: [updateTexture.motion] window=30.000 resource=1: 34.442138671875 ms",
+    "timeEnd: [updateTexture.shN] window=30.000 resource=1: 0.030029296875 ms",
+    "timeEnd: [updateTexture.time] window=30.000 resource=1: 33.569091796875 ms",
+    "timeEnd: ♻️[updateDataCycle]: 246.806884765625 ms",
+    "timeEnd: [loadTimelineIndexes]: 78.5810546875 ms",
+    "timeEnd: [temporalTree.initBuffer] window=0.000: 9.570068359375 ms",
+    "timeEnd: [updateTexture.position] window=0.000 resource=1: 34.614013671875 ms",
+    "timeEnd: [temporalTree.build] window=0.000: 89.924072265625 ms",
+    "timeEnd: [updateTexture.covar] window=0.000 resource=1: 67.06298828125 ms",
+    "timeEnd: [updateTexture.color] window=0.000 resource=1: 34.44384765625 ms",
+    "timeEnd: [updateTexture.motion] window=0.000 resource=1: 34.39697265625 ms",
+    "timeEnd: [updateTexture.shN] window=0.000 resource=1: 0.031982421875 ms",
+    "timeEnd: [updateTexture.time] window=0.000 resource=1: 34.269775390625 ms",
+    "timeEnd: ♻️[updateDataCycle]: 218.223876953125 ms",
+    "timeEnd: [loadTimelineIndexes]: 102.568115234375 ms",
+    "timeEnd: [temporalTree.initBuffer] window=5.000: 2.072998046875 ms",
+    "timeEnd: [updateTexture.position] window=5.000 resource=1: 52.0419921875 ms",
+    "timeEnd: [temporalTree.build] window=5.000: 111.56884765625 ms",
+    "timeEnd: [updateTexture.covar] window=5.000 resource=1: 69.531005859375 ms",
+    "timeEnd: [updateTexture.color] window=5.000 resource=1: 50.06494140625 ms",
+    "timeEnd: [updateTexture.motion] window=5.000 resource=1: 33.080810546875 ms",
+    "timeEnd: [updateTexture.shN] window=5.000 resource=1: 0.035888671875 ms",
+    "timeEnd: [updateTexture.time] window=5.000 resource=1: 36.0419921875 ms",
+    "timeEnd: ♻️[updateDataCycle]: 252.31005859375 ms"
+  ]
+}

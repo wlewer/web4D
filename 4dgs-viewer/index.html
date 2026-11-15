@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>web4D · 4D 高斯渲染器</title>
+<style>
+  :root {
+    --bg: #08090d;
+    --panel: #12141c;
+    --line: #2b3040;
+    --text: #eef0f6;
+    --muted: #98a0b5;
+    --yellow: #ffd23f;
+    --violet: #8b6cff;
+    --cyan: #35e0c0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  .hidden { display: none !important; }
+  #app { position: relative; width: 100%; height: 100%; }
+  #canvas { display: block; width: 100%; height: 100%; }
+
+  .ui-container { position: absolute; inset: 0; pointer-events: none; }
+  .ui-container > *, .side-panel *, .no-webgpu * { pointer-events: auto; }
+
+  .top-bar {
+    position: absolute; top: 0; left: 0; right: 0; height: 52px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; background: linear-gradient(180deg, rgba(8,9,13,.92), rgba(8,9,13,0));
+  }
+  .title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .5px; }
+  .title em { font-style: normal; color: var(--yellow); }
+  .stats { display: flex; gap: 18px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .stats b { color: var(--text); font-weight: 700; }
+  .badge { padding: 3px 8px; border: 1px solid var(--cyan); color: var(--cyan); font-size: 11px; }
+
+  .side-panel {
+    position: absolute; top: 60px; right: 16px; width: 308px; max-height: calc(100% - 80px);
+    overflow-y: auto; background: var(--panel); border: 2px solid var(--line);
+    box-shadow: 6px 6px 0 rgba(0,0,0,.55); padding: 14px;
+  }
+  .side-panel.collapsed { display: none; }
+  .panel-section { border-bottom: 1px solid var(--line); padding: 0 0 14px; margin-bottom: 14px; }
+  .panel-section:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+  .panel-section h3 { margin: 0 0 10px; font-size: 12px; letter-spacing: 1px; color: var(--yellow); text-transform: uppercase; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .row + .row { margin-top: 10px; }
+  .grow { flex: 1; }
+  button, select, input[type="range"] { accent-color: var(--violet); }
+  button {
+    background: var(--violet); color: #fff; border: 2px solid #000; border-radius: 0;
+    padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  button:hover { filter: brightness(1.15); }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+  select { background: #1b1e29; color: var(--text); border: 1px solid var(--line); padding: 6px; font-size: 12px; }
+  input[type="range"] { width: 100%; height: 20px; }
+  .mono { font-family: Consolas, "Courier New", monospace; font-variant-numeric: tabular-nums; }
+  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 6px 8px; font-size: 12px; line-height: 1.6; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.8; margin: 0; }
+  .status { font-size: 11px; color: var(--cyan); min-height: 16px; margin-top: 8px; word-break: break-all; }
+  .status.error { color: #ff7a7a; }
+  .drop-zone { border: 2px dashed var(--line); padding: 12px; text-align: center; font-size: 11px; color: var(--muted); }
+  .toggle-panel-btn { position: absolute; top: 60px; right: 16px; width: 28px; height: 32px; padding: 0; background: var(--panel); border: 2px solid var(--line); color: var(--text); }
+  .toggle-panel-btn.on { right: 16px; }
+
+  .loading-overlay { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; background: rgba(8,9,13,.86); text-align: center; }
+  .spinner { width: 30px; height: 30px; margin: 0 auto; border: 3px solid var(--line); border-top-color: var(--yellow); border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 13px; }
+  .progress-bar { width: 240px; height: 6px; background: #222632; margin: 0 auto; }
+  .progress-fill { height: 100%; background: var(--yellow); width: 0; }
+  .progress-text { font-size: 11px; color: var(--muted); }
+
+  .modal, .no-webgpu { position: absolute; inset: 0; display: grid; place-content: center; background: rgba(8,9,13,.9); }
+  .modal-content, .no-webgpu-content { background: var(--panel); border: 2px solid var(--line); padding: 22px; max-width: 460px; }
+  .modal-content h3, .no-webgpu-content h2 { margin: 0 0 12px; font-size: 16px; }
+  .no-webgpu-content p, .no-webgpu-content li { font-size: 12px; color: var(--muted); line-height: 1.7; }
+
+  /* 宿主内嵌模式（Player.tsx 的 ?embed=1）：只留画布 + 加载/错误反馈，
+     时间轴与视角由宿主通过 postMessage 驱动，避免两套 UI 抢控制权。 */
+  body.embed .top-bar,
+  body.embed .side-panel,
+  body.embed .toggle-panel-btn { display: none !important; }
+  body.embed .loading-overlay { background: rgba(8,9,13,.78); }
+</style>
+<script>
+// Chrome/Dawn 不允许同一 GPUAdapter 多次 requestDevice。
+// 缓存首次创建的 device，让渲染器与 ORT WebGPU EP 共享同一个，避免 "adapter is consumed"。
+(function () {
+  if (typeof GPUAdapter === 'undefined') return;
+  var proto = GPUAdapter.prototype;
+  var orig = proto.requestDevice;
+  var cache = new WeakMap();
+  proto.requestDevice = async function (descriptor) {
+    if (cache.has(this)) return cache.get(this);
+    var dev = await orig.call(this, descriptor);
+    cache.set(this, dev);
+    return dev;
+  };
+})();
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="canvas"></canvas>
+
+  <div id="loadingOverlay" class="loading-overlay hidden">
+    <div class="spinner"></div>
+    <div class="loading-text">正在初始化 WebGPU 与 4DGS 模型…</div>
+    <div class="loading-progress">
+      <div class="progress-bar"><div class="progress-fill" style="width: 0%"></div></div>
+      <span class="progress-text">0%</span>
+    </div>
+  </div>
+
+  <div class="ui-container">
+    <div class="top-bar">
+      <h1 class="title">web4D · <em>4D 高斯渲染器</em></h1>
+      <div class="stats">
+        <span class="badge">WebGPU + ONNX Runtime</span>
+        <span>FPS: <b id="fps">0</b></span>
+        <span>高斯基元: <b id="pointCount">0</b></span>
+      </div>
+    </div>
+
+    <div class="side-panel" id="sidePanel">
+      <div class="panel-section">
+        <h3>时间轴 · 第 4 维</h3>
+        <input id="timeSlider" type="range" min="0" max="1" step="0.001" value="0">
+        <div class="row">
+          <span class="mono grow">t = <b id="timeValue">0.000</b></span>
+          <button id="playBtn">▶ 播放</button>
+          <select id="speedSelect" title="播放速度">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+        </div>
+        <div class="status" id="statusLine">等待初始化…</div>
+      </div>
+
+      <div class="panel-section">
+        <h3>视角 · 自由 6DoF</h3>
+        <p class="hint">
+          左键拖拽 = 环绕旋转（拖拽时自动环绕让位）<br>
+          右键拖拽 = 平移<br>
+          滚轮 = 缩放<br>
+          时间轴拖动 = 定格任意时刻
+        </p>
+        <div class="row">
+          <button id="resetViewBtn" class="ghost grow">重置视角</button>
+          <button id="orbitBtn" class="ghost grow">暂停环绕</button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3>模型朝向 · 旋转工具</h3>
+        <p class="hint">
+          资产倒置 / 侧翻时用它转正。先按「预设」一键试，找不到再微调<br>
+          作用于模型本身（世界轴），不影响相机视角
+        </p>
+        <div class="row" style="margin-bottom:6px">
+          <button class="ghost grow rot-preset" data-preset="base" title="不做任何旋转（引擎原样）">原样 0°</button>
+          <button class="ghost grow rot-preset" data-preset="x180" title="绕世界 X 轴 180°：把上下颠倒的资产摆正">X 180°</button>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <button class="ghost grow rot-preset" data-preset="y180" title="绕世界 Y 轴 180°：左右翻转">Y 180°</button>
+          <button class="ghost grow rot-preset" data-preset="z180" title="绕世界 Z 轴 180°：画面内倒转">Z 180°</button>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <button class="ghost grow rot-btn" data-axis="x" data-deg="-90" title="绕世界 X 轴 −90°">X −90°</button>
+          <button class="ghost grow rot-btn" data-axis="x" data-deg="90" title="绕世界 X 轴 +90°">X +90°</button>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <button class="ghost grow rot-btn" data-axis="y" data-deg="-90" title="绕世界 Y 轴 −90°">Y −90°</button>
+          <button class="ghost grow rot-btn" data-axis="y" data-deg="90" title="绕世界 Y 轴 +90°">Y +90°</button>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <button class="ghost grow rot-btn" data-axis="z" data-deg="-90" title="绕世界 Z 轴 −90°">Z −90°</button>
+          <button class="ghost grow rot-btn" data-axis="z" data-deg="90" title="绕世界 Z 轴 +90°">Z +90°</button>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <button id="resetRotBtn" class="ghost grow">复位朝向</button>
+        </div>
+        <div class="status" id="rotLine">当前朝向 X 0° · Y 0° · Z 0°</div>
+      </div>
+
+      <div class="panel-section">
+        <h3>资产信息</h3>
+        <div class="row" style="margin-bottom:8px">
+          <select id="assetSelect" class="grow" title="切换 4DGS 资产">
+            <option value="proc">程序化 4DGS（合成验证）</option>
+            <option value="real">4DV 真实婚礼人物 4DGS</option>
+            <option value="strict">4DV 真实（严格时间窗）</option>
+            <option value="hq">4DV 真实婚礼 HQ（去降级突破）</option>
+            <option value="rocket">4DV 真实火箭 HQ（本地原生渲染）</option>
+            <option value="wedding4d">4DV 婚礼 · 原生 4D（GPU 求值·免逐帧推理）</option>
+          </select>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <select id="fixSelect" class="grow" title="坐标校正：抵消引擎投影多翻的一次 Y">
+            <option value="auto">坐标校正 · 自动摆正（上下镜像·默认）</option>
+            <option value="rotx180">坐标校正 · 绕X 180°（正立·但看背面）</option>
+            <option value="none">坐标校正 · 关闭（引擎原样·倒置）</option>
+            <option value="flipZ">坐标校正 · 左右镜像</option>
+          </select>
+        </div>
+        <div class="kv">
+          <span>模型</span><span class="mono" id="assetName">web4d-4dgs.onnx</span>
+          <span>表示</span><span id="assetCount">24,000 个时空高斯基元</span>
+          <span>推理</span><span>每帧 ONNX → fp16 高斯参数</span>
+          <span>渲染</span><span>WebGPU 并行排序 + Splatting</span>
+          <span>来源</span><span id="assetSource">Visionary (Apache-2.0)</span>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3>加载自有资产</h3>
+        <div id="dropZone" class="drop-zone">
+          拖拽 .onnx / .ply / .spz / .splat / .sog 到此
+          <div style="margin-top:8px"><button id="browseButton">选择文件</button></div>
+          <input type="file" id="fileInput" accept=".onnx,.ply,.spz,.splat,.sog,.ksplat" style="display:none">
+        </div>
+        <div id="recentFiles" class="recent-files hidden"><ul id="recentFilesList"></ul></div>
+      </div>
+    </div>
+
+    <button id="togglePanel" class="toggle-panel-btn" aria-label="切换面板">›</button>
+  </div>
+
+  <div id="errorModal" class="modal hidden">
+    <div class="modal-content">
+      <h3>加载失败</h3>
+      <p id="errorMessage" style="font-size:12px;color:var(--muted)"></p>
+      <button id="closeError">关闭</button>
+    </div>
+  </div>
+
+  <div id="noWebGPU" class="no-webgpu hidden">
+    <div class="no-webgpu-content">
+      <h2>当前浏览器不支持 WebGPU</h2>
+      <p>请使用 Chrome / Edge 113+ 并确认 WebGPU 已启用（chrome://gpu）。<br>本机需支持 shader-f16。</p>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+<script type="module" src="/src/web4d-boot.ts"></script>
+</body>
+</html>

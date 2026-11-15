@@ -1,0 +1,68 @@
+{
+  "s1": {
+    "body": "Exit\n02.3s / 08.0s\nEffect\nVR\nInfo\nSetting\nFull screen",
+    "canvases": [
+      {
+        "w": 1440,
+        "h": 900
+      }
+    ],
+    "videos": []
+  },
+  "s2": {
+    "body": "Exit",
+    "videos": []
+  },
+  "logs": [
+    "warning: The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127",
+    "timeEnd: [loadTimelineIndexes]: 232.4140625 ms",
+    "timeEnd: [temporalTree.initBuffer] window=0.000: 35.11083984375 ms",
+    "timeEnd: [updateTexture.position] window=0.000 resource=1: 73.295166015625 ms",
+    "timeEnd: [updateTexture.covar] window=0.000 resource=1: 121.1240234375 ms",
+    "timeEnd: [updateTexture.color] window=0.000 resource=1: 68.3291015625 ms",
+    "timeEnd: [updateTexture.motion] window=0.000 resource=1: 69.47412109375 ms",
+    "timeEnd: [updateTexture.shN] window=0.000 resource=1: 0.260986328125 ms",
+    "timeEnd: [updateTexture.time] window=0.000 resource=1: 86.533935546875 ms",
+    "error: The script has an unsupported MIME type ('text/html').",
+    "timeEnd: [temporalTree.build] window=0.000: 983.327880859375 ms",
+    "timeEnd: [updateSortingData]: 224.671875 ms",
+    "timeEnd: ♻️[updateDataCycle]: 1246.35986328125 ms",
+    "timeEnd: [loadTimelineIndexes]: 190.52587890625 ms",
+    "timeEnd: [temporalTree.initBuffer] window=5.000: 6.93896484375 ms",
+    "timeEnd: [updateTexture.position] window=5.000 resource=1: 73.327880859375 ms",
+    "timeEnd: [updateTexture.covar] window=5.000 resource=1: 70.2939453125 ms",
+    "timeEnd: [updateTexture.color] window=5.000 resource=1: 35.282958984375 ms",
+    "timeEnd: [updateTexture.motion] window=5.000 resource=1: 52.495849609375 ms",
+    "timeEnd: [updateTexture.shN] window=5.000 resource=1: 0.0419921875 ms",
+    "timeEnd: [updateTexture.time] window=5.000 resource=1: 68.99609375 ms",
+    "timeEnd: [temporalTree.build] window=5.000: 469.679931640625 ms",
+    "timeEnd: [updateSortingData]: 213.074951171875 ms",
+    "timeEnd: ♻️[updateDataCycle]: 690.4638671875 ms"
+  ],
+  "ply": [
+    "http://127.0.0.1:3002/4dgs/demo/wedding/100w%2Bsh0_v2/00.c.ply",
+    "http://127.0.0.1:3002/4dgs/demo/wedding/100w%2Bsh0_v2/01.c.ply"
+  ],
+  "decode": [
+    "timeEnd: [loadTimelineIndexes]: 232.4140625 ms",
+    "timeEnd: [temporalTree.initBuffer] window=0.000: 35.11083984375 ms",
+    "timeEnd: [updateTexture.position] window=0.000 resource=1: 73.295166015625 ms",
+    "timeEnd: [updateTexture.covar] window=0.000 resource=1: 121.1240234375 ms",
+    "timeEnd: [updateTexture.color] window=0.000 resource=1: 68.3291015625 ms",
+    "timeEnd: [updateTexture.motion] window=0.000 resource=1: 69.47412109375 ms",
+    "timeEnd: [updateTexture.shN] window=0.000 resource=1: 0.260986328125 ms",
+    "timeEnd: [updateTexture.time] window=0.000 resource=1: 86.533935546875 ms",
+    "timeEnd: [temporalTree.build] window=0.000: 983.327880859375 ms",
+    "timeEnd: ♻️[updateDataCycle]: 1246.35986328125 ms",
+    "timeEnd: [loadTimelineIndexes]: 190.52587890625 ms",
+    "timeEnd: [temporalTree.initBuffer] window=5.000: 6.93896484375 ms",
+    "timeEnd: [updateTexture.position] window=5.000 resource=1: 73.327880859375 ms",
+    "timeEnd: [updateTexture.covar] window=5.000 resource=1: 70.2939453125 ms",
+    "timeEnd: [updateTexture.color] window=5.000 resource=1: 35.282958984375 ms",
+    "timeEnd: [updateTexture.motion] window=5.000 resource=1: 52.495849609375 ms",
+    "timeEnd: [updateTexture.shN] window=5.000 resource=1: 0.0419921875 ms",
+    "timeEnd: [updateTexture.time] window=5.000 resource=1: 68.99609375 ms",
+    "timeEnd: [temporalTree.build] window=5.000: 469.679931640625 ms",
+    "timeEnd: ♻️[updateDataCycle]: 690.4638671875 ms"
+  ]
+}

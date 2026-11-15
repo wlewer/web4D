@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "header_bytes": 947,
+    "chunks": 4934,
+    "verts": 1262934,
+    "file_bytes": 30863971,
+    "source": "D:/HBuilderProjects/web4D/4dv-local/4dgs/demo/wedding/100w+sh0_v2/00.c.ply",
+    "sampled": 1262934,
+    "color_mode": "sh",
+    "chunk_size": 256
+  },
+  "selfcheck": {
+    "pos_in_chunk_aabb_ratio": 1.0,
+    "quat_unit_mean": 1.0,
+    "quat_unit_ratio": 1.0,
+    "scale_finite_ratio": 1.0,
+    "scale_p05_p95": [
+      6.662217515440716e-07,
+      0.02128688618540764
+    ],
+    "rgb_range": [
+      0.4999963045120239,
+      0.7820985317230225
+    ],
+    "rgb_in_0_1_ratio": 1.0,
+    "opacity_range": [
+      0.003921568859368563,
+      1.0
+    ],
+    "cov6_positive_diag_ratio": 1.0,
+    "motion_nonzero_ratio": 0.9762022401804054,
+    "muT_range": [
+      -1.1942511796951294,
+      9.577326774597168
+    ],
+    "sigmaT_range": [
+      0.001967192627489567,
+      2137719.5
+    ],
+    "pos_bbox_min": [
+      -14.426216125488281,
+      -1.1565724611282349,
+      -10.94546890258789
+    ],
+    "pos_bbox_max": [
+      12.283736228942871,
+      7.711884498596191,
+      2.9926795959472656
+    ]
+  }
+}

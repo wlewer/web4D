@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.db
+storage/
+tests/.test-tmp/
+_run_backend.log
+.env

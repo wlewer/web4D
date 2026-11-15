@@ -1,0 +1,166 @@
+# Web4D
+
+4D 高斯（4DGS）渲染器与体积视频播放器。目标是把一段重建好的 4D 场景做成「视频播放器」体验：**随意拖时间轴 seek、随意环绕视角，60fps 流畅**。
+
+> 本仓库只提交**源码 / 配置 / 文档 / 脚本**。模型权重、视频、点云等大资产不入库（单文件常超 100MB），clone 后用命令重建，见「从仓库重建可运行环境」。
+
+---
+
+## 一、两条主线
+
+### 1. 4DGS 渲染器（当前主攻，`4dgs-viewer/`）
+
+- **渲染内核**：基于开源 Visionary（Apache-2.0）的 WebGPU + onnxruntime-web 管线，逐文件改动与上游 commit 见 [`4dgs-viewer/src/UPSTREAM.md`](4dgs-viewer/src/UPSTREAM.md)。
+- **自研部分**：资产接入层（4DV 私有 `.c.ply` 解码 → ONNX 契约）+ **原生 4D 的 GPU compute 时间求值**。
+- **原生 4D 的意义**：不再是「每帧重跑一次 ONNX 推理」，而是把 `motion/muT/sigmaT` 一次性上传，shader 里算 `pos(t)=pos0+motion·(t−muT)`、门控 `w(t)=exp(−0.5(t−muT)²/σT²)`。
+  - 每帧成本：**一个 16 字节 uniform**（原方案 46.4 MB/帧）
+  - seek：改一个 float，下一帧生效
+
+### 2. 视频 → 多视角（`backend/` + `gpu-worker/` + `frontend/`）
+
+| 模式 | 引擎 | 硬件 | 说明 |
+|---|---|---|---|
+| CPU 2.5D 预览 | `cpu-preview` | CPU | OpenCV + Depth Anything V2 Small ONNX 分层视差；不是生成式 4D |
+| GPU 真实多视角 | `4danyone` | NVIDIA 24GB+ | 4DAnyone 生成多视角视频，需要独立 GPU Worker |
+| 测试占位 | `mock` | CPU | 仅回归测试，不用于效果验收 |
+
+CPU 模式本机实测（i7-1360P / 无 NVIDIA GPU）：6 视角 48 帧约 4.2 秒；24 视角 192 帧约 7.1 秒。它是可交互预览，不是真正 4D 6DoF。
+
+---
+
+## 二、快速启动（4DGS 播放器）
+
+```powershell
+# 1) 引擎依赖
+cd 4dgs-viewer
+npm install          # postinstall 会把 onnxruntime 的 wasm 拷到 src/ort/
+
+# 2) 模型资产（不入库，需本地生成，见下一节）
+
+# 3) 一键起 4 个服务
+cd ..
+start-4dgs.bat
+```
+
+| 服务 | 地址 | 作用 |
+|---|---|---|
+| 引擎（vite） | http://127.0.0.1:3001 | 独立播放器窗口，`?model=<key>` 切资产 |
+| 宿主前端 | http://127.0.0.1:5180 | 播放器页面，可内嵌引擎（iframe） |
+| 后端 API | http://127.0.0.1:8000 | 项目管理、生成任务 |
+| 4DV 本地样例 | http://127.0.0.1:3002 | 第三方播放器对照（需自备资产） |
+
+### 资产切换与朝向
+
+```
+:3001/?model=wedding4d     # 4DV 婚礼 · 原生 4D（GPU 求值）
+:3001/?model=rocket        # 4DV 火箭 HQ
+:3001/?fix=auto|none|rotx180|flipZ   # 坐标校正对照
+```
+
+侧栏「模型朝向 · 旋转工具」可一键切 ±180° 预设或按轴 ±90° 微调，用于把倒置/侧翻的资产转正（不同来源的资产坐标系不同）。
+
+---
+
+## 三、从仓库重建可运行环境
+
+仓库不含大资产。按需重建：
+
+```powershell
+# Python 侧依赖
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+
+# 深度模型（CPU 预览用）
+cd backend
+..\.venv\Scripts\python.exe scripts\download_depth_model.py
+```
+
+模型资产（需要自备 4DV `.c.ply` 源，放进 `4dv-local/4dgs/demo/`）：
+
+```powershell
+# .c.ply → npz（解码私有格式）
+.venv\Scripts\python.exe verify\decode_4dv_ply.py --help
+
+# npz → ONNX 静态基准 + motion.bin 运动学（原生 4D）
+.venv\Scripts\python.exe verify\make_real4dgs_onnx.py `
+  --npz verify\real4dgs-wedding-full.npz `
+  --out 4dgs-viewer\public\models\native4d-wedding.onnx `
+  --motion-out 4dgs-viewer\public\models\native4d-wedding.motion.bin `
+  --native4d --n 400000 --span 11 --sigma-clamp 0.02 --opacity-gain 1.6 --dt-clamp 4
+
+# 无 GPU 时离线验证朝向/完整性
+.venv\Scripts\python.exe verify\render_onnx_preview.py `
+  --onnx 4dgs-viewer\public\models\native4d-wedding.onnx --out verify\check.png
+```
+
+---
+
+## 四、开源合规边界
+
+完整台账见 [`vendors/NOTICE`](vendors/NOTICE)，上游跟踪见 [`4dgs-viewer/src/UPSTREAM.md`](4dgs-viewer/src/UPSTREAM.md)。
+
+| 依赖 | 许可 | 能否进产品 |
+|---|---|---|
+| Visionary（渲染内核） | Apache-2.0 | ✅ 保留声明即可 |
+| Spark | MIT | ✅ |
+| 4DGaussians | Apache-2.0 | ✅ |
+| **FreeTimeGS** | **AGPL-3.0** | ⚠️ 强传染，**禁止拷代码进产品** |
+| **4DGT** | **CC BY-NC 4.0** | ❌ 禁商用，不得使用 |
+
+`vendors/` 下的第三方仓库**不随本仓库分发**，需要时自行 clone。检查脚本：
+
+```powershell
+cd 4dgs-viewer
+node scripts/check-upstream.mjs   # 上游落后多少 commit / 我们改了哪些文件 / AGPL 红线自检
+```
+
+---
+
+## 五、仓库结构
+
+```text
+4dgs-viewer/    4DGS 渲染引擎（Visionary 内核 + 自研资产接入 / 原生 4D 求值）
+frontend/       React + Vite 宿主前端（播放器、项目管理）
+backend/        FastAPI + SQLAlchemy + CPU/GPU 适配器
+gpu-worker/     4DAnyone / GPU 任务服务
+verify/         资产解码、ONNX 烘焙、离线投影验证、坐标/矩阵自检脚本
+docs/           技术方案、格式研究、渲染源接线文档
+vendors/        第三方仓库（不入库；仅 NOTICE 台账入库）
+```
+
+关键文档：
+
+- `docs/4DGS渲染器技术路线与标准方案-v1.0.md` — 标准现状、路线选型、分阶段方案与验收判据
+- `docs/4DGS研究格式.md` — 三种格式位布局、ONNX 契约、映射表
+- `docs/4DGS渲染源接线与宿主桥接-v2.1.md` — 渲染源注册、宿主桥接、坐标系排查
+
+---
+
+## 六、验证
+
+```powershell
+# 前端类型
+cd frontend && npm run typecheck
+
+# 引擎类型 + 坐标/矩阵自检
+cd ..\4dgs-viewer && npx tsc --noEmit
+cd .. && node verify\check-rotation-math.mjs
+
+# 原生 4D 求值正确性（CPU 复现 GPU 公式，含阴性对照）
+.venv\Scripts\python.exe verify\check_native4d.py `
+  --onnx 4dgs-viewer\public\models\native4d-wedding.onnx `
+  --motion 4dgs-viewer\public\models\native4d-wedding.motion.bin `
+  --duration 11 --times 0,2,4,6,8,11
+```
+
+后端与 GPU Worker 的测试见 `backend/tests`、`gpu-worker/tests`。
+
+---
+
+## 七、边界与已知限制
+
+- **4DGS 格式无统一标准**：3DGS 已有 `.ply`/`.spz`/`.sog`/`KHR_gaussian_splatting`，4DGS 仍是各家私有容器，互不兼容。
+- **当前支持的资产来源**：4DV `.c.ply`（真实）。Gracia `.mint` 是神经体渲染（rigel v4），**无法转成高斯**，只能 iframe 内嵌原厂播放器。
+- **无骨骼动画**：4DGS 是显式高斯基元，没有网格/骨骼/蒙皮，three.js `SkinnedMesh`、Mixamo 无法驱动它。动态语义来自逐点运动 + 时间门控。
+- **坐标系因来源而异**：不同资产可能是 Y-up / Y-down / OpenCV 系，需用朝向工具校正。
+- **GPU 模式**需要真实 NVIDIA GPU 和 4DAnyone 权重。

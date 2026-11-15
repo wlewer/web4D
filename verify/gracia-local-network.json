@@ -1,0 +1,650 @@
+{
+  "state": {
+    "title": "Gracia 4DGS (web4D 本地 SDK 镜像)",
+    "webgpu": true,
+    "bodyText": "SCENE\nFashion\nOpen file…\nENVIRONMENT\nNone\n⟳\n0:00 / 0:25\nReset\nHDRI assets by Poly Haven",
+    "canvases": [
+      {
+        "w": 1440,
+        "h": 900
+      }
+    ],
+    "globals": {
+      "GraciaPlayer": "undefined",
+      "GraciaSplats": "undefined",
+      "GraciaModule": "undefined"
+    }
+  },
+  "all": [
+    {
+      "url": "http://127.0.0.1:3003/",
+      "method": "GET",
+      "type": "document",
+      "headers": {
+        "upgrade-insecure-requests": "1",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": "\"Windows\""
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-cache",
+        "connection": "keep-alive",
+        "content-length": "30863",
+        "content-type": "text/html; charset=utf-8",
+        "date": "Sat, 14 Nov 2026 17:23:25 GMT",
+        "keep-alive": "timeout=5"
+      },
+      "size": "30863"
+    },
+    {
+      "url": "http://127.0.0.1:3003/pc/playcanvas.mjs",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "origin": "http://127.0.0.1:3003",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-cache",
+        "content-length": "3583963",
+        "keep-alive": "timeout=5",
+        "date": "Sat, 14 Nov 2026 17:23:25 GMT",
+        "content-type": "text/javascript; charset=utf-8",
+        "connection": "keep-alive"
+      },
+      "size": "3583963"
+    },
+    {
+      "url": "http://127.0.0.1:3003/pc/shadow-catcher.mjs",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "origin": "http://127.0.0.1:3003",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-cache",
+        "content-length": "3758",
+        "keep-alive": "timeout=5",
+        "date": "Sat, 14 Nov 2026 17:23:25 GMT",
+        "content-type": "text/javascript; charset=utf-8",
+        "connection": "keep-alive"
+      },
+      "size": "3758"
+    },
+    {
+      "url": "http://127.0.0.1:3003/pc/camera-controls.mjs",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "origin": "http://127.0.0.1:3003",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-cache",
+        "content-length": "22164",
+        "keep-alive": "timeout=5",
+        "date": "Sat, 14 Nov 2026 17:23:25 GMT",
+        "content-type": "text/javascript; charset=utf-8",
+        "connection": "keep-alive"
+      },
+      "size": "22164"
+    },
+    {
+      "url": "http://127.0.0.1:3003/dist/GraciaAIO.js",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "origin": "http://127.0.0.1:3003",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-cache",
+        "content-length": "2754272",
+        "keep-alive": "timeout=5",
+        "date": "Sat, 14 Nov 2026 17:23:25 GMT",
+        "content-type": "text/javascript; charset=utf-8",
+        "connection": "keep-alive"
+      },
+      "size": "2754272"
+    },
+    {
+      "url": "http://127.0.0.1:3003/dist/GraciaWebCore.js",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "origin": "http://127.0.0.1:3003",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/dist/GraciaAIO.js",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-cache",
+        "content-length": "994811",
+        "keep-alive": "timeout=5",
+        "date": "Sat, 14 Nov 2026 17:23:25 GMT",
+        "content-type": "text/javascript; charset=utf-8",
+        "connection": "keep-alive"
+      },
+      "size": "994811"
+    },
+    {
+      "url": "http://127.0.0.1:3003/api/market/api/v1/demo",
+      "method": "GET",
+      "type": "fetch",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-cache",
+        "content-length": "829",
+        "keep-alive": "timeout=5",
+        "date": "Sat, 14 Nov 2026 17:23:25 GMT",
+        "content-type": "application/json; charset=utf-8",
+        "connection": "keep-alive"
+      },
+      "size": "829"
+    },
+    {
+      "url": "http://127.0.0.1:3003/api/sources",
+      "method": "GET",
+      "type": "fetch",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "transfer-encoding": "chunked",
+        "keep-alive": "timeout=5",
+        "date": "Sat, 14 Nov 2026 17:23:25 GMT",
+        "content-type": "application/json",
+        "connection": "keep-alive"
+      },
+      "size": null
+    },
+    {
+      "url": "https://market.gracia.ai/api/v1/streaming/content/784c5fd3-810f-43bd-8495-5d2ce08998e2",
+      "method": "GET",
+      "type": "fetch",
+      "headers": {
+        "x-view-token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NzMyMjg4OTcsImV4cCI6MTg5NDM2MTY0MH0.U9kEeoph8JFV9zZ9ht7F7NAFpaLRIKRuMyFAYR9xqsw",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "Content-Length, Content-Range, Accept-Ranges",
+        "x-content-type-options": "nosniff",
+        "expires": "Sat, 14 Nov 2026 17:31:27 GMT",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "Miss from cloudfront",
+        "x-amz-cf-id": "6AS1LsanKu-P2-2nJuc0pG0iRzWjR2jAPGKaWmWIs5SoHkBLbjM-hQ==",
+        "date": "Sat, 14 Nov 2026 17:23:27 GMT",
+        "content-type": "application/json;charset=UTF-8",
+        "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+        "x-frame-options": "DENY",
+        "strict-transport-security": "max-age=31536000 ; includeSubDomains",
+        "cache-control": "max-age=480, private",
+        "pragma": "public",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "via": "1.1 93efd892a8e99dc59164afbee331cd56.cloudfront.net (CloudFront)",
+        "access-control-allow-origin": "http://127.0.0.1:3003",
+        "x-xss-protection": "1; mode=block",
+        "x-amz-cf-pop": "FRA56-P7"
+      },
+      "size": null
+    },
+    {
+      "url": "https://market.gracia.ai/api/v1/streaming/content/236b8935-af2c-4345-9d51-93ebca7ec168",
+      "method": "GET",
+      "type": "fetch",
+      "headers": {
+        "x-view-token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NzMyMjg4OTcsImV4cCI6MTg5NDM2MTY0MH0.U9kEeoph8JFV9zZ9ht7F7NAFpaLRIKRuMyFAYR9xqsw",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "Content-Length, Content-Range, Accept-Ranges",
+        "x-content-type-options": "nosniff",
+        "expires": "Sat, 14 Nov 2026 17:31:27 GMT",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "Miss from cloudfront",
+        "x-amz-cf-id": "MoOvM0r_Y01RhJ57VBUw-5Be8_N2gujQ6N98UR1ABQdMcE2GORcUVA==",
+        "date": "Sat, 14 Nov 2026 17:23:27 GMT",
+        "content-type": "application/json;charset=UTF-8",
+        "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+        "x-frame-options": "DENY",
+        "strict-transport-security": "max-age=31536000 ; includeSubDomains",
+        "cache-control": "max-age=480, private",
+        "pragma": "public",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "via": "1.1 93efd892a8e99dc59164afbee331cd56.cloudfront.net (CloudFront)",
+        "access-control-allow-origin": "http://127.0.0.1:3003",
+        "x-xss-protection": "1; mode=block",
+        "x-amz-cf-pop": "FRA56-P7"
+      },
+      "size": null
+    },
+    {
+      "url": "https://market.gracia.ai/api/v1/streaming/content/70e1cf71-2293-4e5e-a0c2-82247087388f",
+      "method": "GET",
+      "type": "fetch",
+      "headers": {
+        "x-view-token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NzMyMjg4OTcsImV4cCI6MTg5NDM2MTY0MH0.U9kEeoph8JFV9zZ9ht7F7NAFpaLRIKRuMyFAYR9xqsw",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "Content-Length, Content-Range, Accept-Ranges",
+        "x-content-type-options": "nosniff",
+        "expires": "Sat, 14 Nov 2026 17:31:27 GMT",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "Miss from cloudfront",
+        "x-amz-cf-id": "_njwH5aXIZ4ChMvAhgZ-diRE0kfpGkihZAndEsP0wTYpgV0dqrJnJQ==",
+        "date": "Sat, 14 Nov 2026 17:23:27 GMT",
+        "content-type": "application/json;charset=UTF-8",
+        "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+        "x-frame-options": "DENY",
+        "strict-transport-security": "max-age=31536000 ; includeSubDomains",
+        "cache-control": "max-age=480, private",
+        "pragma": "public",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "via": "1.1 93efd892a8e99dc59164afbee331cd56.cloudfront.net (CloudFront)",
+        "access-control-allow-origin": "http://127.0.0.1:3003",
+        "x-xss-protection": "1; mode=block",
+        "x-amz-cf-pop": "FRA56-P7"
+      },
+      "size": null
+    },
+    {
+      "url": "https://market.gracia.ai/api/v1/streaming/content/9f83632d-5c70-4213-94be-f851c4868751",
+      "method": "GET",
+      "type": "fetch",
+      "headers": {
+        "x-view-token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NzMyMjg4OTcsImV4cCI6MTg5NDM2MTY0MH0.U9kEeoph8JFV9zZ9ht7F7NAFpaLRIKRuMyFAYR9xqsw",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "Content-Length, Content-Range, Accept-Ranges",
+        "x-content-type-options": "nosniff",
+        "expires": "Sat, 14 Nov 2026 17:31:27 GMT",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "Miss from cloudfront",
+        "x-amz-cf-id": "aed2DGEIN2bM0L31cx6ts_QDzaZEH8vU4ADvbbsxj_XvwHrLTjQGEA==",
+        "date": "Sat, 14 Nov 2026 17:23:27 GMT",
+        "content-type": "application/json;charset=UTF-8",
+        "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+        "x-frame-options": "DENY",
+        "strict-transport-security": "max-age=31536000 ; includeSubDomains",
+        "cache-control": "max-age=480, private",
+        "pragma": "public",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "via": "1.1 93efd892a8e99dc59164afbee331cd56.cloudfront.net (CloudFront)",
+        "access-control-allow-origin": "http://127.0.0.1:3003",
+        "x-xss-protection": "1; mode=block",
+        "x-amz-cf-pop": "FRA56-P7"
+      },
+      "size": null
+    },
+    {
+      "url": "https://market.gracia.ai/api/v1/streaming/content/ff1425ae-9432-45fb-b6d2-97b8138efd34",
+      "method": "GET",
+      "type": "fetch",
+      "headers": {
+        "x-view-token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NzMyMjg4OTcsImV4cCI6MTg5NDM2MTY0MH0.U9kEeoph8JFV9zZ9ht7F7NAFpaLRIKRuMyFAYR9xqsw",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "Content-Length, Content-Range, Accept-Ranges",
+        "x-content-type-options": "nosniff",
+        "expires": "Sat, 14 Nov 2026 17:31:27 GMT",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "Miss from cloudfront",
+        "x-amz-cf-id": "_BHX2mGrmMVRj_TgW6imV_bwg2bjdQu1JvYyNInodxsmcYmGY3mSWA==",
+        "date": "Sat, 14 Nov 2026 17:23:27 GMT",
+        "content-type": "application/json;charset=UTF-8",
+        "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+        "x-frame-options": "DENY",
+        "strict-transport-security": "max-age=31536000 ; includeSubDomains",
+        "cache-control": "max-age=480, private",
+        "pragma": "public",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "via": "1.1 93efd892a8e99dc59164afbee331cd56.cloudfront.net (CloudFront)",
+        "access-control-allow-origin": "http://127.0.0.1:3003",
+        "x-xss-protection": "1; mode=block",
+        "x-amz-cf-pop": "FRA56-P7"
+      },
+      "size": null
+    },
+    {
+      "url": "https://scene.gracia.ai/assets/c817f304-4e6a-481e-b974-eceb8f1bbecb/d2ca77bb-f236-459b-a5c3-b3eda6462db2Fashion_example_adv__fashion_example_s2_t2__1724_3002_full_streaming_stride_clean.wav?Expires=1794680607&Signature=wwqUrj8i4UuNJsgL2UltEKXHyqt3pkxFVt1AjNyKVTXvv409w8qn7C4SL65uu4V-eQASYVizyPrUy0UKB1NYt~~RB4VDQb52geWv0zrUdzQzs30N1X7xNwrXduoC42G9FAW9tpLzWrN94vaCJu56qPPAu74Qv~111XzHb1AHhRB8KkIDHmOE2czs0KA~WttNsYUtdJcns4XwOSIXzTYstdfuc39TD7I86nO8iuG80wUYlPv6RfoETanUui6-xSBcyWyEEHo3YMjhJkRpQmTCWItDdTEPpft46evPink-~wD9s5rOlfl~-g4jRSIoTnjeDZUprwX2VC5KNR9kKK4FrQ__&Key-Pair-Id=K2E0YO9QAP1RKS",
+      "method": "GET",
+      "type": "media",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "range": "bytes=0-",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 206,
+      "respHeaders": {
+        "access-control-expose-headers": "*",
+        "etag": "\"d67493a82b68cbf866a5c858369d6844\"",
+        "age": "4006",
+        "x-content-type-options": "nosniff",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "Hit from cloudfront",
+        "x-amz-cf-id": "Wla9lC4pJi2oUx2WJJDN6KpZWym8W30EtD-p4qGpOZ1ZvTM6s2qO5A==",
+        "date": "Sat, 14 Nov 2026 16:16:45 GMT",
+        "content-type": "application/x-www-form-urlencoded",
+        "last-modified": "Wed, 11 Mar 2026 11:37:44 GMT",
+        "x-frame-options": "SAMEORIGIN",
+        "strict-transport-security": "max-age=31536000",
+        "cross-origin-resource-policy": "cross-origin",
+        "content-range": "bytes 0-8735083/8735084",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "via": "1.1 f42466f626dc7c2dcac3561341c3b932.cloudfront.net (CloudFront)",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "8735084",
+        "x-xss-protection": "1; mode=block",
+        "x-amz-cf-pop": "FRA56-P17",
+        "server": "AmazonS3",
+        "x-amz-server-side-encryption": "AES256"
+      },
+      "size": "8735084",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "https://market.gracia.ai/api/v1/streaming/content/ff1425ae-9432-45fb-b6d2-97b8138efd34/header",
+      "method": "GET",
+      "type": "xhr",
+      "headers": {
+        "x-view-token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NzMyMjg4OTcsImV4cCI6MTg5NDM2MTY0MH0.U9kEeoph8JFV9zZ9ht7F7NAFpaLRIKRuMyFAYR9xqsw",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "Content-Length, Content-Range, Accept-Ranges",
+        "x-content-type-options": "nosniff",
+        "expires": "Sat, 14 Nov 2026 17:31:29 GMT",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "Miss from cloudfront",
+        "x-amz-cf-id": "oLaciu9S94at2lxKXAjNxHG3OCUDGsvU5vuVt2hlN0W0w-bdRAghDQ==",
+        "date": "Sat, 14 Nov 2026 17:23:29 GMT",
+        "content-type": "application/json;charset=UTF-8",
+        "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+        "x-frame-options": "DENY",
+        "strict-transport-security": "max-age=31536000 ; includeSubDomains",
+        "cache-control": "max-age=480, private",
+        "pragma": "public",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "via": "1.1 d34cf2ddbdf9774517330fee6a26e4b2.cloudfront.net (CloudFront)",
+        "access-control-allow-origin": "http://127.0.0.1:3003",
+        "x-xss-protection": "1; mode=block",
+        "x-amz-cf-pop": "FRA56-P7"
+      },
+      "size": null
+    },
+    {
+      "url": "https://market.gracia.ai/api/v1/streaming/content/ff1425ae-9432-45fb-b6d2-97b8138efd34/chunks?indexes=0",
+      "method": "GET",
+      "type": "xhr",
+      "headers": {
+        "x-view-token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NzMyMjg4OTcsImV4cCI6MTg5NDM2MTY0MH0.U9kEeoph8JFV9zZ9ht7F7NAFpaLRIKRuMyFAYR9xqsw",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "Content-Length, Content-Range, Accept-Ranges",
+        "x-content-type-options": "nosniff",
+        "expires": "Sat, 14 Nov 2026 17:31:30 GMT",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "Miss from cloudfront",
+        "x-amz-cf-id": "7rfUBc28SiN5HG2DK5vm4oV7HeVqY81GXOJAsDY40xKObCPoa4UsHA==",
+        "date": "Sat, 14 Nov 2026 17:23:30 GMT",
+        "content-type": "application/json;charset=UTF-8",
+        "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+        "x-frame-options": "DENY",
+        "strict-transport-security": "max-age=31536000 ; includeSubDomains",
+        "cache-control": "max-age=480, private",
+        "pragma": "public",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "via": "1.1 d34cf2ddbdf9774517330fee6a26e4b2.cloudfront.net (CloudFront)",
+        "access-control-allow-origin": "http://127.0.0.1:3003",
+        "x-xss-protection": "1; mode=block",
+        "x-amz-cf-pop": "FRA56-P7"
+      },
+      "size": null
+    },
+    {
+      "url": "https://streaming-storage.gracia.ai/ff1425ae-9432-45fb-b6d2-97b8138efd34/0?token=sqUMN11hGKQ4c2wAprXvnirVlzzclME7u4dngExIGDE&expires=1794677490",
+      "method": "GET",
+      "type": "xhr",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "cdn-status": "200",
+        "access-control-expose-headers": "Content-Range",
+        "etag": "\"69b16c3f-ac037c\"",
+        "cdn-fileserver": "1050",
+        "date": "Sat, 14 Nov 2026 17:23:32 GMT",
+        "cdn-storageserver": "LA-1051",
+        "content-type": "binary/octet-stream",
+        "last-modified": "Wed, 11 Mar 2026 13:21:03 GMT",
+        "cdn-cachedat": "11/14/2026 17:23:32",
+        "cdn-cache": "MISS",
+        "access-control-allow-headers": "Range",
+        "cdn-requestpullcode": "200",
+        "cache-control": "public, max-age=31919000",
+        "cdn-requestpullsuccess": "True",
+        "timing-allow-origin": "*",
+        "cdn-requesttime": "0",
+        "cdn-requestid": "ed959b3b7442dc59dc530589544646f7",
+        "cdn-pullzone": "5373407",
+        "cdn-proxyver": "1.73",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "11273084",
+        "cdn-edgestorageid": "1114",
+        "perma-cache": "HIT",
+        "server": "BunnyCDN-LA1-994",
+        "cdn-requestcountrycode": "CN"
+      },
+      "size": "11273084"
+    },
+    {
+      "url": "blob:http://127.0.0.1:3003/78218307-8dba-47b9-80d9-d89496c97761",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "accept": "*/*"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "content-type": "text/javascript",
+        "content-length": "1033339"
+      },
+      "size": "1033339"
+    },
+    {
+      "url": "https://market.gracia.ai/api/v1/streaming/content/ff1425ae-9432-45fb-b6d2-97b8138efd34/chunks?indexes=1",
+      "method": "GET",
+      "type": "xhr",
+      "headers": {
+        "x-view-token": "eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NzMyMjg4OTcsImV4cCI6MTg5NDM2MTY0MH0.U9kEeoph8JFV9zZ9ht7F7NAFpaLRIKRuMyFAYR9xqsw",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "Content-Length, Content-Range, Accept-Ranges",
+        "x-content-type-options": "nosniff",
+        "expires": "Sat, 14 Nov 2026 17:31:51 GMT",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "Miss from cloudfront",
+        "x-amz-cf-id": "IufieBPrVLi1PJ35Sw0KH0D6mdmJRT1s0mxdSXINyT2xizhDumcYZA==",
+        "date": "Sat, 14 Nov 2026 17:23:51 GMT",
+        "content-type": "application/json;charset=UTF-8",
+        "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+        "x-frame-options": "DENY",
+        "strict-transport-security": "max-age=31536000 ; includeSubDomains",
+        "cache-control": "max-age=480, private",
+        "pragma": "public",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "via": "1.1 d34cf2ddbdf9774517330fee6a26e4b2.cloudfront.net (CloudFront)",
+        "access-control-allow-origin": "http://127.0.0.1:3003",
+        "x-xss-protection": "1; mode=block",
+        "x-amz-cf-pop": "FRA56-P7"
+      },
+      "size": null
+    },
+    {
+      "url": "https://streaming-storage.gracia.ai/ff1425ae-9432-45fb-b6d2-97b8138efd34/1?token=AWKCO_lOKBiYNimcWtWu93KWeYEiAezAioiaDkE1OYM&expires=1794677511",
+      "method": "GET",
+      "type": "xhr",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://127.0.0.1:3003/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "cdn-status": "200",
+        "access-control-expose-headers": "Content-Range",
+        "etag": "\"69b16c42-abab8d\"",
+        "cdn-fileserver": "1221",
+        "date": "Sat, 14 Nov 2026 17:23:52 GMT",
+        "cdn-storageserver": "LA-1050",
+        "content-type": "binary/octet-stream",
+        "last-modified": "Wed, 11 Mar 2026 13:21:06 GMT",
+        "cdn-cachedat": "11/14/2026 17:23:51",
+        "cdn-cache": "MISS",
+        "access-control-allow-headers": "Range",
+        "cdn-requestpullcode": "200",
+        "cache-control": "public, max-age=31919000",
+        "cdn-requestpullsuccess": "True",
+        "timing-allow-origin": "*",
+        "cdn-requesttime": "0",
+        "cdn-requestid": "7df39b23a513293b42dcd189afd73ed9",
+        "cdn-pullzone": "5373407",
+        "cdn-proxyver": "1.73",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "11250573",
+        "cdn-edgestorageid": "954",
+        "perma-cache": "HIT",
+        "server": "BunnyCDN-LA1-994",
+        "cdn-requestcountrycode": "CN"
+      },
+      "size": "11250573"
+    }
+  ],
+  "logs": [
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "warning: The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127"
+  ]
+}

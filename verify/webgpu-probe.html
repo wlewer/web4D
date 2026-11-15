@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>WebGPU Probe</title></head>
+<body>
+<h3>WebGPU 能力探测</h3>
+<pre id="result">running...</pre>
+<script>
+(async () => {
+  const out = { ua: navigator.userAgent, hasGpu: !!navigator.gpu };
+  try {
+    if (!navigator.gpu) throw new Error('navigator.gpu 不存在');
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    out.adapter = !!adapter;
+    if (adapter) {
+      out.info = adapter.info ? {
+        vendor: adapter.info.vendor, architecture: adapter.info.architecture,
+        device: adapter.info.device, description: adapter.info.description
+      } : 'info unavailable';
+      out.features = [...adapter.features].sort();
+      out.hasF16 = adapter.features.has('shader-f16');
+      out.limits = {
+        maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize,
+        maxBufferSize: adapter.limits.maxBufferSize,
+        maxComputeWorkgroupStorageSize: adapter.limits.maxComputeWorkgroupStorageSize
+      };
+      const device = await adapter.requestDevice({ requiredFeatures: out.hasF16 ? ['shader-f16'] : [] });
+      out.device = !!device;
+      // 最小 compute 冒烟测试：写一个存储缓冲并回读
+      const buf = device.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+      const read = device.createBuffer({ size: 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      const mod = device.createShaderModule({ code: `
+        @group(0) @binding(0) var<storage, read_write> o: array<u32>;
+        @compute @workgroup_size(1) fn main() { o[0] = 42u; o[1] = 7u; }
+      ` });
+      const pipe = device.createComputePipeline({ layout: 'auto', compute: { module: mod, entryPoint: 'main' } });
+      const bind = device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buf } }] });
+      const enc = device.createCommandEncoder();
+      const pass = enc.beginComputePass(); pass.setPipeline(pipe); pass.setBindGroup(0, bind); pass.dispatchWorkgroups(1); pass.end();
+      enc.copyBufferToBuffer(buf, 0, read, 0, 16);
+      device.queue.submit([enc.finish()]);
+      await read.mapAsync(GPUMapMode.READ);
+      out.computeSmoke = [...new Uint32Array(read.getMappedRange().slice(0))].slice(0, 2);
+      read.unmap();
+      out.ok = out.computeSmoke[0] === 42;
+    }
+  } catch (e) { out.error = String(e && e.stack || e); }
+  window.__probeResult = out;
+  window.__probeDone = true;
+  document.getElementById('result').textContent = JSON.stringify(out, null, 2);
+})();
+</script>
+</body>
+</html>

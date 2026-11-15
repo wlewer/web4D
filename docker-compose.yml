@@ -1,0 +1,28 @@
+# Web4D 一键启动：后端(FastAPI) + 前端(React/Nginx)
+# 用法：docker compose up --build
+# 前端 http://localhost:5173 ｜ 后端 http://localhost:8000/api/v1
+services:
+  backend:
+    build: ./backend
+    environment:
+      # 数据库放入独立持久卷，重建容器不丢项目/任务/资产记录
+      - WEB4D_DATABASE_URL=sqlite+aiosqlite:////app/data/web4d.db
+      - WEB4D_STORAGE_ROOT=/app/storage
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend_storage:/app/storage
+      - backend_data:/app/data
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  backend_storage:
+  backend_data:

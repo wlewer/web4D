@@ -1,0 +1,68 @@
+{
+  "s1": {
+    "body": "Exit\n02.8s / 08.0s\nEffect\nVR\nInfo\nSetting\nFull screen",
+    "canvases": [
+      {
+        "w": 1440,
+        "h": 900
+      }
+    ],
+    "videos": []
+  },
+  "s2": {
+    "body": "Exit",
+    "videos": []
+  },
+  "logs": [
+    "warning: The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127",
+    "timeEnd: [loadTimelineIndexes]: 254.82177734375 ms",
+    "timeEnd: [temporalTree.initBuffer] window=0.000: 36.981201171875 ms",
+    "timeEnd: [updateTexture.position] window=0.000 resource=1: 57.5322265625 ms",
+    "timeEnd: [updateTexture.covar] window=0.000 resource=1: 36.279052734375 ms",
+    "timeEnd: [updateTexture.color] window=0.000 resource=1: 34.2119140625 ms",
+    "timeEnd: [updateTexture.motion] window=0.000 resource=1: 18.094970703125 ms",
+    "timeEnd: [updateTexture.shN] window=0.000 resource=1: 0.20703125 ms",
+    "timeEnd: [updateTexture.time] window=0.000 resource=1: 34.70703125 ms",
+    "timeEnd: [temporalTree.build] window=0.000: 809.012939453125 ms",
+    "timeEnd: [updateSortingData]: 79.56494140625 ms",
+    "timeEnd: ♻️[updateDataCycle]: 928.02490234375 ms",
+    "timeEnd: [loadTimelineIndexes]: 182.823974609375 ms",
+    "timeEnd: [temporalTree.initBuffer] window=5.000: 8.675048828125 ms",
+    "error: A bad HTTP response code (404) was received when fetching the script.",
+    "timeEnd: [updateTexture.position] window=5.000 resource=1: 70.56201171875 ms",
+    "timeEnd: [updateTexture.covar] window=5.000 resource=1: 81.177001953125 ms",
+    "timeEnd: [updateTexture.color] window=5.000 resource=1: 35.7080078125 ms",
+    "timeEnd: [updateTexture.motion] window=5.000 resource=1: 34.0439453125 ms",
+    "timeEnd: [updateTexture.shN] window=5.000 resource=1: 0.031982421875 ms",
+    "timeEnd: [updateTexture.time] window=5.000 resource=1: 50.468994140625 ms",
+    "timeEnd: [temporalTree.build] window=5.000: 420.926025390625 ms",
+    "timeEnd: [updateSortingData]: 65.156982421875 ms",
+    "timeEnd: ♻️[updateDataCycle]: 495.424072265625 ms"
+  ],
+  "ply": [
+    "http://127.0.0.1:3002/4dgs/demo/wedding/100w%2Bsh0_v2/00.c.ply",
+    "http://127.0.0.1:3002/4dgs/demo/wedding/100w%2Bsh0_v2/01.c.ply"
+  ],
+  "decode": [
+    "timeEnd: [loadTimelineIndexes]: 254.82177734375 ms",
+    "timeEnd: [temporalTree.initBuffer] window=0.000: 36.981201171875 ms",
+    "timeEnd: [updateTexture.position] window=0.000 resource=1: 57.5322265625 ms",
+    "timeEnd: [updateTexture.covar] window=0.000 resource=1: 36.279052734375 ms",
+    "timeEnd: [updateTexture.color] window=0.000 resource=1: 34.2119140625 ms",
+    "timeEnd: [updateTexture.motion] window=0.000 resource=1: 18.094970703125 ms",
+    "timeEnd: [updateTexture.shN] window=0.000 resource=1: 0.20703125 ms",
+    "timeEnd: [updateTexture.time] window=0.000 resource=1: 34.70703125 ms",
+    "timeEnd: [temporalTree.build] window=0.000: 809.012939453125 ms",
+    "timeEnd: ♻️[updateDataCycle]: 928.02490234375 ms",
+    "timeEnd: [loadTimelineIndexes]: 182.823974609375 ms",
+    "timeEnd: [temporalTree.initBuffer] window=5.000: 8.675048828125 ms",
+    "timeEnd: [updateTexture.position] window=5.000 resource=1: 70.56201171875 ms",
+    "timeEnd: [updateTexture.covar] window=5.000 resource=1: 81.177001953125 ms",
+    "timeEnd: [updateTexture.color] window=5.000 resource=1: 35.7080078125 ms",
+    "timeEnd: [updateTexture.motion] window=5.000 resource=1: 34.0439453125 ms",
+    "timeEnd: [updateTexture.shN] window=5.000 resource=1: 0.031982421875 ms",
+    "timeEnd: [updateTexture.time] window=5.000 resource=1: 50.468994140625 ms",
+    "timeEnd: [temporalTree.build] window=5.000: 420.926025390625 ms",
+    "timeEnd: ♻️[updateDataCycle]: 495.424072265625 ms"
+  ]
+}

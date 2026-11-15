@@ -1,0 +1,27 @@
+{
+  "name": "web4d-4dgs-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "web4D 本地 4D Gaussian Splatting 渲染器（WebGPU + ONNX Runtime，免训练）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "postinstall": "node scripts/fix_onnx.mjs",
+    "asset": "python tools/make_4dgs_onnx.py --out public/models/web4d-4dgs.onnx"
+  },
+  "dependencies": {
+    "gl-matrix": "^3.4.3",
+    "mp4-muxer": "5.2.2",
+    "onnxruntime-web": "1.22.0",
+    "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/three": "^0.179.0",
+    "@webgpu/types": "^0.1.40",
+    "typescript": "^5.3.3",
+    "vite": "^7.1.3"
+  }
+}

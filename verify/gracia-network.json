@@ -1,0 +1,213 @@
+{
+  "state": {
+    "title": "Gracia PlayCanvas",
+    "webgpu": true,
+    "bodyText": "SCENE\nSource…\nOpen file…\nENVIRONMENT\nSky…\nReset\nHDRI assets by Poly Haven",
+    "canvases": [],
+    "globals": {
+      "GraciaPlayer": "undefined",
+      "GraciaSplats": "undefined",
+      "GraciaModule": "undefined"
+    }
+  },
+  "all": [
+    {
+      "url": "https://demo.gracia.ai/playcanvas.html",
+      "method": "GET",
+      "type": "document",
+      "headers": {
+        "upgrade-insecure-requests": "1",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": "\"Windows\""
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "cache-control": "no-cache, no-store, must-revalidate",
+        "content-encoding": "gzip",
+        "content-type": "text/html",
+        "date": "Sat, 14 Nov 2026 16:56:15 GMT",
+        "etag": "W/\"6ac38e6e-76a3\"",
+        "last-modified": "Mon, 05 Oct 2026 11:47:58 GMT",
+        "server": "nginx/1.31.6"
+      },
+      "size": null
+    },
+    {
+      "url": "https://cdn.jsdelivr.net/npm/playcanvas@2.17.0/build/playcanvas.mjs",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "origin": "https://demo.gracia.ai",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://demo.gracia.ai/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "*",
+        "content-encoding": "br",
+        "cf-cache-status": "HIT",
+        "etag": "W/\"36afdb-JiogelONq6PBOA/WG+dv4dSmFZM\"",
+        "age": "3463103",
+        "report-to": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=al%2Fa7s%2BbcDHjEErbVf9GdE9qFsTD40ysXJDH99ENjkBlUjCot%2B5fpdzRL0sQsJVzp9y%2BEroc4uktQl22oOjq%2B%2BvJjbGbFhW8gwxdCHJThZvflGVs3P%2FhpTa4PnNRSj9ziPlUo8csfVptRG6EREI%3D\"}]}",
+        "x-content-type-options": "nosniff",
+        "x-jsd-version-type": "version",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "HIT, MISS",
+        "date": "Sat, 14 Nov 2026 16:56:16 GMT",
+        "content-type": "application/javascript; charset=utf-8",
+        "x-served-by": "cache-fra-etou8220167-FRA, cache-dfw-kdfw8210023-DFW",
+        "vary": "Accept-Encoding",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "cache-control": "public, max-age=31536000, s-maxage=31536000, immutable",
+        "timing-allow-origin": "*",
+        "nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.01,\"max_age\":604800}",
+        "cross-origin-resource-policy": "cross-origin",
+        "cf-ray": "a5a78c6e3cd3e19d-SJC",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "687968",
+        "server": "cloudflare",
+        "x-jsd-version": "2.17.0"
+      },
+      "size": "687968"
+    },
+    {
+      "url": "https://cdn.jsdelivr.net/npm/playcanvas@2.17.0/scripts/esm/shadow-catcher.mjs",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "origin": "https://demo.gracia.ai",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://demo.gracia.ai/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "*",
+        "content-encoding": "br",
+        "cf-cache-status": "HIT",
+        "etag": "W/\"45b-e940949c4200d957\"",
+        "age": "2088",
+        "report-to": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=eGv6aRQ3tbtDmjcQwQfQxAs6ffhkPAUm4Q%2FalMDFoU1onJknTXKnCUlzD%2B2M8Hry7pyx7oIH5AltQM6QFBbXvCUk8mxIW%2Fkqn2RhLTMBUwwutfsx9bzUlOCPb81hynEvr0kLR9OpeLQMLVrZF5U%3D\"}]}",
+        "x-content-type-options": "nosniff",
+        "x-jsd-version-type": "version",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "HIT, HIT",
+        "date": "Sat, 14 Nov 2026 16:56:16 GMT",
+        "content-type": "application/javascript; charset=utf-8",
+        "x-served-by": "cache-fra-etou8220148-FRA, cache-sjc1000107-SJC",
+        "vary": "Accept-Encoding",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "cache-control": "public, max-age=31536000, s-maxage=31536000, immutable",
+        "timing-allow-origin": "*",
+        "nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.01,\"max_age\":604800}",
+        "cross-origin-resource-policy": "cross-origin",
+        "cf-ray": "a5a78c6e3cdae19d-SJC",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "1115",
+        "server": "cloudflare",
+        "x-jsd-version": "2.17.0"
+      },
+      "size": "1115"
+    },
+    {
+      "url": "https://cdn.jsdelivr.net/npm/playcanvas@2.17.0/scripts/esm/camera-controls.mjs",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "origin": "https://demo.gracia.ai",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://demo.gracia.ai/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "access-control-expose-headers": "*",
+        "content-encoding": "br",
+        "cf-cache-status": "HIT",
+        "etag": "W/\"10c3-9d4af62c856f88fa\"",
+        "age": "2087",
+        "report-to": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=xFZcX9JH%2BmxexKJsGDx2kaGgA3eVZxNPCTCheTgW4H%2BDFq0INfAA9b1MeABpz2U2YFCkS3IWYiLWL5kQZuaKFHhi3Oy1KQsDCGAHNILXX3kpIGvr76dBB%2BwWANRQqQjoQyxoWqN6Ay3NZfe83Fk%3D\"}]}",
+        "x-content-type-options": "nosniff",
+        "x-jsd-version-type": "version",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "HIT, MISS",
+        "date": "Sat, 14 Nov 2026 16:56:16 GMT",
+        "content-type": "application/javascript; charset=utf-8",
+        "x-served-by": "cache-fra-etou8220103-FRA, cache-lax-kwhp1940066-LAX",
+        "vary": "Accept-Encoding",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "cache-control": "public, max-age=31536000, s-maxage=31536000, immutable",
+        "timing-allow-origin": "*",
+        "nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.01,\"max_age\":604800}",
+        "cross-origin-resource-policy": "cross-origin",
+        "cf-ray": "a5a78c6e3cdee19d-SJC",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "4291",
+        "server": "cloudflare",
+        "x-jsd-version": "2.17.0"
+      },
+      "size": "4291"
+    },
+    {
+      "url": "https://demo.gracia.ai/dist/GraciaAIO.58cc9881d8958af5.js",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "origin": "https://demo.gracia.ai",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://demo.gracia.ai/playcanvas.html",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": 200,
+      "respHeaders": {
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-encoding": "gzip",
+        "date": "Sat, 14 Nov 2026 16:56:15 GMT",
+        "etag": "W/\"6ac38e6e-2a06e0\"",
+        "content-type": "application/javascript",
+        "last-modified": "Mon, 05 Oct 2026 11:47:58 GMT",
+        "server": "nginx/1.31.6"
+      },
+      "size": null
+    },
+    {
+      "url": "https://demo.gracia.ai/dist/GraciaWebCore.d7e1a2f245f7392c.js",
+      "method": "GET",
+      "type": "script",
+      "headers": {
+        "origin": "https://demo.gracia.ai",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://demo.gracia.ai/dist/GraciaAIO.58cc9881d8958af5.js",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": "",
+      "status": null,
+      "respHeaders": null,
+      "size": null
+    }
+  ],
+  "logs": [
+    "error: Failed to load resource: the server responded with a status of 404 ()"
+  ]
+}

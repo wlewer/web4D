@@ -1,18 +1,80 @@
-# Build and Release Folders
-bin-debug/
-bin-release/
-[Oo]bj/
-[Bb]in/
+# ============================================================================
+# web4D · 仓库边界
+# 原则：只提交「人工编写的源码 / 配置 / 文档 / 脚本」。
+# 依赖、构建产物、模型权重、第三方站点拷贝一律不入库，clone 后用命令重建。
+# 见 README.md「从仓库重建可运行环境」。
+# ============================================================================
 
-# Other files and folders
-.settings/
+# ---- 依赖与运行环境 ----
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.test-tmp/
 
-# Executables
-*.swf
-*.air
-*.ipa
-*.apk
+# ---- 构建产物 ----
+dist/
+build/
+*.tsbuildinfo
+.vite/
 
-# Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
-# should NOT be excluded as they contain compiler settings and other important
-# information for Eclipse / Flash Builder.
+# ---- 模型与大数据资产（单文件常超 Gitee 100MB 限制，且可由脚本重建）----
+*.onnx
+*.onnx.bak
+*.npz
+*.bin
+*.ply
+*.spz
+*.splat
+*.ksplat
+*.mint
+*.webm
+*.mp4
+*.mov
+*.mkv
+*.glb
+*.fbx
+*.wasm
+4dgs-viewer/src/ort/
+4dgs-viewer/public/models/
+backend/models/
+verify/rocket_seg/
+verify/assets/
+
+# ---- 第三方仓库与站点拷贝（版权与体积原因不入库，见 vendors/NOTICE）----
+vendors/*/
+!vendors/NOTICE
+!vendors/README.md
+4dv-local/
+gracia-local/
+4D-Video-Demo/
+
+# ---- 验证截图 / 中间产物 ----
+verify/*.png
+verify/*.jpg
+verify/*.jpeg
+verify/*.bak
+verify/*.log
+*.log
+
+# ---- 数据库与任务存储 ----
+backend/web4d.db
+backend/storage/
+gpu-worker/jobs/
+
+# ---- 密钥与本地配置 ----
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# ---- 编辑器 / OS / 本机会话数据 ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.dsh-acl-recovery/
+.workbuddy/
+*.local

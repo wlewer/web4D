@@ -1,0 +1,54 @@
+# 第三方软件声明（NOTICE）
+
+web4D 项目 · 最后更新 2026-11-15
+
+本文件列出本项目使用、引用或仅作研究参阅的全部第三方开源代码，逐条标明**许可证类型、版本锚点、运行时是否被引用**。
+依 Apache License 2.0 第 4(d) 条，再分发含本项目的产物时须一并保留本文件。
+
+---
+
+## 一、运行时依赖（真正进入产物）
+
+| 组件 | 版本锚点 | 许可证 | 用途 | 引用位置 |
+|---|---|---|---|---|
+| **Visionary** | `76a2b93`（2026-10-15）<br>github.com/Visionary-Laboratory/visionary | **Apache-2.0** | WebGPU 高斯泼溅渲染引擎（内核） | `4dgs-viewer/src/**`<br>（124/125 文件与上游逐字节相同） |
+| **three.js** | `0.171.0` | MIT | 场景图 / 相机 / Gizmo / 后处理 | `4dgs-viewer/src/app/GaussianThreeJSRenderer.ts` |
+| **onnxruntime-web** | `1.22.0` | MIT | ONNX 模型推理（兼容入口，非主路径） | `4dgs-viewer/src/ONNX/**` |
+| **gl-matrix** | `3.4.4` | MIT | 矩阵/向量运算 | 全项目 |
+| **mp4-muxer** | `5.2.2` | MIT | 录制导出 MP4 | `4dgs-viewer/src/exportMedia/**` |
+
+> Visionary 上游自身的第三方依赖见 `vendors/Visionary/package.json` 与 `vendors/Visionary/NOTICE`（若存在）。
+
+---
+
+## 二、仅作研究参阅（**不进入产物，无运行时引用**）
+
+以下仓库克隆在 `vendors/` 下，仅用于阅读论文实现、核对格式语义与算法定义。
+`4dgs-viewer/src` 内**不存在任何指向它们的 import 或代码拷贝**（可用 `grep -rn "freetime\|spark\|4dgt" 4dgs-viewer/src` 自证为空）。
+
+| 组件 | 版本锚点 | 许可证 | 参阅目的 | 引用风险 |
+|---|---|---|---|---|
+| **FreeTimeGS** | `1f160e2`（2026-10-12）<br>OpsiClear-4DGS/FreeTimeGsVanilla | 🔴 **AGPL-3.0** | 核对 `pos0/motion/muT/sigmaT` 语义与时间门控定义 | **强传染**。一旦拷贝其代码进产物，整个产品须以 AGPL 开源。**只读语义，禁止拷贝实现。** |
+| **4DGT** | `7844e00`（2025-09-18）<br>facebookresearch/4DGT | 🔴 **CC BY-NC 4.0** | 了解 transformer 系 4D 重建思路 | **禁止商用**。任何形式的商用引用均违约。 |
+| **4DGaussians** | `843d5ac`（2024-10-27）<br>hustvl/4DGaussians | Apache-2.0 | 对照变形场（deformation field）实现 | 可用，但需保留声明 |
+| **Instant4D** | `b065908`（2025-11-13）<br>Zhanpeng1202/Instant4D | 见仓库 LICENSE | 稀疏视角重建参考 | 使用前须复核许可证 |
+| **Spark** | `ffe210d`（2026-10-19）<br>sparkjsdev/spark | MIT | 对照 three.js 侧 3DGS 集成与 SPZ 解码思路 | 可用，保留声明即可 |
+
+---
+
+## 三、数据资产
+
+| 资产 | 来源 | 说明 |
+|---|---|---|
+| 4DV 火箭 / 婚礼（`.c.ply`） | 4DV.ai 公开 demo（`4dv-local/`） | 仅用于本地技术验证，**不得再分发或商用** |
+| Gracia 时装（`.mint` v6） | demo.gracia.ai | 神经体渲染，非高斯；仅用于格式研究，无法转换 |
+
+---
+
+## 四、许可证义务清单（发布前必查）
+
+- [ ] 分发产物中包含 `LICENSE`（Visionary / three.js / onnxruntime-web / gl-matrix / mp4-muxer）
+- [ ] 分发产物中包含本 `NOTICE`
+- [ ] Visionary 的修改文件已明确标注（见 `4dgs-viewer/src/UPSTREAM.md`）
+- [ ] 全仓 grep 确认无 AGPL（FreeTimeGS）/ NC（4DGT）代码进入 `4dgs-viewer/src` 与 `frontend/`
+- [ ] 若引入 Spark，补充其 MIT 声明

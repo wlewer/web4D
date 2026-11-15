@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>L0 · FTGS 4D 播放端验证</title>
+<style>
+  html, body { margin: 0; background: #0b0d12; color: #cfe3ff; font: 14px/1.5 system-ui, sans-serif; }
+  #scene { display: block; width: 960px; height: 540px; touch-action: none; }
+  #log { padding: 8px 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="scene" tabindex="0" aria-label="Animated scene"></canvas>
+<div id="log">loading…</div>
+<script type="module">
+  import { FTGSPlayer } from "/vendors/FreeTimeGS/player/src/index.js";
+
+  const log = (m) => { document.getElementById("log").textContent = m; };
+  window.__ready = false;
+  window.__err = null;
+
+  try {
+    const player = new FTGSPlayer(document.querySelector("#scene"), {
+      autoplay: false,
+      maxPoints: Infinity, // 默认 1,000,000 会截断；官方示例是 2,000,000 点
+    });
+    window.__player = player;
+    await player.load("/verify/assets/jensen-2m.tsog");
+    window.__ready = true;
+    const s = player.state;
+    log(`ready · points=${s.pointCount} frames=${s.nFrames} duration=${s.duration}s format=${s.format}`);
+  } catch (e) {
+    window.__err = String((e && e.message) || e);
+    log("error: " + window.__err);
+  }
+</script>
+</body>
+</html>

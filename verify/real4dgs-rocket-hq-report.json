@@ -1,0 +1,69 @@
+{
+  "source_npz": "verify/rocket-full.npz",
+  "out": "4dgs-viewer/public/models/real4dgs-rocket-hq.onnx",
+  "N": 800000,
+  "source_points": 3429566,
+  "pool_after_filter": 1356763,
+  "max_scale": 0.0,
+  "clip_pos": true,
+  "span": 34.0,
+  "t_start": 0.0,
+  "normalize": {
+    "mode": "world-camera",
+    "focus": 0.0,
+    "clip_pct": 1.0,
+    "world_center": [
+      0.0,
+      38.0,
+      0.0
+    ],
+    "world_extent": 136.0,
+    "bbox_lo": [
+      -68.0,
+      -30.0,
+      -68.0
+    ],
+    "bbox_hi": [
+      68.0,
+      106.0,
+      68.0
+    ],
+    "extent": 136.0,
+    "scale": 0.014705882352941176,
+    "center": [
+      0.0,
+      38.0,
+      0.0
+    ]
+  },
+  "muT_range": [
+    -50.0,
+    31.367904663085938
+  ],
+  "sigma2_median": 0.6074558446362008,
+  "sigma_clamp": 0.0,
+  "dt_clamp": 100.0,
+  "opacity_gain": 1.0,
+  "opacity_range": [
+    0.003921568859368563,
+    1.0
+  ],
+  "cov6_diag_median": [
+    4.266582672713021e-06,
+    7.727126603797852e-06,
+    5.4238806800936125e-06
+  ],
+  "pos_bbox": [
+    [
+      -0.9999962974997127,
+      -0.9745644962086397,
+      -0.9998038796817555
+    ],
+    [
+      0.9999793557559743,
+      0.9997977088479435,
+      0.999901715446921
+    ]
+  ],
+  "file_mb": 338.75
+}

@@ -1,0 +1,337 @@
+# 4DGS 渲染器 · 技术路线与标准方案 v1.0
+
+> 日期：2026-11-15　｜　状态：设计待评审
+> 目标：Web 端 4D 高斯渲染器，达到「视频播放器」体验 —— 随意环绕、随意切屏、流畅拖时间轴。
+> 本文回答四个问题：① 通用标准有没有　② 我们现在走的路对不对　③ 应该走哪条路　④ 怎么走成标准。
+
+---
+
+## 0. 结论摘要
+
+| 问题 | 结论 |
+|---|---|
+| 3DGS 有通用标准吗 | **有，且已收敛**。`.ply`（事实标准）/ `.spz` v4（Niantic）/ `.sog`（PlayCanvas）/ `KHR_gaussian_splatting`（Khronos glTF 扩展，2026-02 RC，已 ratified） |
+| 4DGS 有通用标准吗 | **没有**。业界明确表述 "None yet. Proprietary containers."，4DV / Gracia 各用私有容器，互不兼容 |
+| 标准窗口期 | **刚打开**。MPEG 第 155 次会议（日内瓦）已决定征集动态 3DGS 测试素材（2026-10-15 截止），压缩技术提案征集在准备中；官方口径「静态场景先求互操作，动态场景列入长期研究」 |
+| 我们现在的方向对不对 | **渲染性能维度上是错的**。不是在渲染 4D 高斯，是在「用 ONNX 解释器每帧重算一遍高斯」。数学对，执行引擎错 |
+| 该走哪条路 | **路线 2：原生 4 维高斯 + GPU compute 求值**（FreeTimeGS 语义）。ONNX 降级为「外来模型入口」的慢通道 |
+| 自研该投在哪 | **不是渲染器内核**（Visionary Apache-2.0 已够好），而是 **① 4D 资产中间表示（IR）　② 容器格式　③ 时间维度的 GPU 求值**。这三块是标准和护城河的落点 |
+
+一句话：**3D 有标准可站，4D 是空地。我们已经拿着最原始的原生 4D 数据（4DV `.c.ply` 就是 FreeTimeGS 格式），却把它降级成了最慢的播放方式。**
+
+---
+
+## 1. 标准现状核查（事实 + 来源）
+
+### 1.1 静止 3DGS：标准已收敛
+
+| 格式 | 来源 | 压缩比（vs raw ply） | 采用情况 |
+|---|---|---|---|
+| `.ply`（raw） | INRIA 原始 | 1×（基准，约 240 B/splat） | 全生态事实标准，归档格式 |
+| `.splat` | antimatter15 | ~1/7 | 早期 Web 轻量格式，丢 SH |
+| `.spz` v4 | Niantic | ~1/10 | Spark / PlayCanvas Engine / SuperSplat / three.js r186 均支持 |
+| `.sog` | PlayCanvas | ~1/15–1/20 | SuperSplat 运行时/交付格式 |
+| `KHR_gaussian_splatting` | Khronos | 规范内未定 | glTF 扩展，**2026-02-03 发布 RC，现已 ratified** |
+
+**要点**：3D 这一层我们不需要发明任何东西，直接站上去。`.spz` v4 是目前「开放规范 + 移动生态 + 最广采纳」的最优默认交付格式；`.ply` 用于归档。
+
+### 1.2 运动 4DGS：没有标准，全是私有容器
+
+| 项目 | 容器 | 可互操作 |
+|---|---|---|
+| 4DV.ai | 私有 `.c.ply` + `settings.json`（FreeTimeGS 变体） | ❌ |
+| Gracia | `.mint` v6（`SANT\x01` 头，`renderer={type:"rigel",version:4}` 神经体渲染） | ❌ 且根本不是高斯，无法转 |
+| 4D-GS（Wu et al. CVPR24） | 私有 ckpt | ❌ |
+| FreeTimeGS（CVPR25） | 私有 | ❌ |
+
+**MPEG 时间线**（关键窗口信号）：
+- 155 次会议（日内瓦）：决定征集运动 3DGS 测试素材，截止 2026-10-15
+- 压缩技术提案征集（Call for Proposals）：**在准备中**
+- 官方口径：「当前聚焦静态场景互操作，动态场景作为更长期研究方向」
+
+→ **含义：4DGS 编码标准的第一份提案还没开始收，我们现在做出的参考实现有机会成为被引用的 baseline。**
+
+### 1.3 Web 端参考实现：空白
+
+| 引擎 | 4D 支持 |
+|---|---|
+| Visionary（Apache-2.0） | ❌ 管线无时间维度（`preprocess.wgsl` 只有 `walltime`），靠外挂 ONNX 推理冒充 |
+| Spark（MIT） | ❌ 仅 3D |
+| SuperSplat / PlayCanvas SOG | ❌ 仅 3D，虽有三者中最好的压缩 |
+| GaussianSplats3D | ❌ 仅 3D |
+
+**结论**：**没有任何一个开源 Web 端引擎真正在 GPU 上做 4D 求值。** 这是真空，也是我们的位置。
+
+---
+
+## 2. 社区公认的四条技术路线，我们在哪
+
+业界（Radiance Fields, 2026-08 综述）对 4DGS 的通行分类：
+
+| # | 路线 | 代表 | 数据规模 | 能否流式 | 能否**瞬时 seek** | 备注 |
+|---|---|---|---|---|---|---|
+| 1 | 静态 splat + 变形场 | 4D-GS（Wu et al.） | 小 | 差（须全量下载） | 中（要过 MLP） | 物体出现/消失表达差 |
+| 2 | **原生 4 维高斯** | Spacetime Gaussians / **FreeTimeGS（CVPR25）** | 中 | 好 | **极好（改一个 uniform）** | FreeTimeGS 实测 450fps@1080p / RTX4090；作者 Jiaming Sun 即 4DV.ai CEO |
+| 3 | 逐帧 splat 序列 | Gracia（关键帧+运动增量）、4DV（连续追踪） | 大 | 好 | 好 | 像视频，能 seek/流式/剪辑 |
+| 4 | 前馈 / 生成式 | 研究前沿 | — | — | — | 不需要逐场景优化，未成熟 |
+
+### 2.1 我们的实际位置
+
+**我们站在路线 1，且是其最慢的实现方式。**
+
+| 环节 | 现状 | 问题 |
+|---|---|---|
+| 资产 | 4DV `.c.ply` —— **原生 4D 数据**（`pos0/motion/muT/sigmaT`），即路线 2 的原厂格式 | 拿到了最好的原料 |
+| 烘焙 | `verify/make_real4dgs_onnx.py` 把 `pos(t)=pos0+motion·(t−muT)`、`w(t)=exp(−0.5(t−muT)²/σT²)` 编成**ONNX 算子图**（`Mul`/`Add`/`Exp`） | 数学没错 |
+| 运行时 | `dynamic_point_cloud.ts:update()` → 每帧 `session.run(feeds, fetches)` | **每帧跑一次 ONNX 解释器** |
+| 结果 | 4D 的时间维度 = 一个外挂的逐帧推理任务 | seek 要等推理、吞吐吃满、无法 LOD |
+
+### 2.2 偏离的精确位置（可在代码里指认）
+
+```
+preprocess.wgsl          → 只有 walltime，无 motion / muT / sigmaT   ← 管线本身无时间维度
+dynamic_point_cloud.ts   → update() 每帧调 onnxGenerator / session.run ← 时间维度外包给推理
+make_real4dgs_onnx.py    → 用 Mul/Add/Exp 搭出 pos(t)、w(t)           ← 把 3 行公式编译成计算图
+```
+
+**本质**：`pos(t)` 是「3 次乘加 + 1 次 exp」。GPU compute shader 做 80 万点 < 0.5ms；交给 ONNX Runtime 则要先排算子、再全量读写 116 B/点的 buffer。
+
+> 我们不是在渲染 4D 高斯，是在**用 ONNX 解释器模拟一个本该在 shader 里跑的三行公式**。
+
+---
+
+## 3. 目标定义：把「视频播放器体感」翻译成工程指标
+
+| 用户语言 | 工程指标 | 当前（ONNX 每帧） | 目标（原生 compute） |
+|---|---|---|---|
+| 随意环绕 | 视角旋转帧率 | 60fps（受推理抢占） | **60fps 稳** |
+| **随意切屏** | seek → 首帧延迟 | 一次完整推理 + 队列排队 | **≤ 1 帧（16.7ms）** |
+| 流畅拖时间轴 | 时间轴帧率 | 受推理吞吐限 | **与拖视角同帧率** |
+| 高画质 | 有效点数 / PSNR | 被迫降采样到 40–80 万点 | 同预算下 **2–4×** 点数 |
+| 通用 | 支持来源数 | 1（4DV） | **≥ 4**（4DV / 3DGS / 4D-GS / 逐帧序列） |
+
+### 3.1 吞吐对照（80 万点实测参数推算）
+
+| 项 | 现状 | 目标 |
+|---|---|---|
+| 每点数据量 | 116 B（`gaussian_f16[10]` 20B + `color_sh[48]` 96B） | 126 B（+motion3/muT/sigmaT = 10B） |
+| 稳态数据搬运 | **92.8 MB / 帧**（60fps → 5.57 GB/s 硬扛） | **0（一次上传 100.8 MB，之后只改 uniform）** |
+| seek 成本 | 一次推理 | **1 个 float4 uniform** |
+| LOD 能力 | 无（黑盒，无法按 `w(t)` 剔除） | 有（门控权重决定剔除，节省排序开销） |
+
+---
+
+## 4. 路线选择：路线 2 为主，路线 3 为辅，路线 1 退为入口
+
+```
+                     ┌─────────────────────────────────────┐
+  4DV .c.ply ───────▶│                                     │
+  3DGS .ply/spz/sog ▶│   Gaussian4D IR（中间表示）          │──▶ GPU compute 求值 ──▶ 60fps
+  4D-GS 变形场 ─────▶│   统一：pos0/motion/muT/σT + 外观     │      （每帧 3 乘加 + 1 exp）
+  逐帧序列 ─────────▶│                                     │
+  Gracia .mint ──✗──▶└─────────────────────────────────────┘
+       （神经体渲染，须先重渲成高斯）
+  
+  任意 ONNX 模型 ────▶ ONNX Runtime 慢通道（兼容入口，不追求性能）
+```
+
+**核心判断：不要把精力放在「让 ONNX 跑得更快」，那是给错误的架构做优化。** ONNX 只需保住「任何框架导出的模型都能播」这个兼容入口即可。
+
+---
+
+## 5. 核心设计：Gaussian4D IR
+
+### 5.1 数据结构
+
+```wgsl
+// 一次上传，永不重传
+struct Gaussian4D {
+  pos0     : vec3<f16>,      // 基准位置（世界系，已归一化）
+  cov6     : vec3<f16>[2],   // 协方差 6 自由度
+  opacity  : f16,            // 基准不透明度
+  sh       : vec3<f16>[16],  // SH 48 通道（RGB × 16 系数）
+  // —— 时间维度（新增，10 字节）——
+  motion   : vec3<f16>,      // 速度（单位/秒）
+  muT      : f16,            // 活跃时刻中心
+  sigmaT   : f16,            // 时间窗半宽
+}
+
+// 每帧求值（compute shader，逐点）
+let dt = t - g.muT;
+let pos = g.pos0 + g.motion * dt;
+let w   = exp(-0.5 * dt * dt / (g.sigmaT * g.sigmaT));
+let alpha = g.opacity * w;   // w < threshold → 直接剔除，不进排序
+```
+
+### 5.2 为什么这是「通用」的超集
+
+| 来源 | 映射方式 | 损失 |
+|---|---|---|
+| **4DV `.c.ply`** | 字段一一直映（`pos0`/`motion`/`muT`/`sigmaT` 原厂同名） | **零** |
+| 3DGS `.ply` / `.spz` / `.sog` | `motion=0, sigmaT=∞ → w≡1` | **零**（退化为静态） |
+| 4D-GS（静态 + 变形场 MLP） | 采样 T 帧位置 → 拟合逐点 `motion`（分段线性/样条） | 小（强非线性运动有近似误差） |
+| 逐帧 splat 序列 | `motion[i] = (pos[t+1] − pos[t]) / Δt` | 小（不连续性处需 σT 软过渡） |
+| Gracia `.mint` | 无法直映（神经体渲染非高斯），需先渲成高斯序列 | 大但可行 |
+
+**这套 IR 能覆盖当前所有主流 4DGS 来源，是「通用」的答案。** 而 4DV 那条是零损失 —— 因为我们拿的就是它的原生格式。
+
+### 5.3 与 Visionary 的集成方式（改动范围可控）
+
+关键发现：`preprocess.wgsl:42` 的 `gaussians_packed` 其实就是一个扁平 u32 数组：
+
+```wgsl
+pos_opacity: array<u32,2>,   // 8 B  = vec3<f16> pos + f16 opacity
+cov:         array<u32,3>    // 12 B = 6 × f16
+                             // 合计 20 B = gaussian_f16[N,10]
+```
+
+加时间属性只需把 `array<u32,2>` 改 `array<u32,3>`（+4B）另加一组 `array<u32,3>` 存 motion/muT/sigmaT（+12B），**或者**更干净的做法：新增一个独立 storage buffer `gaussian_motion`（stride 16B，GPU 对齐友好），在 `preprocess.wgsl` 的投影阶段读取。
+
+| 方案 | 改动 | 风险 |
+|---|---|---|
+| A. 扩展现有 packed 结构 | `layouts.ts` stride 20→32；`preprocess.wgsl` struct 加字段 | 影响所有加载路径（PLY/SPZ/ONNX），需回归 |
+| **B. 独立 motion buffer（推荐）** | 新增 binding + 新 storage buffer + 在 preprocess 里读 | 静态资产走原路径零影响，4D 资产多绑一个 buffer |
+
+推荐 **B**：静态资产完全不受影响，4D 是「附加能力」，符合增量原则。
+
+---
+
+## 6. 分阶段实施
+
+| 阶段 | 内容 | 交付判据（必须可验，含阴性对照） |
+|---|---|---|
+| **P0** 基线取证 | 实测现状：单帧 `session.run` 耗时、seek 延迟、排序耗时、有效点数 | 一张性能表；**改回 ONNX 路径后 seek 延迟必须实测变大**，否则基线无效 |
+| **P1** 原生 4D compute | 新增 `gaussian_motion` buffer + preprocess 求值 + 时间 uniform；先接 4DV 火箭/婚礼 | ① 同机位离线渲染与 `render_onnx_preview.py` 逐像素近似（PSNR ≥ 35dB）② seek 延迟 ≤ 1 帧 ③ **把 motion 清零后画面必须变静止**（阴性对照） |
+| **P2** 通用 IR 导入 | 3DGS `.spz`/`.sog` 静态直映；逐帧序列差分拟合 | 4 类来源各出一张播放截图；**3DGS 静态资产走新路径后必须与旧路径一致** |
+| **P3** LOD + 门控剔除 | 按 `w(t)` 动态剔除不活跃高斯；时间分块流式加载 | 有效点数随 t 变化；**关掉门控后帧率必须掉**（证明它真在起作用） |
+| **P4** 容器格式与标准化 | 定义 `.4dgs` 容器（基于 SPZ v4 扩展时间通道）；开源参考实现；对齐 Khronos / 提交 MPEG | 规范文档 + 参考解码器 + 一份跨引擎读通 demo |
+
+---
+
+## 7. 怎么走成「行业标准」——现实路径
+
+**不能自称标准。标准是被采用出来的。** 可行路径只有一条：
+
+1. **先做唯一能跑 60fps 的开源 Web 端 4D 参考实现**（Apache-2.0，与 Visionary 一致）。占位真空，才有资格谈规范。
+2. **容器格式不发明，做扩展**：在 `.spz` v4 的头部加时间通道（`motion/muT/sigmaT` 可作为第 4 组 ZSTD 压缩的属性块），复用 Niantic 已建的生态与解码器。**这比发明新格式被采纳的概率高一个量级。**
+3. **对齐 glTF 路线**：`KHR_gaussian_splatting` 已 ratified（3D）。4D 可以走 `KHR_gaussian_splatting_animation` 或 companion extension 的形式提给 Khronos —— 这条比 MPEG 快，因为 MPEG 官方明确说动态场景是「长期研究项」。
+4. **同时向 MPEG 递交测试素材与参考实现**，卡在提案征集开放的时间点。
+
+**不要做的事**：不要自己宣布一套「行业标准」然后就等别人支持。没有参考实现和跨引擎互通 demo 的规范没人会读。
+
+---
+
+## 8. 当前方向达标评估（直答）
+
+| 维度 | 是否达标 | 判断 |
+|---|---|---|
+| 资产接入（自研 568 行） | ✅ **达标，是护城河** | 4DV 私有格式解通了，含 WASM 校准 R²=1.000000；这是别人最难复制的部分 |
+| 渲染内核 | ✅ 选型正确 | Visionary Apache-2.0 是唯一合法且可用的 WebGPU 底座，不必自研 |
+| **时间维度执行** | ❌ **达标不了，架构级缺陷** | 用 ONNX 每帧重算 `pos(t)`，seek 物理上做不到「随意切屏」 |
+| 画质 | 🟡 被动降级 | 数学没错，但为跑得动被迫降到 40–80 万点；换原生 compute 后同预算可上 2–4× |
+| 通用性 | ❌ 仅 1 种来源 | 只有 4DV；IR 未建立 |
+| 标准化准备 | ❌ 未开始 | 无容器规范、无参考解码器、无合规声明 |
+
+**核心结论：方向没偏在「做什么」，偏在「拿什么执行」。资产接入是对的、内核选型是对的，唯一致命的是把时间维度交给 ONNX 解释器。**
+
+好消息：**数学已经写对了**（`make_real4dgs_onnx.py` 里的 `pos(t)` 和 `w(t)` 与 FreeTimeGS 定义完全一致），迁到 WGSL 是「搬运」不是「重写」。
+
+---
+
+## 9. 风险
+
+| 风险 | 影响 | 应对 |
+|---|---|---|
+| FreeTimeGS 是 AGPL-3.0 | 拷代码进产品会强传染 | **只读论文与格式语义，不 vendor 代码**；我们在 `vendors/` 里只保留克隆供参阅，`4dgs-viewer/src` 保持零引用（当前已如此） |
+| 4DGT 是 CC BY-NC 4.0 | 禁商用 | 同样只作参考，绝不引用 |
+| Visionary 上游演进 | 我们的改动被覆盖 | 走独立 motion buffer（方案 B）+ 维护 `UPSTREAM.md` 记录上游 commit `76a2b93` 与逐文件改动 |
+| 时间窗表达力 | `sigmaT` 门控无法表达强非线性形变（如人脸表情） | 明确边界：本方案目标是「体积视频」（位移+生灭），形变类需求走变形场或逐帧序列，不硬扛 |
+| MPEG/Khronos 节奏慢 | 标准落地以年计 | 先做事实标准（开源 + 被采用），不等正式标准 |
+
+---
+
+## 10. 立即可做的三件事
+
+1. **建合规底座**：`vendors/NOTICE`（逐仓库列许可证，标红 AGPL/NC）+ `4dgs-viewer/src/UPSTREAM.md`（记录上游 commit 与改动清单）。这是 Apache-2.0 的义务，也是将来升级/剥离的依据。
+2. **P0 基线取证**：在带 GPU 的桌面 Chrome 上实测 `session.run` 耗时与 seek 延迟，把「架构错配」从判断变成数字。
+3. **P1 原型**：拿火箭资产（motion 已清零，最干净）先跑通「独立 motion buffer + shader 求值」的最小闭环，用离线投影做像素级对齐验收。
+
+---
+
+## 附：术语与判定
+
+- **瞬时 seek**：把时间从 `t1` 跳到 `t2`，画面在下一帧（≤16.7ms）即为 `t2` 的正确结果，无需等待任何异步任务。
+- **阴性对照**：每条修复都必须写明「改回旧写法后哪个指标必须变差」，否则测试锁不住问题。
+- **零损失直映**：`4DV .c.ply` → `Gaussian4D` 字段一一对应，不经过任何拟合或近似。
+
+---
+
+## 11. 实施进度（v1.1 · 2026-11-15）
+
+### 11.1 已完成：P1 原生 4D GPU 求值
+
+时间维度**已从 ONNX 推理迁到 compute shader**，静态资产走原路径不受影响。
+
+| 改动 | 文件 | 性质 |
+|---|---|---|
+| `Time4D` struct + `eval_time4d()` + `read_motion_kinematics()` | `shaders/preprocess.wgsl` | 新增 |
+| `gaussian_motion` storage（group1/binding5）、`uTime4D` uniform（group3/binding2） | 同上 | 新增 binding |
+| `time4dUniforms`(16B) + `dummyMotionBuffer` + `packTime4D()` | `preprocess/gaussian_preprocessor.ts` | 附加 |
+| `motionBufferGPU` + `setMotionBuffer / setTime4D / getTime4D` | `point_cloud/point_cloud.ts` | 附加 |
+| `pc.getTime4D()` 透传 | `renderer/gaussian_renderer.ts` | 1 行 |
+| `attachNative4D()` + 资产 `wedding4d` | `web4d-boot.ts` | 新增 |
+
+**数据契约**（三处必须一致：Python pack / WGSL unpack / 校验脚本）
+
+```
+motion.bin 每点 3×u32 = 12 B
+  word0 = pack2x16(motion.x, motion.y)
+  word1 = pack2x16(motion.z, muT)
+  word2 = pack2x16(sigmaT, 0)        // sigmaT<=0 表示恒活跃
+```
+
+烘焙侧新增 `--native4d`（ONNX 退化为静态基准容器，`time` 变为常量 initializer 以适配 `staticInference` 的空 feeds）与 `--motion-out`。
+
+### 11.2 验收结果（CPU 复现 GPU 公式，`verify/check_native4d.py`）
+
+400k 点婚礼资产，时长 11s：
+
+| t(s) | 活跃点 | 占比 | 可见点 bbox_y | 可见点最大位移 |
+|---|---|---|---|---|
+| 0 | 75,925 | 19.0% | [-0.39, 0.52] | 0.69 |
+| 2 | 89,196 | 22.3% | [-0.43, 0.39] | 0.36 |
+| 4 | 88,436 | 22.1% | [-0.41, 0.45] | 0.22 |
+| 6 | 67,924 | 17.0% | [-0.39, 0.38] | 0.31 |
+| 8 | 65,374 | 16.3% | [-0.39, 0.38] | 0.65 |
+| 11 | 63,399 | 15.8% | [-0.42, 0.38] | 1.15 |
+
+- ✅ 门控在起作用：活跃点波动 28.9%（不是恒定值，说明 `w(t)` 真的在切点）
+- ✅ 位移不发散：可见点最大 1.15（场景归一化半径 ≈1）
+- ✅ 主体稳定：`bbox_y` 全程在 ±0.5 内，没有飞散
+
+**阴性对照**（证明两项因素独立生效，不是巧合）：
+
+| 对照组 | 活跃点 | 位移 |
+|---|---|---|
+| `sigmaT=0` | 恒 400,000（100%） | 恒 0 |
+| `motion=0` | 与正向一致（75,925→63,399） | 恒 0 |
+
+### 11.3 数据量对比（400k 点）
+
+| 项 | 值 |
+|---|---|
+| ONNX（静态基准，含 initializer） | 169.4 MB |
+| ONNX 运行时输出 `gaussian_f16[N,10]` + `color_sh[N,48]` | 46.4 MB |
+| **motion.bin** | **4.58 MB**（12 B/点） |
+| 每帧传输（推理路径） | 46.4 MB |
+| **每帧传输（原生 4D）** | **16 B（一个 uniform）** |
+
+### 11.4 待真 GPU 确认
+
+沙箱无 WebGPU（`requestAdapter` 返回 null），以下只能由你本机验证：
+
+1. `:3001/?model=wedding4d` 能否出画面（验证 WGSL 在 Tint 下编译通过 + 绑定无误）
+2. 拖时间轴时是否**无卡顿**（seek 只改 uniform）
+3. 与 `?model=hq`（ONNX 逐帧推理）对比流畅度与画质
+
+自检顺序建议：先控制台看有无 `[web4D] 原生 4D 已挂载 400000 点`，再拖时间轴。
