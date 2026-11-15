@@ -101,6 +101,14 @@ async function main() {
   const legacyHello = P.validateHostCommand({ __web4d: 'host', type: 'hello' });
   check('A8 但旧版 hello 仍被拒（缺 requestId —— 兼容不等于放任）', legacyHello.ok === false, legacyHello.reason);
 
+  // A9：ping 是 v0 宿主的探活消息，协议 v1 一度漏掉它。
+  // 漏掉的后果不是报错退出，而是宿主徽章一直显示「未连接：unknown type: ping」，
+  // 画面却完全正常 —— 这种"看着坏了其实没坏"的假故障最费时间。
+  const ping = P.validateHostCommand({ __web4d: 'host', type: 'ping' });
+  check('A9 旧版裸 ping（无 v、无 requestId）被接受', ping.ok === true && ping.value.type === 'ping',
+    ping.ok ? 'type=ping' : ping.reason);
+  check('A10 ping 不要求回执（探活不该产生 ack 风暴）', P.ACK_REQUIRED.ping === false);
+
   // ---- B. 拒绝矩阵 ----
   section('[B] 拒绝矩阵（每条非法输入都必须被拒，且 reason 指认缺什么）');
   const rejects = [
@@ -123,9 +131,10 @@ async function main() {
   // ---- C. 回执义务表 ----
   section('[C] 回执义务表（高频命令不许要求 ack，否则 60fps = 60 次 ack 风暴）');
   const types = Object.keys(P.ACK_REQUIRED);
-  check('C1 覆盖全部 11 条命令', types.length === 11, `实际 ${types.length}`);
+  check('C1 覆盖全部 12 条命令', types.length === 12, `实际 ${types.length}`);
   const noAck = types.filter((t) => P.ACK_REQUIRED[t] === false).sort();
-  check('C2 恰好 frame / resize 两条免回执', noAck.join(',') === 'frame,resize', noAck.join(','));
+  // ping 由 v0 探活引入，同样免回执：它本身就要靠 ready 事件应答，再加 ack 是两条消息干一件事
+  check('C2 恰好 frame / ping / resize 三条免回执', noAck.join(',') === 'frame,ping,resize', noAck.join(','));
   check('C3 isAckRequired 与表一致（seek=true / frame=false）',
     P.isAckRequired('seek') === true && P.isAckRequired('frame') === false);
   // 阴性对照：若把 frame 错标成要回执，C3 必红 —— 这里显式验证「反过来问」也给 false

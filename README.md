@@ -37,14 +37,20 @@ npm install          # postinstall 会把 onnxruntime 的 wasm 拷到 src/ort/
 
 # 2) 模型资产（不入库，需本地生成，见下一节）
 
-# 3) 一键起 4 个服务（会打印逐服务状态表，四行全 OK 才算起来）
+# 3) 一键起 4 个服务（单窗口，日志按端口前缀汇总，四行都是"就绪"才算起来）
 cd ..
 start-4dgs.bat
 ```
 
-> 批处理只能跑通不能"看起来跑通"：`start-4dgs.bat` 必须保持 **CRLF 行尾 + 纯 ASCII**，
-> 否则双击会闪退并打印 `'5001'` / `'ly)'` 这类被切碎的残片命令。改动后先跑
-> `python verify/check_bat_lint.py`（19 项，含 5 条阴性对照）。常见问题与中文说明见 `README-START.txt`。
+> **只开一个窗口。** `start-4dgs.bat` 只是一层薄壳，真正的多路复用逻辑在
+> `tools/dev-server.mjs`：四个服务共用一个终端，日志按 `[3001]` / `[3002]` /
+> `[3003]` / `[5180]` 前缀区分，Ctrl+C 一次全停，端口已被占用就复用而不是再起一份。
+> 两个 vite 都显式带 `--clearScreen false`，否则它们会互相把对方的日志擦掉。
+>
+> **bat 本身有两条硬约束**：必须 **CRLF 行尾 + 纯 ASCII**，否则双击闪退并打印
+> `'5001'` / `'ly)'` 这类被切碎的残片命令。改动后跑
+> `python verify/check_bat_lint.py`（25 项，含 8 条阴性对照，覆盖 bat 与启动器两层）。
+> 常见问题与中文说明见 `README-START.txt`。
 
 | 服务 | 地址 | 作用 |
 |---|---|---|

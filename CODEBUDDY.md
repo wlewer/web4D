@@ -330,3 +330,15 @@ web4D/
 - 判据：新增 `verify/check_bat_lint.py` **19/19**（13 项结构判据 + 6 条阴性对照：LF 行尾、非 ASCII 字节、`\"` 转义、原件必须通过防恒真、注释含 `&&`）。判据自身也修过两次假红：`=="\"`（比较末字符是否为反斜杠）是合法写法，不能一刀切判 `\"`。
 - 实测：正常路径 **4/4 OK（1 轮 5s 就绪）**；失败路径（把 Gracia 换成必失败命令）正确输出 `[FAIL] Gracia original :3003` 且不崩 —— 正好覆盖上面那个只在罕见分支炸的括号 bug。
 - 中文说明外置 `README-START.txt`（UTF-8 BOM + CRLF，记事本双击不乱码），bat 内不再出现任何非 ASCII 字符。
+
+### 2026-11-15 · v0.9.9 单窗口启动 + 下拉美化（顺手修回 ping 兼容）
+- **启动器改成单窗口**：原来用 start 开 4 个控制台，四个任务栏按钮、切来切去才知道谁报错，关窗还要靠人力数、漏一个下次就撞端口。新增 `tools/dev-server.mjs` 做多路复用：一个终端里 spawn 四个子进程，输出按 `[3001]`/`[3002]`/`[3003]`/`[5180]` 前缀汇总，Ctrl+C → SIGTERM 全体 + 1.5s 后 SIGKILL 兜底。
+- 三个"共享终端"专属的坑：① **两个 vite 都会清屏**，后启动的把先启动的日志擦干净 → 显式传 `--clearScreen false`；② vite 检测非 TTY 不着色 → `FORCE_COLOR` 按 `stdout.isTTY` 决定，**日志重定向到文件时绝不能写 ANSI 色码**；③ vite 的进度刷新是 `\r` 覆盖式写入，按行切分必须把**单独 `\r`** 也当分隔符，否则整屏日志挤成一行。
+- `start-4dgs.bat` 退化成薄壳（纯 ASCII + CRLF 不变），逻辑搬走后 bat 层只剩"查 node / 转调启动器 / 异常 pause"。
+- **下拉全面换皮，零逻辑改动**：新增 `frontend/src/components/ui/Select.tsx` 包装原生 `<select>`，value/onChange/disabled/aria 全部透传。处理四个原生默认行为：系统箭头割裂（`appearance-none` + 自绘 chevron，focus 时旋转）、展开列表白底黑字（`[&>option]` 强制暗色）、长名称硬裁（`truncate` + `title`）。`appearance-none` 会**丢掉浏览器给的原生最小宽度**，占位文字被挤到只剩几个字 —— 补 `min-w-[8.5rem]`。
+- 工具条改成「数据源组 + 播放控制组」两个浅底容器，三个下拉加图标（文件夹/立方体/层叠）区分身份；播放按钮的 `⏸` emoji 换内联 SVG；复选框 `accent-primary` 着色；占位态靠 `data-empty` 属性弱化（纯展示标记，不碰状态）。
+- `4dgs-viewer/index.html` 的 select 同步换皮（粗野主义配色：方角、1px 边、focus 黄框、data URI 箭头）。**data URI 里的 `#` 必须写成 `%23`**，否则整条声明被当颜色值解析失败。顺带修了「▶ 播放」被倍速下拉挤成竖排两字（`white-space: nowrap` + 倍速下拉 `flex: none`）。
+- **修回一个静默回归**：`frontend/Player.tsx` 在 iframe `onLoad` 发 `{type:'ping'}` 探活，但协议 v1 重构时漏了这个类型 → bridge 回 `E_UNSUPPORTED`，宿主徽章一直显示「未连接：unknown type: ping」，**而画面完全正常**。补 `HostPing`（免回执，`ACK_REQUIRED.ping === false`），bridge 收到后若已就绪就补一条 ready。判据 `A9`/`A10` + `C1/C2` 的条数从 11/2 更新为 12/3。
+- 判据：`verify/check_bat_lint.py` 重写为**两层**（bat 外壳 8 项 + 启动器 9 项 + 8 条阴性对照，含"去掉 --clearScreen 必须变红""重新出现开窗写法必须被抓"）→ **25/25**；`check_embed_protocol.mjs` → **52/52**。
+- 诊断记录（不下结论）：`/player` 里 4DGS iframe 曾截图卡在「初始化 0%」，实测 iframe 内部 `statusLine` 已是「就绪 · 400000 个高斯基元」，只是截图撞上加载瞬间；`?model=hq&embed=1` 单独打开正常出画。iframe 挂载瞬间会刷一批 `postMessage ... recipient origin 5180` 警告（contentWindow 还是 about:blank，origin 继承宿主），**不是断链** —— 时间条从 6.6s→6.9s→9.9s 持续变化即证明宿主驱动生效。
+

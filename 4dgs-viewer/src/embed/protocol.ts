@@ -130,6 +130,7 @@ function isFiniteNumber(x: unknown): x is number {
 
 export type HostCommandType =
   | 'hello'
+  | 'ping'
   | 'frame'
   | 'seek'
   | 'play'
@@ -144,10 +145,12 @@ export type HostCommandType =
 /**
  * 哪些命令必须带 requestId 并期待回执。
  * - `frame` / `resize` 是高频状态同步，**不回执**（回了就是消息风暴）
+ * - `ping` 是探活，回了就是一条 ready 事件，也不该带 requestId
  * - 其余命令都是一次性动作，宿主必须能知道成功/失败，所以**必须回执**
  */
 export const ACK_REQUIRED: Readonly<Record<HostCommandType, boolean>> = {
   hello: true,
+  ping: false,
   frame: false,
   seek: true,
   play: true,
@@ -176,6 +179,19 @@ export interface HostHello extends HostBase {
   host?: string;
   /** 宿主支持的协议版本（数组），用于将来的多版本共存 */
   supports?: number[];
+}
+
+/**
+ * 探活。
+ *
+ * v0 时代宿主在 iframe onLoad 时发一条 `{__web4d:'host', type:'ping'}`，
+ * 播放器就绪就回一条 `ready`。协议 v1 重构时漏了这个类型，后果很隐蔽：
+ * `frontend/src/pages/Player.tsx` 的状态徽章会一直显示
+ * 「未连接：unknown type: ping」，而画面其实完全正常 —— 看着坏了其实没坏，
+ * 排查成本极高。所以必须保留，且**不带 requestId**（探活不该产生回执）。
+ */
+export interface HostPing extends HostBase {
+  type: 'ping';
 }
 
 export interface HostFrame extends HostBase {
@@ -237,6 +253,7 @@ export interface HostDispose extends HostBase {
 
 export type HostCommand =
   | HostHello
+  | HostPing
   | HostFrame
   | HostSeek
   | HostPlayPause
@@ -248,7 +265,7 @@ export type HostCommand =
   | HostDispose;
 
 const HOST_TYPES: readonly string[] = [
-  'hello', 'frame', 'seek', 'play', 'pause', 'setView',
+  'hello', 'ping', 'frame', 'seek', 'play', 'pause', 'setView',
   'resetView', 'setRotation', 'resize', 'snapshot', 'dispose',
 ];
 
@@ -295,6 +312,9 @@ export function validateHostCommand(raw: unknown): Validation<HostCommand> {
       if (supports && supports.length) msg.supports = supports;
       return { ok: true, value: msg };
     }
+    case 'ping':
+      // 探活不带 requestId，也不回 ack；播放器侧以一条 ready 事件应答
+      return { ok: true, value: { __web4d: 'host', v, type: 'ping' } };
     case 'frame': {
       if (!isFiniteNumber(raw.t)) return fail('frame requires numeric t');
       const msg: HostFrame = { __web4d: 'host', v, type: 'frame', t: raw.t };

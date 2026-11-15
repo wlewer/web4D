@@ -52,10 +52,38 @@
   button {
     background: var(--violet); color: #fff; border: 2px solid #000; border-radius: 0;
     padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+    /* 面板只有 308px，时间轴那一行「▶ 播放」曾被旁边的倍速下拉挤成竖排两字 */
+    white-space: nowrap;
   }
   button:hover { filter: brightness(1.15); }
   button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
-  select { background: #1b1e29; color: var(--text); border: 1px solid var(--line); padding: 6px; font-size: 12px; }
+  select {
+    /* 关掉原生外观：Chrome 在暗色面板上把下拉箭头画成系统浅灰，
+       和这里的粗野主义边框完全不搭，所以自己描一个。 */
+    appearance: none; -webkit-appearance: none;
+    background-color: #1b1e29;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 0;
+    padding: 7px 30px 7px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    text-overflow: ellipsis;
+    /* data URI 里的 # 必须写成 %23，否则整条声明会被当成颜色值解析失败 */
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2398a0b5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M2.5 4.5 6 8l3.5-3.5'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    background-size: 12px 12px;
+    transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+  }
+  select:hover { border-color: #3b4256; background-color: #20242f; }
+  select:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; border-color: var(--yellow); }
+  select:disabled { color: var(--muted); border-style: dashed; cursor: not-allowed; }
+  /* 展开后的选项列表默认是白底黑字，和面板完全两张皮 */
+  select option { background: #12141c; color: var(--text); }
+  /* 倍速下拉内容只有 0.5× / 1× / 2×，不需要跟着拉满，把宽度让给「▶ 播放」 */
+  #speedSelect { flex: none; padding-right: 24px; }
   input[type="range"] { width: 100%; height: 20px; }
   .mono { font-family: Consolas, "Courier New", monospace; font-variant-numeric: tabular-nums; }
   .kv { display: grid; grid-template-columns: 92px 1fr; gap: 6px 8px; font-size: 12px; line-height: 1.6; }

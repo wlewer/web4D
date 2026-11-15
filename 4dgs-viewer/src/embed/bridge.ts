@@ -183,6 +183,14 @@ export function createBridge(opts: BridgeOptions): Bridge {
         if (asset) post({ type: 'ready', asset, pointCount: h.getStats().activePoints ?? 0 });
         break;
       }
+      case 'ping': {
+        // v0 宿主探活（frontend/Player.tsx 在 iframe onLoad 时发）。
+        // 未就绪时什么都不回：播放器加载完会自己发 ready，宿主不会漏；
+        // 已经就绪就补一条 ready，等同于 hello 的"顺手补发"。
+        const asset = h.getAsset();
+        if (asset) post({ type: 'ready', asset, pointCount: h.getStats().activePoints ?? 0 });
+        break;
+      }
       case 'frame': {
         hostDriven = true;
         // 宿主接管时间 ⇒ 播放器自己的时钟必须让位，否则两套时钟互相拉扯（这是 v0 的隐性 bug 源）

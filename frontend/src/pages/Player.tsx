@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import * as THREE from "three";
 import { api } from "@/api/client";
 import { viewBlend } from "@/lib/interp";
+import { IconCube, IconFolder, IconLayers, Select } from "@/components/ui/Select";
 import type { Asset } from "@/types";
 
 // 真实视频矩阵占位（3 个视角）；替换为 24 路分视角舞蹈视频即获完整 4D
@@ -803,69 +804,104 @@ export default function Player() {
         )}
       </div>
 
-      {/* 工具条：统一 h-8 / text-xs，只占一行高度；窄屏换行也不挤压画面 */}
+      {/* 工具条：左侧「数据源」组 + 右侧「播放控制」组，统一 h-8，
+          窄屏整体换行也不挤压画面。分组只是视觉容器，不改变任何交互。 */}
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {GS_ENABLED && activeMode === "gs" && (
-          <>
-            <select
-              value={gsModel}
-              onChange={(e) => setGsModel(e.target.value)}
-              className="h-8 max-w-[11rem] rounded-lg border border-white/10 bg-ink-900/60 px-2.5 text-xs text-mist-200"
-              title="切换 4DGS 资产"
-              aria-label="4DGS 资产"
-            >
-              {GS_MODELS.map((m) => (
-                <option key={m.key} value={m.key}>{m.label}</option>
-              ))}
-            </select>
-            <button
-              onClick={() => postToGs({ type: "resetView" })}
-              className="h-8 rounded-lg border border-white/10 px-2.5 text-xs text-mist-200 transition-colors hover:bg-white/5 hover:text-mist-100"
-              title="把 4DGS 相机复位"
-            >
-              重置视角
-            </button>
-          </>
-        )}
-        <select
-          value={selProject}
-          onChange={(e) => {
-            setSelProject(e.target.value);
-            setLoadErr("");
-          }}
-          className="h-8 max-w-[9.5rem] rounded-lg border border-white/10 bg-ink-900/60 px-2.5 text-xs text-mist-200"
-          aria-label="项目"
-        >
-          <option value="">选择项目…</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
-        <select
-          value={selAsset}
-          onChange={(e) => setSelAsset(e.target.value)}
-          disabled={!selProject || assets.length === 0}
-          className="h-8 max-w-[9.5rem] rounded-lg border border-white/10 bg-ink-900/60 px-2.5 text-xs text-mist-200 disabled:opacity-50"
-          aria-label="生成资产"
-        >
-          <option value="">
-            {!selProject ? "先选项目…" : assets.length ? "选择生成资产…" : "暂无生成资产"}
-          </option>
-          {assets.map((a) => (
-            <option key={a.id} value={a.id}>{a.name}</option>
-          ))}
-        </select>
+        {/* 数据源组：三个下拉套同一层浅底，避免"两个长得一样的灰框"分不清谁是谁 */}
+        <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] p-1">
+          <Select
+            value={selProject}
+            onChange={(e) => {
+              setSelProject(e.target.value);
+              setLoadErr("");
+            }}
+            icon={<IconFolder />}
+            aria-label="项目"
+            data-empty={selProject ? undefined : ""}
+            title={projects.find((p) => p.id === selProject)?.name || "选择项目"}
+          >
+            <option value="">选择项目…</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </Select>
+
+          <Select
+            value={selAsset}
+            onChange={(e) => setSelAsset(e.target.value)}
+            disabled={!selProject || assets.length === 0}
+            icon={<IconCube />}
+            aria-label="生成资产"
+            data-empty={selAsset ? undefined : ""}
+            title={
+              assets.find((a) => a.id === selAsset)?.name
+              || (!selProject ? "先选项目" : assets.length ? "选择生成资产" : "暂无生成资产")
+            }
+          >
+            <option value="">
+              {!selProject ? "先选项目…" : assets.length ? "选择生成资产…" : "暂无生成资产"}
+            </option>
+            {assets.map((a) => (
+              <option key={a.id} value={a.id}>{a.name}</option>
+            ))}
+          </Select>
+
+          {GS_ENABLED && activeMode === "gs" && (
+            <>
+              <Select
+                value={gsModel}
+                onChange={(e) => setGsModel(e.target.value)}
+                icon={<IconLayers />}
+                title="切换 4DGS 资产"
+                aria-label="4DGS 资产"
+              >
+                {GS_MODELS.map((m) => (
+                  <option key={m.key} value={m.key}>{m.label}</option>
+                ))}
+              </Select>
+              <button
+                onClick={() => postToGs({ type: "resetView" })}
+                className="h-8 shrink-0 rounded-lg border border-white/10 px-2.5 text-xs text-mist-200 transition-colors hover:bg-white/5 hover:text-mist-100"
+                title="把 4DGS 相机复位"
+              >
+                重置视角
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* 播放控制组 */}
+        <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.025] p-1">
+          <button
+            onClick={() => setPlaying((p) => !p)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-primary to-primary-blue px-3 text-xs font-semibold text-ink-900 transition-shadow hover:shadow-glow"
+            title={playing ? "暂停时间轴" : "播放时间轴"}
+          >
+            {playing ? (
+              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+                <rect x="4" y="3" width="3" height="10" rx="1" />
+                <rect x="9" y="3" width="3" height="10" rx="1" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+                <path d="M5 3.4c0-.8.9-1.3 1.5-.9l6.2 4.6c.6.4.6 1.4 0 1.8L6.5 13.5c-.6.4-1.5-.1-1.5-.9V3.4Z" />
+              </svg>
+            )}
+            {playing ? "暂停" : "播放"}
+          </button>
+          <label className="flex h-8 cursor-pointer select-none items-center gap-1.5 rounded-lg px-2 text-xs text-mist-200 transition-colors hover:bg-white/5">
+            <input
+              type="checkbox"
+              checked={auto}
+              onChange={(e) => setAuto(e.target.checked)}
+              className="h-3.5 w-3.5 cursor-pointer accent-primary"
+            />
+            自动环绕
+          </label>
+        </div>
+
         {loadErr && <span className="text-[11px] text-red-400">{loadErr}</span>}
-        <button
-          onClick={() => setPlaying((p) => !p)}
-          className="h-8 rounded-lg bg-gradient-to-r from-primary to-primary-blue px-3.5 text-xs font-semibold text-ink-900"
-        >
-          {playing ? "⏸ 暂停" : "▶ 播放"}
-        </button>
-        <label className="flex h-8 items-center gap-1.5 text-xs text-mist-200">
-          <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
-          自动环绕
-        </label>
+
         {/* 独立窗口：兜底入口，不再是主渲染路径 */}
         <a
           href={gsStandaloneUrl(gsModel)}
