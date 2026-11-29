@@ -11,9 +11,10 @@ export const MOUNTS = {
   gracia: "/gracia",
 } as const;
 
-/** 当前控制台 origin；同源 iframe 的 postMessage 校验也用它 */
+/** 当前控制台 origin；同源 iframe 的 postMessage 校验也用它。
+ *  不直接用 window：同一常量模块也会被 vite 插件（Node 项目、无 DOM lib）导入。 */
 export const CONSOLE_ORIGIN =
-  typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:5180";
+  (globalThis as { location?: { origin?: string } }).location?.origin ?? "http://127.0.0.1:5180";
 
 /** 自研 WebGPU 4DGS 引擎（原 :3001） */
 export const ENGINE_HOME = `${MOUNTS.engine}/`;

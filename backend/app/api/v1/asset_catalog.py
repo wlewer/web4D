@@ -131,6 +131,11 @@ def _gracia(all_items: bool) -> list[dict]:
         if not ok and not all_items:
             continue
         poster = _GRACIA / "posters" / f"{sid}.png"
+        # 音频必须按「本地真有文件」判定，不能信 metadata 的 withAudio=True：
+        # 5 个 demo 全写 withAudio=true，但 Juggler 官方 audioFileLink=None，
+        # 其余 4 个只有补下 audio.wav 后本地才可播。
+        wav = _GRACIA / "stream" / sid / "audio.wav"
+        has_audio = wav.exists() and wav.stat().st_size > 0
         out.append({
             "id": f"gracia-{sid}",
             "group": "Gracia 官方流（原厂渲染 · 非高斯）",
@@ -145,10 +150,50 @@ def _gracia(all_items: bool) -> list[dict]:
             "sh": None,
             "segments": 1,
             "fix": None,
-            "audio": "",
+            # 有音频时给播放器与卡片用同源相对路径（5180 /gracia 静态目录）
+            "audio": f"/gracia/stream/{sid}/audio.wav" if has_audio else "",
+            "has_audio": has_audio,
             "source": "Gracia 官方 demo（本地 stream 镜像）",
             "license": "Gracia 官方 demo · 仅本机研究 · 原厂 PlayCanvas 渲染",
             "available": ok,
+        })
+    return out
+
+
+def _store_mint(all_items: bool) -> list[dict]:
+    """Gracia 商店整包 mint（用户指定 3 个作品）：与老 demo 同为原厂 PlayCanvas 渲染，
+    可旋转+拖时间轴；已下载的 available=True 可点开，未下载的单列标「待下载」。"""
+    f = _GRACIA / "mint-assets.json"
+    if not f.exists():
+        return []
+    out = []
+    for a in json.loads(f.read_text(encoding="utf-8")):
+        mint = _GRACIA / a["file"]
+        ok = mint.exists() and mint.stat().st_size > 0
+        if not ok and not all_items:
+            continue
+        # 官方海报扩展名不统一（webp/avif/png），按实际存在的文件探测
+        poster_rel = next((f"/gracia/mint/{a['id']}{ext}" for ext in (".webp", ".avif", ".png", ".jpg")
+                           if (_GRACIA / "mint" / f"{a['id']}{ext}").exists()), "")
+        out.append({
+            "id": f"mint-{a['id']}",
+            "group": "Gracia 商店作品（原厂渲染 · 可操控）",
+            "kind": "stream",
+            "renderer": "iframe",
+            "title": a.get("title") or a["id"],
+            "poster": poster_rel,
+            "url": f"/gracia/?mint={a['id']}",
+            "duration": 0,
+            "point_count": None,
+            "points": f"商店整包 · {a['bytes']/1e6:.0f} MB",
+            "sh": None,
+            "segments": 1,
+            "fix": None,
+            "audio": "",
+            "has_audio": bool(a.get("audio")) and ok,
+            "available": ok,
+            "source": a.get("note") or "Gracia 商店官方采集",
+            "license": "Gracia 商店 FREE 作品 · 仅本机技术研究 · 原厂 PlayCanvas 渲染",
         })
     return out
 
@@ -191,7 +236,8 @@ def _meshes(all_items: bool) -> list[dict]:
 
 @router.get("/asset-catalog")
 def asset_catalog(renderer: str = "", all: int = 0) -> dict:
-    items = _four_dv(bool(all)) + _visionary(bool(all)) + _gracia(bool(all)) + _meshes(bool(all))
+    items = (_four_dv(bool(all)) + _visionary(bool(all)) + _gracia(bool(all))
+             + _store_mint(bool(all)) + _meshes(bool(all)))
     if renderer in ("engine", "three", "iframe"):
         items = [x for x in items if x["renderer"] == renderer]
     counts = {

@@ -178,6 +178,12 @@
 </script>
 </head>
 <body>
+<script>
+  // embed 模式必须在 UI 解析前生效：web4d-boot.ts 的 classList.add('embed')
+  // 要等模块加载完才执行，期间 side-panel 会闪现一帧（切换 iframe 时尤其明显）。
+  // 这里同步加同名 class，CSS 的 body.embed 规则立即命中，模块里的重复 add 幂等无害。
+  if (new URLSearchParams(location.search).get('embed') === '1') document.body.classList.add('embed');
+</script>
 <div id="app">
   <canvas id="canvas"></canvas>
 

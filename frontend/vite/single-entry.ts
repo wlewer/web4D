@@ -241,7 +241,7 @@ function writeWithRange(req: Req, res: Res, buf: Buffer, headers: Record<string,
   }
   headers["Content-Length"] = String(body.length);
   res.writeHead(code, headers);
-  if (req.method === "HEAD") return res.end();
+  if (req.method === "HEAD") return void res.end();
   res.end(body);
 }
 
@@ -277,13 +277,13 @@ function sendFile(
       headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
       headers["Content-Length"] = String(end - start + 1);
       res.writeHead(206, headers);
-      if (req.method === "HEAD") return res.end();
+      if (req.method === "HEAD") return void res.end();
       return void fs.createReadStream(file, { start, end }).pipe(res);
     }
   }
   headers["Content-Length"] = String(size);
   res.writeHead(200, headers);
-  if (req.method === "HEAD") return res.end();
+  if (req.method === "HEAD") return void res.end();
   fs.createReadStream(file).pipe(res);
 }
 
@@ -321,7 +321,7 @@ function handleDv(req: Req, res: Res, u: URL, ctx: HostContext): void {
       "Content-Length": String(Buffer.byteLength(body)),
       "Cache-Control": "no-cache",
     });
-    return res.end(req.method === "HEAD" ? undefined : body);
+    return void res.end(req.method === "HEAD" ? undefined : body);
   }
   const leaf = p.split("/").pop() || "";
   if (ctx.missingChunks.has(leaf)) {
@@ -331,11 +331,11 @@ function handleDv(req: Req, res: Res, u: URL, ctx: HostContext): void {
       "Content-Length": String(Buffer.byteLength(body)),
       "Cache-Control": "no-cache",
     });
-    return res.end(body);
+    return void res.end(body);
   }
   if (p === "/viewer/sw.js") {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Content-Length": "0" });
-    return res.end();
+    return void res.end();
   }
   if (p === "/api/v1/viewer") {
     const demo = u.searchParams.get("showdemo") || "4dv";
@@ -360,13 +360,13 @@ function handleDv(req: Req, res: Res, u: URL, ctx: HostContext): void {
       "Content-Length": String(Buffer.byteLength(body)),
       "Access-Control-Allow-Origin": "*",
     });
-    return res.end(req.method === "HEAD" ? undefined : body);
+    return void res.end(req.method === "HEAD" ? undefined : body);
   }
   const rel = p === "/" ? "/viewer/index.html" : p;
   let file = safeJoin(ctx.dvRoot, rel);
   if (!file) {
     res.writeHead(403);
-    return res.end("forbidden");
+    return void res.end("forbidden");
   }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     // 原厂 JS 的 contentName 从 pathname 推导（`oF()`）：`/viewer/<case>` 才取到 case，
@@ -388,11 +388,31 @@ function handleGracia(req: Req, res: Res, u: URL, ctx: HostContext): void {
   if (p === "/api/market/api/v1/demo") p = "/demos.json";
   if (p === "/api/sources") {
     res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
-    return res.end('{"sources":[]}');
+    return void res.end('{"sources":[]}');
+  }
+  // 商店整包 mint 资产清单（带本地是否已下载标记），供播放器与作品墙读取
+  if (p === "/api/mint-assets") {
+    const f = path.join(ctx.graciaRoot, "mint-assets.json");
+    let body = '{"items":[]}';
+    try {
+      const list = JSON.parse(fs.readFileSync(f, "utf8"));
+      body = JSON.stringify({
+        items: (list as { file: string }[]).map((a) => ({
+          ...a,
+          downloaded: fs.existsSync(path.join(ctx.graciaRoot, a.file)),
+        })),
+      });
+    } catch { /* 清单缺失时给空数组，不崩 */ }
+    res.writeHead(200, {
+      "Content-Type": "application/json",
+      "Content-Length": String(Buffer.byteLength(body)),
+      "Access-Control-Allow-Origin": "*",
+    });
+    return void res.end(req.method === "HEAD" ? undefined : body);
   }
   if (p === "/favicon.ico") {
     res.writeHead(204);
-    return res.end();
+    return void res.end();
   }
   const m = p.match(/^\/api\/v1\/streaming\/content\/([^/]+)(\/header|\/chunks)?$/);
   if (m) {
@@ -414,7 +434,7 @@ function handleGracia(req: Req, res: Res, u: URL, ctx: HostContext): void {
         "Content-Length": String(Buffer.byteLength(body)),
         "Access-Control-Allow-Origin": "*",
       });
-      return res.end(req.method === "HEAD" ? undefined : body);
+      return void res.end(req.method === "HEAD" ? undefined : body);
     } else p = `/stream/${id}/metadata.json`;
   }
   if (p === "/") p = "/index.html";
@@ -516,7 +536,7 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
             "Cache-Control": "no-cache",
             "Access-Control-Allow-Origin": "*",
           });
-          return res.end(req.method === "HEAD" ? undefined : body);
+          return void res.end(req.method === "HEAD" ? undefined : body);
         }
         // Gracia SDK 的本地 demo 接口写死根 /api/...；这些路径不属于后端 API，
         // 必须在 /api 代理之前别名到 /gracia 的托管逻辑，否则会被转发到 8001 变成 404。
@@ -536,7 +556,7 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
               : handleDv(req, res, new URL(url, hostBase), ctx);
           } catch (err) {
             res.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
-            return res.end(String(err));
+            return void res.end(String(err));
           }
         }
 

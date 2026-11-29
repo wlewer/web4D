@@ -1,39 +1,32 @@
-import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "@/layout/AppLayout";
-import Dashboard from "@/pages/Dashboard";
-import Studio from "@/pages/Studio";
-import Pipeline from "@/pages/Pipeline";
-import Player from "@/pages/Player";
-import TechRegistry from "@/pages/TechRegistry";
-import ServiceMap from "@/pages/ServiceMap";
-import Real4DGS from "@/pages/Real4DGS";
 import Wall from "@/pages/Wall";
-import { useAppStore } from "@/store/useAppStore";
+import Player from "@/pages/Player";
+import Real4DGS from "@/pages/Real4DGS";
+import Lab from "@/pages/Lab";
+import TechRegistry from "@/pages/TechRegistry";
+import DocEngine from "@/pages/DocEngine";
+import DocFormat from "@/pages/DocFormat";
 
 export default function App() {
-  const loadProjects = useAppStore((s) => s.loadProjects);
-  const loadTasks = useAppStore((s) => s.loadTasks);
-
-  useEffect(() => {
-    loadProjects();
-    loadTasks();
-    const t = setInterval(loadTasks, 4000);
-    return () => clearInterval(t);
-  }, [loadProjects, loadTasks]);
-
   return (
     <AppLayout>
       <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/studio" element={<Studio />} />
-        <Route path="/pipeline" element={<Pipeline />} />
+        {/* 作品墙是主线入口：真实 4DGS 模型一屏可达 */}
+        <Route path="/" element={<Navigate to="/wall" replace />} />
+        <Route path="/wall" element={<Wall />} />
         <Route path="/player" element={<Player />} />
         <Route path="/real4dgs" element={<Real4DGS />} />
-        <Route path="/wall" element={<Wall />} />
+        <Route path="/lab" element={<Lab />} />
+        {/* 技术台账：18 个研究模块 + 版本修复痕迹（资料组，非主线） */}
         <Route path="/registry" element={<TechRegistry />} />
-        <Route path="/services" element={<ServiceMap />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="/docs/engine" element={<DocEngine />} />
+        <Route path="/docs/format" element={<DocFormat />} />
+        {/* 已移出菜单的旧路由：重定向，避免书签 404 */}
+        <Route path="/studio" element={<Navigate to="/wall" replace />} />
+        <Route path="/pipeline" element={<Navigate to="/wall" replace />} />
+        <Route path="/services" element={<Navigate to="/wall" replace />} />
+        <Route path="*" element={<Navigate to="/wall" replace />} />
       </Routes>
     </AppLayout>
   );

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>web4D · 零构建宿主（插件嵌入示例）</title>
+<style>
+  /* 宿主自己的样式，与播放器无关（Shadow DOM 隔离） */
+  :root { --bg:#0b0c11; --panel:#14161f; --line:#2b3040; --fg:#eef0f6; --muted:#98a0b5; --accent:#8b6cff; --cyan:#35e0c0 }
+  * { box-sizing: border-box }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font:13px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif }
+  .wrap { display:grid; grid-template-rows:auto 1fr auto auto; height:100% }
+  header { display:flex; gap:10px; align-items:center; padding:9px 14px; border-bottom:1px solid var(--line) }
+  header h1 { margin:0; font-size:13px; letter-spacing:.4px }
+  header em { font-style:normal; color:var(--accent) }
+  .badge { padding:2px 7px; border:1px solid var(--line); color:var(--muted); font-size:11px; border-radius:4px }
+  #stage { position:relative; min-height:0; background:#05060a }
+  .ctl { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:9px 14px; border-top:1px solid var(--line); background:var(--panel) }
+  button { background:var(--accent); color:#fff; border:0; padding:6px 11px; border-radius:6px; font-weight:600; cursor:pointer }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--fg) }
+  #status { padding:7px 14px; font-size:11px; color:var(--cyan); border-top:1px solid var(--line) }
+  #status.err { color:#ff8f8f }
+  #shot { position:absolute; right:10px; bottom:10px; width:150px; border:1px solid var(--line); border-radius:6px; display:none }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>任意宿主页 · <em>嵌入 4DGS 播放器</em></h1>
+    <span class="badge" id="state">idle</span>
+    <span class="badge" id="caps">能力：待握手</span>
+    <span class="badge" id="pts">点数 -</span>
+  </header>
+  <div id="stage"><img id="shot" alt="snapshot"></div>
+  <div class="ctl">
+    <button id="play">播放/暂停</button>
+    <button class="ghost" id="seek">seek 0.5</button>
+    <button class="ghost" id="view">视角 0.25</button>
+    <button class="ghost" id="snap">截图</button>
+    <button class="ghost" id="reset">重置视角</button>
+    <span style="color:var(--muted);font-size:11px">宿主时钟权威：所有命令走 SDK Promise API</span>
+  </div>
+  <div id="status">加载中…</div>
+</div>
+
+<script type="module">
+  import { Web4DPlayer, describeErrorCode } from './web4d-player.js';
+
+  const $ = (id) => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  const asset = q.get('asset') || '/engine/models/real4dgs-newjazz-hq.onnx';
+  const duration = Number(q.get('duration')) || 30;
+  const viewerUrl = q.get('viewer') || '/engine/';
+
+  const setStatus = (text, isError = false) => {
+    $('status').textContent = text;
+    $('status').classList.toggle('err', isError);
+  };
+
+  try {
+    const player = await Web4DPlayer.create({
+      container: $('stage'),
+      viewerUrl,
+      asset: { main: asset, duration },
+      timeoutMs: 40000,
+      hostName: 'standalone-host',
+    });
+    globalThis.__player = player;  // 便于自动化/宿主调试读取
+    const sync = () => {
+      $('state').textContent = player.getState();
+      const c = player.getCapabilities();
+      if (c) $('caps').textContent = `v${c.protocolVersion} · webgpu=${c.webgpu}`;
+      $('pts').textContent = `点数 ${player.getPointCount().toLocaleString?.() ?? player.getPointCount()}`;
+    };
+    player.on('state', sync);
+    player.on('progress', ({ phase, ratio }) => setStatus(`进度 ${phase} ${Math.round(ratio * 100)}%`));
+    player.on('error', ({ code, message }) => setStatus(`${describeErrorCode(code)} · ${message}`, true));
+    sync();
+
+    $('play').onclick = () => { player.getState() === 'ready' && (globalThis.__playing ? player.pause() : player.play()); globalThis.__playing = !globalThis.__playing; };
+    $('seek').onclick = async () => { const t = await player.seek(0.5); setStatus(`seek → ${t}`); };
+    $('view').onclick = () => player.setView(0.25);
+    $('reset').onclick = () => player.resetView();
+    $('snap').onclick = async () => {
+      const s = await player.snapshot(0.5);
+      const img = $('shot');
+      img.src = s.dataUrl;
+      img.style.display = 'block';
+      setStatus(`截图 ${s.width}×${s.height}`);
+    };
+  } catch (e) {
+    setStatus(`嵌入失败：${e?.message || e}`, true);
+  }
+</script>
+</body>
+</html>

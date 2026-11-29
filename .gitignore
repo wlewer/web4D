@@ -88,3 +88,6 @@ Thumbs.db
 .dsh-acl-recovery/
 .workbuddy/
 *.local
+
+# esbuild 缓存（vite 单入口插件运行时生成）
+.tmp-esbuild/

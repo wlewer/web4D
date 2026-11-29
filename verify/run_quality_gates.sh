@@ -33,6 +33,9 @@ if curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5180/ 2>/dev/null | g
 
   step "runtime: 清单不可用回退（404 / 版本不符）"
   node verify/check_sequence_fallback.cjs || fail=1
+
+  step "host UI: 精简 IA / 内嵌实验室 / 旧路由重定向"
+  node verify/check_host_ui.cjs || fail=1
 else
   echo "SKIP GPU 运行时门：:5180 未启动（bash start-4dgs.bat）"
 fi

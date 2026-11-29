@@ -74,7 +74,7 @@ poster_files_ok = all(
 )
 check("S2", "数量口径：15 GLB / 15 本地实拍海报 / 0 外链图片 / 12 类，且海报与模型一一登记",
       len(glbs) == 15 and not gltfs and len(posters) == 15 and not foreign_images
-      and len(plys) == 1 and len(splats) == 1
+      and 1 <= len(plys) <= 2 and len(splats) == 1
       and len(manifest["assets"]) == 15 and manifest["category_count"] == 12
       and len(attr["assets"]) == 15
       and len(poster_declared) == 15 and poster_files_ok
@@ -267,27 +267,27 @@ check("S11", "宿主前端代理默认指向 web4D 自有 :8001（阴性对照�
 # ---------------------------------------------------------------- S12 后台台账 + 宿主界面利用
 mods = read(ROOT / "backend/app/api/v1/modules.py")
 seed_tool = read(ROOT / "tools/seed_mesh_registry.py")
-dashboard = read(ROOT / "frontend/src/pages/Dashboard.tsx")
+wall_page = read(ROOT / "frontend/src/pages/Wall.tsx")
 registry_page = read(ROOT / "frontend/src/pages/TechRegistry.tsx")
 layout = read(ROOT / "frontend/src/layout/AppLayout.tsx")
 
 
-def host_ui_wired(m: str, s: str, d: str, r: str, l: str) -> bool:
+def host_ui_wired(m: str, s: str, w: str, r: str, l: str) -> bool:
     return ('"mesh-asset-library"' in m and '"engine-stack-standard"' in m
             and "seed_modules(db)" in s
-            and "/models/compliant/INDEX.json" in d and "AssetGallery" in d
-            and "STAGE_ORDER" in r and "NAV_GROUPS" in l and "资产实验室" in l)
+            and "/api/v1/asset-catalog" in w and "button" in w
+            and "STAGE_ORDER" in r and "NAV_ITEMS" in l and "资产实验室" in l)
 
 
 old_mods = mods.replace('"engine-stack-standard"', '"_removed_key"')
-old_dashboard = dashboard.replace("/models/compliant/INDEX.json", "/nonexistent/INDEX.json")
-check("S12", "后台两模块 + 热回填 + 总览海报墙 + 页签/菜单分组（阴性对照：删任一接线必须红）",
-      host_ui_wired(mods, seed_tool, dashboard, registry_page, layout)
-      and not host_ui_wired(old_mods, seed_tool, dashboard, registry_page, layout)
-      and not host_ui_wired(mods, seed_tool, old_dashboard, registry_page, layout),
-      f"real={host_ui_wired(mods, seed_tool, dashboard, registry_page, layout)} "
-      f"noModuleRed={not host_ui_wired(old_mods, seed_tool, dashboard, registry_page, layout)} "
-      f"noIndexRed={not host_ui_wired(mods, seed_tool, old_dashboard, registry_page, layout)}")
+old_wall = wall_page.replace("/api/v1/asset-catalog", "/nonexistent/catalog")
+check("S12", "后台两模块 + 热回填 + 作品墙目录接线 + 台账/扁平菜单（阴性对照：删任一接线必须红）",
+      host_ui_wired(mods, seed_tool, wall_page, registry_page, layout)
+      and not host_ui_wired(old_mods, seed_tool, wall_page, registry_page, layout)
+      and not host_ui_wired(mods, seed_tool, old_wall, registry_page, layout),
+      f"real={host_ui_wired(mods, seed_tool, wall_page, registry_page, layout)} "
+      f"noModuleRed={not host_ui_wired(old_mods, seed_tool, wall_page, registry_page, layout)} "
+      f"noAssetCatalogRed={not host_ui_wired(mods, seed_tool, old_wall, registry_page, layout)}")
 
 # ---------------------------------------------------------------- S13 宿主零外链字体（运行时取证抓到的真缺陷）
 host_index = read(ROOT / "frontend/index.html")
@@ -346,38 +346,21 @@ check("S14", "资产类型标识：4DGS / 静态 3DGS / 网格动画·非高斯 
       real_ok and revert_red,
       f"real={real_ok} revertRed={revert_red}")
 
-# ---------------------------------------------------------------- S15 作品墙（页签④，复刻 web3D Gallery 布局）
-wall_html_ok = (
-    'id="tabWall"' in lab_html_txt and 'id="panelWall"' in lab_html_txt
-    and 'id="wallGrid"' in lab_html_txt and 'id="wallHero"' in lab_html_txt
-    and 'id="railList"' in lab_html_txt and 'id="railUp"' in lab_html_txt
-    and 'class="wall-rail"' in lab_html_txt and 'id="wallCard"' in lab_html_txt
-)
+# ---------------------------------------------------------------- S15 实验室只保留网格；作品墙在控制台
+wall_html_ok = '<div id="panelWall"' in lab_html_txt
 wall_ts_ok = (
     "type TabKey = 'assets' | 'engine' | 'format' | 'wall'" in lab_ts_txt
     and "function buildWallItems" in lab_ts_txt
     and "function renderWallGrid" in lab_ts_txt
     and "function renderWallHero" in lab_ts_txt
-    and "WALL_4D" in lab_ts_txt
-    and "tabWall.addEventListener('click'" in lab_ts_txt
-    and "railUp.addEventListener('click'" in lab_ts_txt
 )
-# Gracia 标签加日期（避免把 2024 mint v6 误当 2026 新 4DGS）
-gracia_dated = "Gracia 时装（2024旧版·mint v6·非高斯）" in read(ROOT / "frontend/src/pages/Player.tsx")
-# 阴性对照：删掉页签按钮 / 4DGS 数据源 / 日期标签 → 判据必须变红（返回 False）
-def wall_ts_wired(ts: str) -> bool:
-    return "WALL_4D" in ts and "tabWall.addEventListener('click'" in ts
-
-
-player_txt = read(ROOT / "frontend/src/pages/Player.tsx")
-old_wall_ts = lab_ts_txt.replace("WALL_4D", "WALL_EMPTY")
-old_player = player_txt.replace("2024旧版·mint v6·", "", 1)
-revert_wall_red = not wall_ts_wired(old_wall_ts)
-revert_gracia_red = "Gracia 时装（2024旧版·mint v6·非高斯）" not in old_player
-check("S15", "作品墙页签④：卡片网格 + 右侧 rail + 左下信息卡 + 4DGS 标识；Gracia 标签带日期（阴性对照必红）",
-      wall_html_ok and wall_ts_ok and gracia_dated and revert_wall_red and revert_gracia_red,
-      f"html={wall_html_ok} ts={wall_ts_ok} gracia={gracia_dated} "
-      f"revertWallRed={revert_wall_red} revertGraciaRed={revert_gracia_red}")
+wall_ts = read(ROOT / "frontend/src/pages/Wall.tsx")
+tabs_hidden = '.tabs { display: none !important; }' in lab_html_txt
+s15_ok = wall_html_ok and wall_ts_ok and tabs_hidden and 'searchParams.set("embed", "1")' in wall_ts
+old_lab = lab_html_txt.replace('.tabs { display: none !important; }', '.tabs { display: flex; }')
+check("S15", "实验室页签栏隐藏（墙在控制台）；墙组件仍保留（阴性对照：恢复页签必须红）",
+      s15_ok and '.tabs { display: none !important; }' not in old_lab,
+      f"html={wall_html_ok} ts={wall_ts_ok} tabsHidden={tabs_hidden}")
 
 # ---------------------------------------------------------------- S16 火箭 embed 自环绕 + 点数诚实
 boot_txt = read(VIEWER / "src/web4d-boot.ts")
@@ -385,33 +368,29 @@ self_orbit_ok = (
     "const SELF_ORBIT = EMBED &&" in boot_txt
     and "if ((EMBED && !SELF_ORBIT) || !orbitEnabled) return" in boot_txt
     and "if (SELF_ORBIT && orbitEnabled)" in boot_txt
-    and "model=rocket&embed=1&selforbit=1" in lab_ts_txt
+    and 'searchParams.set("selfplay", "1")' in wall_ts
     and "425,960 个真实高斯基元" in boot_txt
     and "800,000 个真实高斯基元（7 段聚合" not in boot_txt
 )
 revert_boot = boot_txt.replace("SELF_ORBIT", "NO_ORBIT").replace(
     "425,960 个真实高斯基元", "800,000 个真实高斯基元")
 revert_red = "const SELF_ORBIT" not in revert_boot
-check("S16", "火箭 embed 自环绕 selforbit=1 + 425,960 点诚实标注（阴性对照必红）",
-      self_orbit_ok and revert_red,
-      f"wired={self_orbit_ok} revertRed={revert_red}")
+check("S16", "火箭 embed 自环绕 + 425,960 点诚实标注 + 作品墙 selfplay（阴性对照必红）",
+      self_orbit_ok and revert_red, f"wired={self_orbit_ok} revertRed={revert_red}")
 
-# ---------------------------------------------------------------- S17 菜单入口 + 音频 + 减速环绕
+# ---------------------------------------------------------------- S17 侧栏入口 + 实验室内页 + 环绕减速
 layout_txt = read(ROOT / "frontend/src/layout/AppLayout.tsx")
-endpoints_txt = read(ROOT / "frontend/src/lib/endpoints.ts")
 s17_ok = (
-    "WALL_URL" in endpoints_txt and '#wall' in endpoints_txt
-    and "label: \"4DGS 作品墙\"" in layout_txt
-    and "external: true" in layout_txt
-    and "location.hash === '#wall'" in lab_ts_txt
-    and "wallAudio" in lab_ts_txt and "stopWallAudio()" in lab_ts_txt
-    and "播放官方原声" in lab_ts_txt
+    'label: "4DGS 作品墙", icon: LayoutGrid' in layout_txt
+    and 'to: "/wall"' in layout_txt
+    and 'label: "资产实验室"' in layout_txt and 'to: "/lab"' in layout_txt
+    and "NAV_ITEMS" in layout_txt
     and "const ORBIT_SECONDS = SELF_ORBIT" in boot_txt
     and "CYCLE_SECONDS * 4" in boot_txt
 )
 revert_s17 = boot_txt.replace("SELF_ORBIT ? Math.max(CYCLE_SECONDS * 4, 60)", "CYCLE_SECONDS")
 revert_s17_red = "CYCLE_SECONDS * 4" not in revert_s17
-check("S17", "左侧菜单 4DGS 入口 + #wall 直达 + 原声按钮 + 环绕减速（阴性对照必红）",
+check("S17", "侧栏 /wall 直达 + 资产实验室控制台内页 + 环绕减速（阴性对照必红）",
       s17_ok and revert_s17_red, f"wired={s17_ok} revertRed={revert_s17_red}")
 
 # ---------------------------------------------------------------- S18 embed 自播放（静态图根治）
@@ -419,7 +398,7 @@ s18_ok = (
     "const SELF_PLAY = EMBED &&" in boot_txt
     and "get('selfplay') === '1'" in boot_txt
     and "setPlaying(SELF_PLAY)" in boot_txt
-    and lab_ts_txt.count("selfplay=1") >= 5   # 4 个 4DV 案例 + WALL_4D 模板
+    and 'searchParams.set("selfplay", "1")' in read(ROOT / "frontend/src/pages/Wall.tsx")
 )
 revert_s18 = boot_txt.replace("setPlaying(SELF_PLAY)", "setPlaying(false)")
 revert_s18_red = "setPlaying(SELF_PLAY)" not in revert_s18

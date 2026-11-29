@@ -66,3 +66,14 @@ body {
 input[type="range"] {
   accent-color: var(--wb-primary);
 }
+
+/* 浮动模型面板等：可滚动但不显示滚动条（Firefox + WebKit 双写） */
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}

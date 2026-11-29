@@ -61,13 +61,13 @@ const RENDER_SOURCES: RenderSource[] = [
   },
   {
     key: "gracia-fashion",
-    label: "Gracia 时装（2024旧版·mint v6·非高斯）",
+    label: "Gracia 时装（2024旧版·mint v6·私有编码）",
     action: "mode",
     kind: "embed",
     embedUrl: GRACIA_URL,
     title:
-      "Gracia 原厂神经体渲染（fileType=mint v6 / renderer=rigel v4，体积视频范式，非高斯）" +
-      "本地镜像；真实采集红裙模特，但格式与自研高斯引擎不兼容，只能原厂 iframe 展示（经 5180 同源挂载 /gracia）",
+      "Gracia 原厂播放器（fileType=mint v6 / renderer=rigel v4）；取证确认是高斯数据（WASM 含 SplatsVS/FS），但容器闭合、无公开解码器" +
+      "，只能原厂 iframe 展示（经 5180 同源挂载 /gracia）",
   },
 ];
 const GS_ENABLED = RENDER_SOURCES.some((s) => s.key === "gs");

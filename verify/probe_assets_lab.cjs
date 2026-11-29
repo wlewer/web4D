@@ -6,7 +6,8 @@
  *
  * 判据含阴性对照：改回旧写法必须变红（见 V4 / V7 / V9）。
  */
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('C:/Users/boston/.workbuddy/binaries/node/workspace/node_modules/playwright')); }
 const fs = require('fs');
 const path = require('path');
 
@@ -308,46 +309,19 @@ function check(id, name, ok, detail) {
       && v22.bannerNonGauss && v22.matrix4d && v22.matrixNonGauss,
       JSON.stringify(v22));
 
-    // V23 作品墙（页签④）：真跑 DOM 验证「卡片网格 → 点开全屏 → 右侧 rail → 左下信息卡」。
-    // 静态判据只证明代码写了；这里证明用户真能点开，且 4DGS / 网格类型标识不同。
+    // V23 实验室只保留资产网格（内置墙页签已移除；4DGS 墙在控制台 /wall）
     const v23 = await page.evaluate(() => {
-      window.__assetsLabDebug.switchTab('wall');
-      const gridCards = document.querySelectorAll('#wallGrid .wall-card').length;
-      const fourDCards = Array.from(document.querySelectorAll('#wallGrid .wall-card'))
-        .filter(c => c.querySelector('.chip.kind-g4d')).length;
-      const wallVisible = !document.getElementById('panelWall').hidden;
-      const heroHiddenAtStart = document.getElementById('wallHero').hidden;
-
-      (document.querySelector('#wallGrid .wall-card')).click();
-      const heroVisible = !document.getElementById('wallHero').hidden;
-      const title = document.getElementById('wallTitle').textContent || '';
-      const infoCard = document.getElementById('wallCard').textContent || '';
-      const railItems = document.querySelectorAll('#railList .rail-item').length;
-      const railActive = document.querySelectorAll('#railList .rail-item.active').length;
-      const iframeSrc = document.getElementById('wallFrame').getAttribute('src') || '';
-
-      const first = document.querySelector('#railList .rail-item.active');
-      const nextBtn = document.getElementById('railDown');
-      if (nextBtn && !nextBtn.disabled) nextBtn.click();
-      const titleAfter = document.getElementById('wallTitle').textContent || '';
-
-      const closeBtn = document.getElementById('wallClose');
-      if (closeBtn) closeBtn.click();
-      const backToGrid = document.getElementById('wallGrid').hidden === false;
-      window.__assetsLabDebug.switchTab('assets');
+      const tabs = document.querySelector('.tabs');
+      const wallPanel = document.getElementById('panelWall');
       return {
-        wallVisible, gridCards, fourDCards, heroHiddenAtStart, heroVisible,
-        title, infoCard: infoCard.slice(0, 90), railItems, railActive,
-        // 4DGS 两类入口：自研 ONNX 用 `?model=`，4DV 原厂用 `/dv/viewer/<case>`，都算真 4D
-        is4D: iframeSrc.includes('model=') || iframeSrc.includes('/dv/viewer/'),
-        changed: title !== titleAfter, backToGrid,
+        tabsDisplay: tabs ? getComputedStyle(tabs).display : 'missing',
+        wallPanelVisible: !!wallPanel && !wallPanel.hidden && wallPanel.offsetParent !== null,
+        tab: window.__assetsLabDebug.getTab(),
+        cards: document.querySelectorAll('#list .item').length,
       };
     });
-    check('V23', '作品墙真可点开：卡片网格 + 4DGS 标识 + 右侧 rail 切换 + 左下信息卡',
-      v23.wallVisible && v23.gridCards >= 20 && v23.fourDCards >= 7
-      && v23.heroHiddenAtStart && v23.heroVisible && v23.railItems >= 20
-      && v23.railActive === 1 && v23.is4D && v23.infoCard.includes('4DGS')
-      && v23.changed && v23.backToGrid,
+    check('V23', '实验室内置墙页签移除：页签栏隐藏、默认资产网格、卡片可见',
+      v23.tabsDisplay === 'none' && v23.tab === 'assets' && !v23.wallPanelVisible && v23.cards >= 15,
       JSON.stringify(v23));
 
     // V17 单张海报拍照：dataURL 必须是有效 PNG。
@@ -393,40 +367,24 @@ function check(id, name, ok, detail) {
       `http=${mainResp?.status()} pageErrors=${JSON.stringify(mainErrors.slice(0, 3))}`);
     await mainPage.close();
 
-    // V24 左侧菜单 4DGS 入口 + #wall 直达 + 原声按钮（真跑 DOM）
+    // V24 控制台 IA：侧栏 /wall 直达 + 作品墙卡片 + 实验室页签隐藏
     const consolePage = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-    await consolePage.goto('http://127.0.0.1:5180/', { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await consolePage.waitForTimeout(1200);
-    const menu = await consolePage.evaluate(() => {
-      const a = [...document.querySelectorAll('a')].find(x => (x.textContent || '').includes('4DGS 作品墙'));
-      return a ? { label: (a.textContent || '').trim(), href: a.getAttribute('href') } : null;
+    await consolePage.goto('http://127.0.0.1:5180/wall', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await consolePage.waitForTimeout(1800);
+    const v24 = await consolePage.evaluate(() => {
+      const a = [...document.querySelectorAll('nav a')].find(x => (x.textContent || '').includes('4DGS 作品墙'));
+      return {
+        menu: a ? { label: (a.textContent || '').trim(), href: a.getAttribute('href') } : null,
+        path: location.pathname,
+        cards: document.querySelectorAll('button[title]').length,
+        headers: document.querySelectorAll('h1, section h2').length,
+      };
     });
     await consolePage.close();
-
-    const wallPage = await browser.newPage({ viewport: { width: 1200, height: 760 } });
-    await wallPage.goto('http://127.0.0.1:5180/engine/assets-lab.html#wall', { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await wallPage.waitForFunction(
-      () => window.__assetsLabDebug && window.__assetsLabDebug.list().length > 0, { timeout: 20000 });
-    const audioBtns = await wallPage.evaluate(() => {
-      const cards = [...document.querySelectorAll('#wallGrid .wall-card')];
-      const out = {};
-      for (const name of ['火箭', '婚礼', '说话人', '猫']) {
-        const c = cards.find(x => x.querySelector('.wn').textContent.includes(name));
-        if (!c) continue;
-        c.click();
-        out[name] = document.getElementById('wallAudioBtn')?.textContent || '无音频';
-      }
-      return { tab: window.__assetsLabDebug.getTab(), out };
-    });
-    await wallPage.close();
-    check('V24', '左侧菜单 4DGS 入口 + #wall 直达 + 三个案例有原声按钮（猫无音频诚实标注）',
-      !!menu && menu.href === '/engine/assets-lab.html#wall'
-      && audioBtns.tab === 'wall'
-      && audioBtns.out['火箭']?.includes('原声')
-      && audioBtns.out['婚礼']?.includes('原声')
-      && audioBtns.out['说话人']?.includes('原声')
-      && audioBtns.out['猫'] === '无音频',
-      JSON.stringify({ menu, audioBtns }));
+    check('V24', '控制台作品墙直达：侧栏 /wall + 网格顶格 + 卡片≥18',
+      !!v24.menu && v24.menu.href === '/wall' && v24.path === '/wall'
+      && v24.cards >= 18 && v24.headers === 0,
+      JSON.stringify(v24));
 
     // 汇总
     check('V11', '页面无未捕获异常', pageErrors.length === 0,

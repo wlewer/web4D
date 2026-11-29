@@ -1,22 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Play, Search, X, ArrowLeft } from "lucide-react";
+import { ExternalLink, Play, Search, ArrowLeft } from "lucide-react";
 import Chip, { type ChipTone } from "@/components/Chip";
-import { LAB_URL } from "@/lib/endpoints";
 
 /** 4DGS 作品墙（控制台内页）：数据来自统一资产目录 /api/v1/asset-catalog（唯一真源）。 */
 type CatalogItem = {
   id: string; group: string; kind: "4dgs" | "avatar" | "mesh" | "mesh-anim" | "stream";
   renderer: "engine" | "three" | "iframe"; title: string; poster: string; url: string;
   duration: number; points: string; sh: { deg?: number; coeffs?: number } | null;
-  segments: number; fix?: string | null; audio?: string; source?: string; license?: string;
+  segments: number; fix?: string | null; audio?: string; has_audio?: boolean; source?: string; license?: string;
   window_seconds?: number; total_seconds?: number; sequence?: string | null;
   sequence_error?: string | null;
   available: boolean;
 };
 type Card = {
-  id: string; name: string; group: string; kind: "4dgs" | "avatar" | "stream"; renderer: "engine" | "iframe";
+  id: string; name: string; searchKey: string; group: string; kind: "4dgs" | "avatar" | "stream"; renderer: "engine" | "iframe";
   poster: string; url: string; meta: string; chips: { label: string; tone: ChipTone }[];
 };
+
+/** 案例显示名中文化：catalog 保留英文 slug（程序/检索用），界面只显示中文。 */
+const NAME_ZH: Record<string, string> = {
+  new_jazz: "新爵士", rocket: "火箭", wedding: "婚礼", cat: "猫",
+  timtalk: "说话人", corgi: "柯基", dance_color: "彩色舞蹈", dance: "舞蹈",
+  jazz: "爵士舞", "ysjf-sjg": "荧光舞", shiku_dtwd: "拾光舞台", timtalk_t1: "说话人·T1",
+  mutant: "变异体", hellwarrior: "地狱战士", trex: "霸王龙", hook: "钩爪", standup: "站立",
+  "avatar-0007_07": "神经虚拟人",
+  Singer: "歌手", Juggler: "杂耍", Doctor: "医生", Cycling: "骑行", Fashion: "时装",
+};
+const zhName = (id: string, name: string) => NAME_ZH[id] || NAME_ZH[name] || name;
 
 export default function Wall() {
   const [cards, setCards] = useState<Card[]>([]);
@@ -52,14 +62,15 @@ export default function Wall() {
           }
           return {
             id: x.id,
-            name: x.title,
+            name: zhName(x.id, x.title),
+            searchKey: `${x.title} ${x.id}`,
             group: x.group,
             kind: isIframe ? "stream" : x.kind === "avatar" ? "avatar" : "4dgs",
             renderer: isIframe ? "iframe" : "engine",
             poster: x.poster,
             url,
             meta: isIframe
-              ? [x.points, "原厂 PlayCanvas 渲染"].filter(Boolean).join(" · ")
+              ? [x.points, "原厂 PlayCanvas 渲染", x.has_audio ? "有原声" : "官方无原声"].filter(Boolean).join(" · ")
               : (x.sequence
               ? [
                   x.points,
@@ -78,14 +89,19 @@ export default function Wall() {
                 ].filter(Boolean).join(" · ")),
             chips: isIframe
               ? [
-                  { label: "原厂私有流 · 非高斯", tone: "amber" as const },
-                  { label: "iframe 嵌入", tone: "blue" as const },
+                  ...(x.has_audio
+                    ? [{ label: "原声", tone: "green" as const }]
+                    : [{ label: "官方无原声", tone: "muted" as const }]),
+                  { label: "可旋转 · 可拖时间轴", tone: "blue" as const },
+                  { label: "真实采集 4DGS", tone: "green" as const },
                 ]
               : [
                   x.kind === "avatar"
-                    ? { label: "3D 动态 · 骨骼高斯", tone: "violet" as const }
-                    : { label: "4DGS · 真高斯", tone: "green" as const },
-                  { label: "WebGPU 引擎", tone: "blue" as const },
+                    ? { label: "骨骼高斯 · 非自由视角", tone: "violet" as const }
+                    : x.group.startsWith("Visionary")
+                      ? { label: "4DGS · 合成数据集", tone: "amber" as const }
+                      : { label: "4DGS · 真实采集", tone: "green" as const },
+                  { label: "可旋转 · 可拖时间轴", tone: "blue" as const },
                 ],
           };
         });
@@ -101,33 +117,36 @@ export default function Wall() {
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     return cards.filter((c) =>
-      (kind === "all" || c.kind === kind) && (!s || c.name.toLowerCase().includes(s))
+      (kind === "all" || c.kind === kind) && (!s || c.name.toLowerCase().includes(s) || c.searchKey.toLowerCase().includes(s))
     );
   }, [cards, q, kind]);
-
-  const groups = useMemo(() => {
-    const m = new Map<string, Card[]>();
-    for (const c of filtered) m.set(c.group, [...(m.get(c.group) ?? []), c]);
-    return [...m.entries()];
-  }, [filtered]);
 
   const activeCard = cards.find((c) => c.id === active) ?? null;
 
   const close = useCallback(() => setActive(null), []);
 
+  const activeIndex = activeCard ? filtered.findIndex((c) => c.id === activeCard.id) : -1;
   useEffect(() => {
     if (!activeCard) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { close(); return; }
+      if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && filtered.length > 1) {
+        const i = filtered.findIndex((c) => c.id === activeCard.id);
+        if (i < 0) return;
+        const j = (i + (e.key === "ArrowRight" ? 1 : -1) + filtered.length) % filtered.length;
+        setActive(filtered[j].id);
+      }
+    };
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
-  }, [activeCard, close]);
+  }, [activeCard, close, filtered]);
 
   useEffect(() => {
     if (!active) return;
     const el = railRef.current?.querySelector<HTMLElement>(`[data-id="${active}"]`);
-    el?.scrollIntoView({ block: "center" });
+    el?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [active]);
 
   const counts = {
@@ -150,9 +169,8 @@ export default function Wall() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      {/* 紧凑头部：标题 + 筛选 + 搜索一行（原先两行长说明/实验室按钮占掉整块首屏） */}
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-2 text-2xl font-semibold neon-text">4DGS 作品墙</h1>
+      {/* 侧栏已标当前页，卡片自带类型：不再重复页标题/分组标题，网格顶格 */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         {filterBtn("all", "全部")}
         {filterBtn("4dgs", "4DGS")}
         {filterBtn("avatar", "骨骼高斯")}
@@ -175,114 +193,110 @@ export default function Wall() {
         <div className="mt-10 text-center text-sm text-mist-200">加载素材清单…</div>
       )}
 
-      {groups.map(([group, list]) => (
-        <section key={group} className="mt-6">
-          <div className="mb-2 flex items-center gap-2">
-            <h2 className="text-sm font-medium text-mist-100">{group}</h2>
-            <span className="text-[11px] text-mist-200/60">{list.length}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-            {list.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setActive(c.id)}
-                className="group overflow-hidden rounded-xl border border-white/5 bg-white/[0.03] text-left transition-colors hover:border-primary/40"
-                title={c.meta}
-              >
-                <div className="aspect-[4/3] w-full bg-black">
-                  {c.poster ? (
-                    <img src={c.poster} alt={`${c.name} 海报`} loading="lazy" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-[11px] text-mist-200/40">无海报</div>
-                  )}
+      {/* 单一连续网格：分组只用于数据归类，不再各自起一行造成尾行空档 */}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+        {filtered.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setActive(c.id)}
+            className="group overflow-hidden rounded-xl border border-white/5 bg-white/[0.03] text-left transition-colors hover:border-primary/40"
+            title={`${c.group} · ${c.meta}`}
+          >
+            <div className="relative aspect-[4/3] w-full bg-black">
+              {c.poster ? (
+                <img src={c.poster} alt={`${c.name} 海报`} loading="lazy" className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full items-center justify-center text-[11px] text-mist-200/40">无海报</div>
+              )}
+              {/* 标题与标识全叠在海报上，不再单独占一行 div */}
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent px-3 pb-2.5 pt-8">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-medium text-white drop-shadow">{c.name}</span>
+                  <Chip tone={c.kind === "avatar" ? "muted" : "green"}>4DGS</Chip>
                 </div>
-                <div className="p-3">
-                  <div className="truncate text-sm font-medium">{c.name}</div>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {c.chips.map((ch) => <Chip key={ch.label} tone={ch.tone}>{ch.label}</Chip>)}
-                  </div>
-                  <div className="mt-1.5 truncate text-[11px] text-mist-200/60">{c.meta}</div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
 
       {activeCard && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black">
-          <header className="flex items-center gap-3 border-b border-white/10 bg-black/80 px-4 py-2.5">
+        <div className="fixed inset-0 z-50 bg-black">
+          <header className="pointer-events-none absolute left-1/2 top-0 z-20 flex -translate-x-1/2 items-center gap-2 px-4 py-2.5">
             <button
               onClick={close}
-              className="flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-mist-200 hover:bg-white/5"
+              aria-label="返回作品墙"
+              title="返回作品墙"
+              className="pointer-events-auto flex items-center rounded-lg border border-white/10 bg-black/70 p-1.5 text-mist-200 backdrop-blur hover:bg-white/10"
             >
-              <ArrowLeft size={13} /> 返回作品墙
+              <ArrowLeft size={14} />
             </button>
-            <div className="min-w-0 truncate text-sm font-medium">{activeCard.name}</div>
-            <div className="hidden items-center gap-1.5 sm:flex">
-              {activeCard.chips.map((ch) => <Chip key={ch.label} tone={ch.tone}>{ch.label}</Chip>)}
+            <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1.5 backdrop-blur">
+              <span className="truncate text-sm font-medium text-mist-100">{activeCard.name}</span>
+              <Chip tone={activeCard.kind === "stream" ? "amber" : "green"}>4DGS</Chip>
             </div>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="pointer-events-auto ml-auto flex items-center gap-2">
               <a
                 href={activeCard.url}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-mist-200 hover:bg-white/5"
+                aria-label="在新窗口打开"
+                title="在新窗口打开"
+                className="flex items-center rounded-lg border border-white/10 bg-black/70 p-1.5 text-mist-200 backdrop-blur hover:bg-white/10"
               >
-                新窗口 <ExternalLink size={12} />
+                <ExternalLink size={14} />
               </a>
-              <button onClick={close} aria-label="关闭" className="rounded-lg p-1.5 text-mist-200 hover:bg-white/10">
-                <X size={16} />
-              </button>
+              {/* X 关闭按钮已删：与左侧返回按钮功能重复 */}
             </div>
           </header>
-          <div className="flex min-h-0 flex-1">
-            <div className="relative min-w-0 flex-1 bg-black">
-              <iframe
-                key={activeCard.id}
-                src={activeCard.url}
-                title={`${activeCard.name} 渲染`}
-                allow="autoplay; fullscreen"
-                className="absolute inset-0 h-full w-full border-0"
-              />
-              <div className="pointer-events-none absolute bottom-4 left-4 max-w-sm rounded-lg border border-white/10 bg-black/70 p-3 text-[11px] leading-relaxed text-mist-200 backdrop-blur">
-                <div className="text-xs font-medium text-mist-100">{activeCard.name}</div>
-                <div className="mt-1">{activeCard.meta}</div>
-                <div className="mt-1 text-mist-200/70">
-                  {activeCard.kind === "stream"
-                    ? "Gracia 原厂渲染器（PlayCanvas）· 私有流非高斯容器"
-                    : "自研 WebGPU 引擎 · GPU 时间求值（motion.bin）/门控"}
-                </div>
+          <div className="absolute inset-0 bg-black">
+            <iframe
+              key={activeCard.id}
+              src={activeCard.url}
+              title={`${activeCard.name} 渲染`}
+              allow="autoplay; fullscreen"
+              className="absolute inset-0 h-full w-full border-0"
+            />
+            {/* 浮动模型面板：绝对定位覆盖在画布之上，不占布局空间，画布全屏 */}
+            {filtered.length > 1 && (
+              <div
+                ref={railRef}
+                className="scrollbar-hide absolute bottom-14 right-3 top-16 z-10 w-[108px] space-y-1.5 overflow-y-auto rounded-xl border border-white/10 bg-black/55 p-1.5 backdrop-blur-md"
+              >
+                {filtered.map((c) => (
+                  <button
+                    key={c.id}
+                    data-id={c.id}
+                    onClick={() => setActive(c.id)}
+                    className={`block w-full overflow-hidden rounded-lg border text-left transition-colors ${
+                      c.id === active
+                        ? "border-primary bg-primary/20"
+                        : "border-white/15 hover:border-white/40 hover:bg-white/10"
+                    }`}
+                    title={c.name}
+                  >
+                    <span className="relative block aspect-[4/3] w-full bg-black">
+                      {c.poster ? <img src={c.poster} alt="" className="h-full w-full object-cover" /> : null}
+                      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/90 via-black/60 to-transparent px-1.5 pb-1 pt-3 text-[10px] font-medium text-white">
+                        {c.name}
+                      </span>
+                    </span>
+                  </button>
+                ))}
               </div>
+            )}
             </div>
-            <aside ref={railRef} className="hidden w-40 shrink-0 overflow-y-auto border-l border-white/10 bg-black/60 p-2 lg:block">
-              {filtered.map((c) => (
-                <button
-                  key={c.id}
-                  data-id={c.id}
-                  onClick={() => setActive(c.id)}
-                  className={`mb-1.5 block w-full overflow-hidden rounded-lg border text-left transition-colors ${
-                    c.id === active ? "border-primary/60" : "border-white/10 hover:border-white/25"
-                  }`}
-                  title={c.name}
-                >
-                  <div className="aspect-[4/3] w-full bg-black">
-                    {c.poster ? <img src={c.poster} alt="" className="h-full w-full object-cover" /> : null}
-                  </div>
-                  <div className="truncate px-1.5 py-1 text-[10px] text-mist-200">{c.name}</div>
-                </button>
-              ))}
-            </aside>
-          </div>
         </div>
       )}
 
       <div className="mt-8 rounded-xl border border-white/5 bg-white/[0.02] p-4 text-[11px] leading-relaxed text-mist-200/70">
         <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-mist-100"><Play size={12} /> 渲染支持说明</div>
-        自研 WebGPU 引擎统一渲染：<b className="text-emerald-300">4DGS</b>（逐点运动 + μt/σT 时间门控、ONNX+motion.bin 分段流式）与
-        <b className="text-violet-300"> 3D 动态骨骼高斯</b>（Neural Avatar，逐帧姿势推理）；静态 3DGS 走同一高斯管线。
-        <b className="text-amber-300"> Gracia 组</b>为原厂私有流（非高斯容器），仅 iframe 嵌入原厂渲染器，不参与高斯引擎。
-        网格 GLB 属非高斯资产，在「资产实验室」用 Three.js 预览，不混入本墙。
+        <b className="text-emerald-300">可操控立体空间（双轴自由）</b>＝可拖拽视角 + 可拖时间轴的 4DGS：
+        <b className="text-emerald-300"> 4DV 真实采集 12 例</b>（逐点运动 + μt/σT 时间门控、ONNX+motion.bin 分段流式）、
+        <b className="text-amber-300"> Visionary D-NeRF 合成 5 例</b>（标准测试场景，非真实采集）、
+        <b className="text-emerald-300"> Gracia 原厂 5 例</b>（iframe 嵌原厂 PlayCanvas，可旋转+时间轴，4 例带原声）。
+        <b className="text-violet-300"> 骨骼高斯</b>（Neural Avatar）只有逐帧姿势推理，非自由视角，单列不混入 4DGS。
+        网格 GLB 属非高斯资产，在「资产实验室」预览，不进本墙。
       </div>
     </div>
   );

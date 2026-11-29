@@ -764,10 +764,8 @@ tabWall.addEventListener('click', () => switchTab('wall'));
 railUp.addEventListener('click', () => moveWall(-1));
 railDown.addEventListener('click', () => moveWall(1));
 // 左侧菜单「4DGS 作品墙」用 #wall 直达对应页签（也支持浏览器前进/后退）
-if (location.hash === '#wall') switchTab('wall');
-window.addEventListener('hashchange', () => {
-  switchTab(location.hash === '#wall' ? 'wall' : 'assets');
-});
+// 页签栏已废弃：实验室固定展示资产网格（②③ 在控制台「资料」）。
+switchTab('assets');
 snapBtn.addEventListener('click', () => {
   const s = snapPoster();
   if (!s) { snapHint.textContent = '请先从左侧海报网格选择一个模型再拍摄。'; return; }

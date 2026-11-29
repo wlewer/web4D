@@ -42,11 +42,6 @@ export default function TechRegistry() {
     <div className="mx-auto max-w-6xl">
       <PageHeader
         title="技术台账"
-        description={
-          <>
-            
-          </>
-        }
       />
 
       <div className="mt-6 space-y-3">

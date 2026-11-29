@@ -80,6 +80,13 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* 页签：按操作逻辑排「先选 → 再看 → 最后查技术」，只保留两个，简单实用 */
+  /* 页签栏已废弃：②③ 迁到控制台「资料」菜单，④ 与控制台作品墙重复；实验室本体就是资产网格 */
+  .tabs { display: none !important; }
+
+  /* 控制台内嵌（?embed=1）：隐藏「返回主渲染器」与 ④作品墙，避免与侧栏导航重复 */
+  html.lab-embed header a[href="index.html"],
+  html.lab-embed #tabWall { display: none; }
+
   .tabs { display: flex; align-items: center; gap: 8px; padding: 8px 14px;
     border-bottom: 1px solid var(--line); background: var(--panel); flex: 0 0 auto; }
   .tabs button { padding: 6px 14px; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; }
@@ -216,6 +223,7 @@
 </style>
 </head>
 <body>
+<script>if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("lab-embed");</script>
 <header>
   <h1>本地合规资产实验室</h1>
   <span class="sub">离线 · CC0 / CC-BY · 与 Fab 无关</span>
@@ -291,7 +299,7 @@
       <ul>
         <li>4DV / Gracia <b>原厂播放器</b>经 Player.tsx <code>kind:"embed"</code> 内嵌，先保证真实效果能播。</li>
         <li>全部是<b>本机镜像</b>，部署断网同样可用，不请求外站。</li>
-        <li>Gracia 时装是 <code>mint v6 / rigel v4</code> 神经体渲染，<b>非高斯</b>，界面诚实标注「原厂·非高斯」。</li>
+        <li>Gracia 时装是 <code>mint v6 / rigel v4</code> 私有 4DGS 编码：WASM 内含 SplatsVS/FS 高斯光栅化（取证已确认），但容器闭合、无公开解码器，界面标注「原厂·私有编码」。</li>
         <li>战略定调：借壳保持不动，主线是把它逐步换成自研引擎。</li>
       </ul>
     </div>
