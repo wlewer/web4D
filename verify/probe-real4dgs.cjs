@@ -8,7 +8,7 @@ const fs = require('fs');
 const KEY = process.argv[2] || 'real';
 const TAG = process.argv[3] || KEY;
 const OUT = 'D:/HBuilderProjects/web4D/verify';
-const URL_ = `http://127.0.0.1:3001/?model=${KEY}`;
+const URL_ = `http://127.0.0.1:5180/engine/?model=${KEY}`;
 
 (async () => {
   const browser = await chromium.launch({
@@ -24,7 +24,7 @@ const URL_ = `http://127.0.0.1:3001/?model=${KEY}`;
   });
   page.on('pageerror', e => errs.push('pageerror: ' + String(e).slice(0, 300)));
   page.on('request', r => {
-    if (!r.url().startsWith('http://127.0.0.1:3001')) external.push(r.url());
+    if (!r.url().startsWith('http://127.0.0.1:5180/engine')) external.push(r.url());
   });
   page.on('response', r => { if (r.status() === 404) r404.push(r.url()); });
 

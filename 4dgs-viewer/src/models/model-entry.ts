@@ -10,7 +10,7 @@ import { FBXModelWrapper } from "./fbx-model-wrapper";
  * Supported model types
  */
 export type ModelType = 
-  | 'ply' | 'spz' | 'ksplat' | 'splat' | 'sog' | 'compressed.ply'
+  | 'ply' | 'spz' | 'ksplat' | 'splat' | 'sog' | 'compressed.ply' | '4dgs'
   | 'onnx'
   | 'fbx';
 

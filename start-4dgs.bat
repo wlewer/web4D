@@ -14,8 +14,11 @@ rem   3) Never put cmd metacharacters in a rem line. rem does NOT hide the
 rem      ampersand, the pipe, angle brackets or the caret: the parser splits on
 rem      them before rem runs, so a comment can execute a command.
 rem
-rem  This script used to open four console windows with start. It now runs all
-rem  four services inside one window, multiplexed by tools\dev-server.mjs.
+rem  This script used to open four console windows with start. It now runs the
+rem  single-entry stack inside one window: 5180 console + 8001 backend API.
+rem  The viewer / 4DV / Gracia pages are served in-process under /engine,
+rem  /dv and /gracia, so no other port is opened. Multiplexed by
+rem  tools\dev-server.mjs; Ctrl+C stops everything.
 rem ===========================================================================
 setlocal
 cd /d "%~dp0"

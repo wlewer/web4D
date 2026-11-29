@@ -10,7 +10,7 @@
 const { chromium } = require('C:/Users/boston/.workbuddy/binaries/node/workspace/node_modules/playwright');
 const OUT = 'D:/HBuilderProjects/web4D/verify';
 const URL_ = 'http://127.0.0.1:5180/player';
-const GS_ORIGIN = 'http://127.0.0.1:3001';
+const GS_ORIGIN = 'http://127.0.0.1:5180/engine';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 

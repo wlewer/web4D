@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const URL = 'http://127.0.0.1:3002/viewer/rocket?nowheel&lang=en&showdemo=4dv&autostart=1';
+const URL = 'http://127.0.0.1:5180/dv/viewer/rocket?nowheel&lang=en&showdemo=4dv&autostart=1';
 
 (async () => {
   const browser = await chromium.launch({

@@ -12,6 +12,7 @@
  */
 
 export {
+  BRAND_ID,
   PROTOCOL_VERSION,
   NAMESPACE,
   ERROR_CODES,

@@ -2,28 +2,57 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * 设计 token —— 对齐 web3D 前台暗色玻璃体系
+ * （唯一真源 docs/web4D插件化引擎规范-v1.0.md §5 · P1）
+ * 主色 #3b82f6 · 底 #0a0a18 · 玻璃 rgba(15,15,35,.75) · 边框 rgba(255,255,255,.08)
+ * 圆角体系 6/8/12/16 · Inter/JetBrains Mono 用系统栈近似（零外链，断网可用）
+ */
 :root {
   color-scheme: dark;
+
+  --wb-primary: #3b82f6;
+  --wb-primary-soft: rgba(59, 130, 246, 0.25);
+  --wb-accent: #8b5cf6;
+
+  --wb-bg: #0a0a18;
+  --wb-bg-lift: #141432;
+
+  --wb-glass: rgba(15, 15, 35, 0.75);
+  --wb-border: rgba(255, 255, 255, 0.08);
+  --wb-border-strong: rgba(255, 255, 255, 0.14);
+
+  --wb-text: #e5e7eb;
+  --wb-text-dim: #9ca3af;
+
+  --wb-radius-sm: 6px;
+  --wb-radius: 8px;
+  --wb-radius-lg: 12px;
+  --wb-radius-xl: 16px;
+
+  /* 零外链：断网部署用系统字体栈近似 Inter / JetBrains Mono，不依赖任何在线字体 CDN */
+  --wb-font: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  --wb-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
 body {
   margin: 0;
-  font-family: "Poppins", "Segoe UI", system-ui, sans-serif;
-  background: radial-gradient(1200px 800px at 70% -10%, #1A2235 0%, #0A0E17 60%);
-  color: #e5e7eb;
+  font-family: var(--wb-font);
+  background: radial-gradient(1200px 800px at 70% -10%, var(--wb-bg-lift) 0%, var(--wb-bg) 60%);
+  color: var(--wb-text);
 }
 
-/* 玻璃拟态 */
+/* 玻璃拟态（web3D 口径：深蓝底 + 白色低透边框） */
 .glass {
-  background: rgba(17, 24, 39, 0.55);
+  background: var(--wb-glass);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(34, 211, 238, 0.22);
-  border-radius: 16px;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-xl);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
 }
 
 .neon-text {
-  background: linear-gradient(90deg, #22d3ee, #3b82f6, #8b5cf6);
+  background: linear-gradient(90deg, var(--wb-primary), var(--wb-accent));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -35,5 +64,5 @@ body {
 }
 
 input[type="range"] {
-  accent-color: #22d3ee;
+  accent-color: var(--wb-primary);
 }

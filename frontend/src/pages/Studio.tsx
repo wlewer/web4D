@@ -1,3 +1,4 @@
+import PageHeader from "@/components/PageHeader";
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import * as THREE from "three";
@@ -71,7 +72,7 @@ export default function Studio() {
 
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(1, 1, 0.08, 40),
-      new THREE.MeshBasicMaterial({ color: 0x1a2235 })
+      new THREE.MeshBasicMaterial({ color: 0x141432 })
     );
     base.userData.fixed = true;
     group.add(base);
@@ -136,7 +137,7 @@ export default function Studio() {
       const angle = (i / rig.camera_count) * Math.PI * 2;
       const cam = new THREE.Mesh(
         new THREE.BoxGeometry(0.16, 0.16, 0.42),
-        new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+        new THREE.MeshBasicMaterial({ color: 0x3b82f6 })
       );
       cam.position.set(
         Math.cos(angle) * visualRadius,
@@ -165,7 +166,7 @@ export default function Studio() {
           ? 0x8b5cf6
           : rig.trajectory === "dolly"
             ? 0xf59e0b
-            : 0x22d3ee
+            : 0x3b82f6
       );
     }
   }, [rig.camera_count, rig.radius, rig.height, rig.trajectory]);
@@ -266,10 +267,10 @@ export default function Studio() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-3xl font-semibold neon-text">虚拟采集棚</h1>
-      <p className="mt-1 text-sm text-mist-200">
-        {project ? `「${project.name}」` : "项目"}：上传单目源视频，配置虚拟相机环与轨迹，生成结果按运行版本保存。
-      </p>
+      <PageHeader
+        title="虚拟采集棚"
+        description={`${project ? `「${project.name}」` : "项目"}：上传单目源视频，配置虚拟相机环与轨迹，生成结果按运行版本保存。`}
+      />
 
       <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="glass relative h-[460px] overflow-hidden lg:col-span-2">

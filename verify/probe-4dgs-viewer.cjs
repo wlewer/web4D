@@ -13,7 +13,7 @@ const { chromium } = require('C:/Users/boston/.workbuddy/binaries/node/workspace
   page.on('requestfailed', r => logs.push('reqfail: ' + r.url() + ' ' + (r.failure()?.errorText || '')));
   page.on('dialog', async d => { logs.push('dialog: ' + d.message().slice(0, 200)); await d.dismiss(); });
 
-  await page.goto('http://127.0.0.1:3001/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto('http://127.0.0.1:5180/engine/', { waitUntil: 'domcontentloaded', timeout: 60000 });
   try {
     await page.waitForFunction(() => {
       const s = document.getElementById('statusLine');

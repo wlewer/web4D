@@ -314,12 +314,27 @@ export class App {
   }
 
   /**
-   * Load 3D models (GLTF, OBJ, FBX, STL)
+   * 3D 网格模型（GLB / glTF / OBJ / FBX / STL）的诚实降级。
+   *
+   * 为什么不能"照抄 FBXLoaderManager 塞进 ModelManager 就算接通"：
+   *   RenderLoop.renderFrame() 把每个 visibleModel.pointCloud 强转 PointCloud，
+   *   交给 GaussianRenderer.prepareMulti / renderMulti（render-loop.ts:185-208）。
+   *   Three.js Object3D 不是 PointCloud，一旦入列会在高斯 pass 里被按点云布局读取，
+   *   表现为崩溃或黑屏 —— 那属于"能力已备、接线未接"的假绿。
+   *
+   * 真正的 GLB 渲染在独立 Vite 入口 /assets-lab.html（Three.WebGLRenderer +
+   * 独立 canvas），零入侵主渲染路径、不争 WebGPU device、不新增端口。
+   * 这里只负责把用户明确导向那里，不假装加载成功。
    */
   private async load3DModel(input: File | string, options: LoadOptions = {}): Promise<void> {
-    // TODO: Implement 3D model loading if needed
-    // This would integrate with Three.js loaders
-    throw new Error('3D model loading not yet implemented in this architecture');
+    const name = (input instanceof File ? input.name : String(input)).toLowerCase();
+    const isGLTF = name.endsWith('.glb') || name.endsWith('.gltf');
+    this.showError(
+      isGLTF
+        ? 'GLB / glTF 是网格模型，主画布是 4DGS 高斯渲染管线，不能在这里渲染。请打开 /assets-lab.html「本地合规资产实验室」：15 个本地 CC0 / CC-BY GLB，支持动画播放、CC-BY 署名与断网自检。'
+        : '该 3D 网格格式暂不在主 4DGS 渲染器中支持。GLB / glTF 资产请打开 /assets-lab.html「本地合规资产实验室」。'
+    );
+    console.warn('[App] 3D mesh redirected to /assets-lab.html:', name);
   }
 
   /**

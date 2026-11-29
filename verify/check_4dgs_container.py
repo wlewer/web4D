@@ -143,10 +143,27 @@ def main() -> int:
     w2 = words[:, 2].copy().view(np.float16).reshape(-1, 2)
     mut_dec = w1[:, 1].astype(np.float32)
     sgt_dec = w2[:, 0].astype(np.float32)
-    mut_src = np.asarray(init["MUT"], dtype=np.float32).reshape(-1)
-    check("muT 数值与源一致（f16 误差内）",
-          bool(np.max(np.abs(mut_dec - mut_src)) < 0.02),
-          f"max|Δ|={np.max(np.abs(mut_dec - mut_src)):.4f}s")
+    # muT 的「源」有两套，而且**本来就是不同的编码**：
+    #   - 给了 --motion：源 = motion.bin 里的 muT（训练侧真实时间窗）
+    #   - 没给 --motion：源 = ONNX init 的 MUT（可能被 span 缩放 / clamp 过）
+    # 拿这两者互相比较，会把「两条来源本来就不等」误判成「往返有损」——
+    # 实测 max|Δ| = 8.21s 全部来自这个口径错误，而 MUT0 的真实往返误差是 0.0。
+    # 所以这里按实际使用的那条源来判，并把两者之间的差值只当作信息打印。
+    if ctx.get("source_motion"):
+        src_words = np.frombuffer(motion_src, dtype=np.uint32).reshape(-1, 3)
+        src_mut = src_words[:, 1].copy().view(np.float16).reshape(-1, 2)[:, 1]
+        check("muT 与源文件 motion.bin 的位模式逐点一致",
+              bool(np.array_equal(mut_dec.astype(np.float16), src_mut)),
+              f"{src_mut.size} 点 · max|Δ|={np.max(np.abs(mut_dec - src_mut.astype(np.float32))):.6f}s")
+        onnx_mut = np.asarray(init["MUT"], dtype=np.float32).reshape(-1)
+        print(f"      · 参考：ONNX init MUT 与 motion.bin muT 相差 max|Δ|="
+              f"{np.max(np.abs(onnx_mut - src_mut.astype(np.float32))):.4f}s"
+              "（两种编码本就不同，不作为判据）")
+    else:
+        mut_src = np.asarray(init["MUT"], dtype=np.float32).reshape(-1)
+        check("muT 数值与源一致（ONNX init，f16 误差内）",
+              bool(np.max(np.abs(mut_dec - mut_src)) < 0.02),
+              f"max|Δ|={np.max(np.abs(mut_dec - mut_src)):.4f}s")
     check("sigmaT 分布合理（中位 < 1s，非全 0/全无穷）",
           1e-4 < float(np.median(sgt_dec)) < 1.0,
           f"median={float(np.median(sgt_dec)):.4f}")
@@ -221,6 +238,16 @@ def main() -> int:
               f"raw={row['raw_bytes']/1e6:6.2f} MB  stored={row['stored_bytes']/1e6:6.2f} MB")
 
     summary = ref.summarize(blob)
+    # 必须记下夹具来自哪个源资产：同一个「婚礼 400k」有降级基线与 HQ 两份 ONNX，
+    # 前者无 SHAM、后者带 SHAM（多一个 section、体积差约 0.14 MB）。
+    # 不记来源的话，换一次 --onnx 就会让下游（平台导入的采样律实验、TSOG 体积对比）
+    # 悄悄测到另一个资产，数字变了却看不出原因。
+    summary["source"] = {
+        "onnx": os.path.basename(os.path.abspath(args.onnx)),
+        "onnx_bytes": onnx_size,
+        "motion": os.path.basename(os.path.abspath(args.motion)),
+        "motion_bytes": len(motion_src),
+    }
     summary_path = os.path.join(args.workdir, "container-summary.json")
     with open(summary_path, "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2)

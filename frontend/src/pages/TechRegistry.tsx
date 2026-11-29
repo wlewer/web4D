@@ -1,13 +1,18 @@
+import PageHeader from "@/components/PageHeader";
 import { useEffect, useState } from "react";
 import { BookOpen, Cpu, Layers, Sparkles } from "lucide-react";
 import { fetchPage } from "@/api/crud";
 import type { Module, ModuleChangelog } from "@/types";
 
-const STAGE_META: Record<string, { label: string; cls: string }> = {
-  landed: { label: "已落地", cls: "bg-emerald-400/15 text-emerald-300" },
-  in_dev: { label: "开发中", cls: "bg-amber-400/15 text-amber-300" },
-  planning: { label: "规划中", cls: "bg-sky-400/15 text-sky-300" },
+const STAGE_META: Record<string, { label: string; cls: string; dot: string }> = {
+  landed: { label: "已落地", cls: "bg-emerald-400/15 text-emerald-300", dot: "bg-emerald-400" },
+  in_dev: { label: "开发中", cls: "bg-amber-400/15 text-amber-300", dot: "bg-amber-400" },
+  planning: { label: "规划中", cls: "bg-sky-400/15 text-sky-300", dot: "bg-sky-400" },
 };
+
+// 页签按「阶段」分组：18 个模块横排平铺会糊成一片，分组后先找阶段再找模块，
+// 符合「创建 → 调用 → 查技术」的操作顺序，也不新增任何筛选控件。
+const STAGE_ORDER = ["landed", "in_dev", "planning"] as const;
 
 /** 技术台账：每个功能模块一个页签，展示 阶段/开源技术/可优化点/逐版本修复痕迹。 */
 export default function TechRegistry() {
@@ -18,7 +23,9 @@ export default function TechRegistry() {
   useEffect(() => {
     fetchPage<Module>("/modules").then((p) => {
       setModules(p.items);
-      if (p.items.length > 0) setActiveId(p.items[0].id);
+      // 默认落在「引擎选型与行业标准」：用户问的「咱们引擎到底用哪个」直接可见
+      const preferred = p.items.find((m) => m.key === "engine-stack-standard");
+      if (p.items.length > 0) setActiveId((preferred ?? p.items[0]).id);
     });
   }, []);
 
@@ -33,36 +40,48 @@ export default function TechRegistry() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-3xl font-semibold neon-text">技术台账</h1>
-      <p className="mt-1 text-sm text-mist-200">
-        每个功能模块一个页签：阶段 / 开源技术 / 可优化点 / 逐版本修复痕迹。后台
-        <code className="mx-1 rounded bg-white/5 px-1.5 py-0.5 text-xs">/api/v1/modules</code>
-        可被任何 agent 直接查询，跨会话不丢开发痕迹。
-      </p>
+      <PageHeader
+        title="技术台账"
+        description={
+          <>
+            
+          </>
+        }
+      />
 
-      <div className="mt-6 flex flex-wrap gap-2">
-        {modules.map((m) => {
-          const meta = STAGE_META[m.stage] ?? STAGE_META.planning;
+      <div className="mt-6 space-y-3">
+        {STAGE_ORDER.map((stage) => {
+          const items = modules.filter((m) => (m.stage || "planning") === stage);
+          if (items.length === 0) return null;
+          const meta = STAGE_META[stage] ?? STAGE_META.planning;
           return (
-            <button
-              key={m.id}
-              onClick={() => setActiveId(m.id)}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm transition ${
-                activeId === m.id
-                  ? "bg-primary/20 text-primary shadow-glow"
-                  : "glass text-mist-200 hover:text-mist-100"
-              }`}
-            >
-              <Layers size={16} />
-              {m.name}
-              <span className={`rounded-full px-2 py-0.5 text-[10px] ${meta.cls}`}>
-                {meta.label}
-              </span>
-            </button>
+            <div key={stage} className="flex flex-wrap items-center gap-2">
+              <div className="flex w-24 shrink-0 items-center gap-1.5 text-[11px] text-mist-200">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${meta.dot}`} />
+                <span className={meta.cls.split(" ")[1]}>{meta.label}</span>
+                <span className="text-mist-200/60">{items.length}</span>
+              </div>
+              {items.map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => setActiveId(m.id)}
+                  className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs transition ${
+                    activeId === m.id
+                      ? "bg-primary/20 text-primary shadow-glow"
+                      : "glass text-mist-200 hover:text-mist-100"
+                  }`}
+                >
+                  <Layers size={14} />
+                  {m.name}
+                </button>
+              ))}
+            </div>
           );
         })}
         {modules.length === 0 && (
-          <div className="glass rounded-xl px-4 py-2 text-sm text-mist-200">后台暂无模块记录</div>
+          <div className="glass rounded-xl px-4 py-2 text-sm text-mist-200">
+            后台暂无模块记录（检查后端 :8001 是否启动，前端代理默认指向 8001）
+          </div>
         )}
       </div>
 

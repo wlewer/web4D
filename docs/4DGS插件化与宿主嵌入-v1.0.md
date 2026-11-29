@@ -14,7 +14,7 @@
 
 | 之前 | 现在 |
 |---|---|
-| 内嵌 = 一个写死了资产表的页面 + 3 条 postMessage | 内嵌 = **34.9 KB 零依赖 ESM**，三行接入，或一个 `<web4d-player>` 标签 |
+| 内嵌 = 一个写死了资产表的页面 + 3 条 postMessage | 内嵌 = **37.1 KB 零依赖 ESM**，三行接入，或一个 `<web4d-player>` 标签 |
 | 宿主发命令不知道成没成 | 命令 Promise 化 + 请求 id + 超时 + **闭集错误码**（宿主能据此降级） |
 | `postMessage(..., '*')` 任何父窗口都能驱动 | origin 白名单（显式 / referrer 推导 / 兜底如实上报 `originPolicy`） |
 | 换资产要改我们的源码 | `?asset=&motion=&duration=` **宿主注入**，播放器不用改、资产不用搬进我们仓库 |
@@ -35,7 +35,8 @@
 | **TSOG v1 分发** | **可用** | 婚礼 `19.25 → 8.11 MB`（42%），官方 `validate-tsog.mjs --require-profile` **PASS** | `shN` 同缺 |
 | **原生 4D GPU 求值** | **可用** | seek = 一个 16B uniform（ONNX 逐帧推理是 46.4 MB/帧）；`?model=wedding4d` 真机出画 | 只在 4DV 资产上验过；其它来源的运动学还没跑过 native 路径 |
 | **跨引擎读通** | **可用** | `verify/check_ftgs_official_player.mjs` 直接 import FreeTimeGS 官方解析器读我们的产物 | — |
-| **插件嵌入** | **本轮补齐** | 协议 48 项 + 运行时 34 项全绿；真播放器 `?asset=` 注入在真机 GPU 上 ready（24000 点） | 多实例同页并发未压测；`snapshot` 真机未验 |
+| **插件嵌入** | **本轮补齐** | 协议 54 项 + 运行时 37 项全绿；真播放器 `?asset=` 注入在真机 GPU 上 ready（24000 点） | 多实例同页并发未压测；`snapshot` 真机未验 |
+| **品牌水印 / 来源溯源** | **可用（v0.9.10）** | `BRND` section + `bind` 内容绑定；四处指纹逐字一致（容器×2 / 协议 / SDK）；Python 与 TS 独立算出同一个 `bind`；8 项阴性对照含「水印移植」「内容重组」 | 非对称签名（`sig` 键预留，P2）；防止剥离未做（剥离后文件仍合法，这是刻意取舍） |
 
 ### 1.2 一句话读法
 
@@ -65,7 +66,7 @@
 |---|---|---|---|---|---|
 | **S0** | `<iframe src="…?embed=1&asset=…">` 裸嵌 | 一行 HTML | 受限于协议 | 任何后台系统、CMS、邮件里的富媒体 | ✅ 支持（`?embed=1`） |
 | **S1** | **`<web4d-player>` 自定义元素** | 一行标签 + 一个 module script | 内置控件 + 事件 | 非前端团队、低代码平台、官网 | ✅ 本轮新增 |
-| **S2** | **`Web4DPlayer` SDK（ESM 34.9 KB，零依赖）** | `create()` 一行 | 全部命令 + 事件 + 宿主时钟 | Vue/React/Next/uni-app 前端团队 | ✅ 本轮新增 |
+| **S2** | **`Web4DPlayer` SDK（ESM 37.1 KB，零依赖）** | `create()` 一行 | 全部命令 + 事件 + 宿主时钟 | Vue/React/Next/uni-app 前端团队 | ✅ 本轮新增 |
 | **S3** | 直接说协议（自己 postMessage） | 中等 | 同上，但要自己实现状态机 | 微前端基座、不能引第三方 JS 的政企环境 | ✅ 协议层导出（`./protocol`） |
 
 **为什么不做「同页直接挂载引擎」**：引擎吃 WebGPU + 全局单例 device shim（`index.html` 里的 `GPUAdapter.prototype.requestDevice` 缓存），第二个实例会和第一个抢 device；且 `onnxruntime-web` 的 WebGPU EP 与渲染器必须共享同一个 device。iframe 是唯一能做到「同页放 N 个播放器还不互相污染」的隔离边界。**这是刻意选择，不是偷懒。**
@@ -105,6 +106,11 @@
 | `dispose` | `requestId` | ✅ | 释放循环/时钟 → 回 `disposed` |
 
 **播放器 → 宿主**（`{__web4d:'viewer', v:1, type, …}`）：`capabilities` / `ready` / `progress` / `ack` / `error` / `time` / `stats` / `warn` / `disposed`。
+
+`capabilities` 的字段（宿主据此决定 UI，不要靠猜）：`protocolVersion` · `viewer` · `webgpu` ·
+`native4d` · `cameraControl` · `snapshot` · `formats` · `rotation` · `originPolicy` ·
+**`brand`**（v0.9.10 新增，播放器品牌指纹；**缺省给空串而不是默认值**——否则「对方没说」
+会被当成「对方说了同一个」，见 §7.4）。
 
 ### 4.3 时序
 
@@ -162,7 +168,7 @@ ready ──dispose()──▶ disposed
 
 | 指标 | 数值 | 说明 |
 |---|---|---|
-| SDK 体积 | **34.9 KB**（未压缩 ESM，含 sourcemap 另算） | 零运行时依赖 |
+| SDK 体积 | **37.1 KB**（未压缩 ESM，含 sourcemap 另算） | 零运行时依赖 |
 | 协议单测 | 48 项，< 1s | 不需要浏览器 |
 | 运行时验收 | 34 项，约 2 min | 含真播放器加载 10.7 MB ONNX |
 | seek 成本 | **16 B uniform** | 对比逐帧 ONNX 推理 46.4 MB/帧 |
@@ -202,6 +208,28 @@ Instant4D 逐帧 PLY   ─┤                                   └─▶ .ftgs.
 `backend/`（FastAPI）已有项目/任务骨架，加 `GET /api/embed/{asset_id}` 返回
 `{viewerUrl, asset, motion, duration, poster, expiresAt, signature}` 即可让客户「拿一个 JSON 就嵌好」。
 
+### 7.4 品牌层（v0.9.10 追加，横跨前三层）
+
+前三层都在回答「我们做得更好」，但都回答不了一个很实际的问题：**东西出去了，怎么知道是谁的。**
+资产被转手、被上传到别人的平台、被别人打包进自己的产品之后，文件名可以改、目录结构可以重组、
+页面上的 logo 可以抠掉。所以指纹必须落在**内容本身**里。
+
+| 落点 | 机制 | 宿主/客户能拿它做什么 |
+|---|---|---|
+| `.4dgs` 容器 | `BRND` section（JSON，含 `bind`） | 任何读容器的工具都能判「出自哪条管线」，且水印**不能搬到别的资产上**（`bind` 与内容绑定） |
+| `.ftgs.ply` | 头注释 `web4d_brand` | 走 FreeTimeGS 生态分发时同源可查；PLY 读端一律忽略注释，零互操作代价 |
+| 嵌入协议 | `capabilities.brand` | 宿主可断言「我连的是哪家的播放器」（多租户排查用） |
+| SDK 产物 | banner + 导出的 `BRAND_ID` | 拿到 `web4d-player.js` 的人能知道是谁构建的 |
+
+**边界必须说清楚，否则会被当成功效宣传**：这不是防伪签名、不是 DRM、不阻止任何人播放。
+算法公开、无密钥 ⇒ 可伪造。它成立的三件事是：① 提高伪造成本；② 让水印无法直接移植；
+③ 内容被重组却沿用旧水印时会被发现。真要密码学级来源认证，得走非对称签名（规范里
+`sig` 键已预留，属 P2）。详见 `spec/4dgs-container-v0.1.md` §5.3.4。
+
+> 这条为什么算护城河：它依赖的是「我们同时掌握格式 + 编码器 + 播放器 + SDK」。
+> 只做播放器的人没法让指纹落进别人的资产文件里；只做格式的人没法让播放器主动上报。
+> 这也是唯一一层**在客户把东西拿走之后还继续起作用**的能力。
+
 ---
 
 ## 8. 落地清单
@@ -212,7 +240,7 @@ Instant4D 逐帧 PLY   ─┤                                   └─▶ .ftgs.
 - `src/embed/bridge.ts` 播放器侧桥（origin / 版本 / 回执 / 事件 / stats）
 - `src/embed/host-sdk.ts` `Web4DPlayer`（状态机 / Promise 化命令 / 宿主时钟 / dispose）
 - `src/embed/web4d-element.ts` `<web4d-player>`（Shadow DOM + 内置控件 + 降级层 + SSR 安全）
-- `src/embed/index.ts` + `vite.sdk.config.ts` + `npm run build:sdk`（34.9 KB ESM）
+- `src/embed/index.ts` + `vite.sdk.config.ts` + `npm run build:sdk`（37.1 KB ESM）
 - `web4d-boot.ts` 接协议 + `?asset=&motion=&duration=` 宿主注入 + `captureCanvas` + `progress`
 - `embed-demo.html`（宿主示例，可被脚本驱动）、`public/embed-mock.html`（假播放器，含 5 种故障模式）
 - 验收：`check_embed_protocol.mjs`（48/48）、`check_embed_runtime.mjs`（34/34）
@@ -236,15 +264,18 @@ Instant4D 逐帧 PLY   ─┤                                   └─▶ .ftgs.
 
 ```powershell
 # 协议层（不需要浏览器/GPU）
-node verify\check_embed_protocol.mjs          # 48/48
+node verify\check_embed_protocol.mjs          # 54/54
 
 # 运行时（自动拉起 vite dev；--headed 可看画面）
-node verify\check_embed_runtime.mjs            # 34/34
+node verify\check_embed_runtime.mjs            # 37/37
+
+# 品牌指纹（容器 + 跨实现 + 分发表面）
+.venv\Scripts\python.exe verify\check_brand_watermark.py   # 50/50
 ```
 
 | 组 | 判据 | 阴性对照（改回旧行为必须变红） |
 |---|---|---|
-| 协议 | 48 项：字面量夹具 / 拒绝矩阵 / 回执义务表 / 数值口径 / 事件校验 / URL 构造 | G1 改坏 type 立刻被拒；G5 键集合比对对多余字段敏感 |
+| 协议 | 54 项：字面量夹具 / 拒绝矩阵 / 回执义务表 / 数值口径 / 事件校验 / URL 构造 | G1 改坏 type 立刻被拒；G5 键集合比对对多余字段敏感 |
 | 正常链路 | `create()` 拿到 ready、点数与资产来自播放器上报 | 2.1 换另一种时序（capabilities 先到）也必须 ready |
 | 命令语义 | `seek` 有回执、`setView` 穿过 iframe、`play` 后 t 前进、`pause` 后 t 不动 | 3.4 若有两个时钟在跑，t 会继续变 → 红 |
 | 超时 | 不 ack → `E_TIMEOUT`，且真的等了 ≥1s | 4.3 防「瞬间失败」冒充 |
@@ -254,6 +285,7 @@ node verify\check_embed_runtime.mjs            # 34/34
 | origin | 白名单指向别的域名 → **0 条回包**；不指定 → 有回包 | 8.1/8.2 成对，缺一则可能是"播放器坏了"而非"被拒了" |
 | 真播放器 | 有 GPU：ready + 点数>0 + 资产 URL 就是注入的那个 + duration=8 | 9.3 若退回内置资产表 → 红 |
 | 元素 | ready + Shadow DOM 隔离（宿主 18px / 内部 4px） | 10.5 无 GPU 时必须 fire `web4d-error` |
+| 品牌 | 替身报假指纹（`…aa`）宿主也必须原样收到；真播放器报的必须 == 源码 `BRAND_ID` | 1.6 若 SDK 写死常量 → 红；9.6 若又连回替身 → 红 |
 
 ### 沙箱实测记录
 
@@ -270,6 +302,8 @@ node verify\check_embed_runtime.mjs            # 34/34
 | 多实例并发 | 未压测 | 每实例一个 device，建议 ≤2 |
 | 兜底 `originPolicy:'open'` | 过渡态 | 老的裸 iframe 没带 `hostOrigin`；生产走 SDK 即锁 |
 | 签名 URL | 未实现 | iframe 内 fetch 不能带自定义头，私有资产只能靠 query 签名 |
+| 品牌水印的「可伪造」 | **已知边界，不修** | 无密钥 ⇒ 任何人都能算出合法 `bind` 并写上同一指纹。它只提供溯源与防移植，**不提供真伪判定**。对外表述必须写清，否则一旦被当防伪宣传就是合规风险 |
+| 品牌水印的「可剥离」 | **已知边界，刻意保留** | `BRND` 属可忽略 section，删掉文件仍合法。这是为了让水印不损害互操作；代价是剥离门槛极低（删一个 section + 清一个 flag）。要更硬的方案需签名 + 授权校验，属 P2 |
 | Gitee push | 积压 | 本地已积压多个 commit，`Access token is expired`（403），需重新生成令牌并清理 Windows 凭据管理器里的 `gitee.com` 条目 |
 
 ---

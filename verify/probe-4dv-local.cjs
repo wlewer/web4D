@@ -5,7 +5,7 @@
 const { chromium } = require('C:/Users/boston/.workbuddy/binaries/node/workspace/node_modules/playwright');
 const fs = require('fs');
 
-const URL_ = 'http://127.0.0.1:3002/viewer/rocket?nowheel&lang=en&showdemo=4dv';
+const URL_ = 'http://127.0.0.1:5180/dv/viewer/rocket?nowheel&lang=en&showdemo=4dv';
 const OUT = 'D:/HBuilderProjects/web4D/verify';
 
 (async () => {
@@ -57,7 +57,7 @@ const OUT = 'D:/HBuilderProjects/web4D/verify';
     video: Array.from(document.querySelectorAll('video')).map(v => ({ t: v.currentTime, d: v.duration })),
   }));
 
-  const external = reqs.filter(r => !r.url.startsWith('http://127.0.0.1:3002')
+  const external = reqs.filter(r => !r.url.startsWith('http://127.0.0.1:5180/dv')
                                   && !r.url.startsWith('blob:') && !r.url.startsWith('data:'));
   const ply = reqs.filter(r => r.url.includes('.c.ply'));
   const wasm = reqs.filter(r => r.url.includes('.wasm'));

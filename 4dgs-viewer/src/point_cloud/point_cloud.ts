@@ -41,6 +41,14 @@ export class PointCloud {
   private _bindGroup: GPUBindGroup;            // general compute/prepare BG (if used)
   private _renderBindGroup: GPUBindGroup;      // render pass BG (textures/samplers + storage)
 
+  /** 本类自己创建的 GPU buffer（外部注入的不在其中），destroy() 时统一释放 */
+  private ownedBuffers: GPUBuffer[] = [];
+  private destroyed = false;
+  /** 进程内活跃点云数：分段流式的显存回收由 verify 探针断言（必须收敛到 1） */
+  static liveCount = 0;
+  static getLiveCount(): number { return PointCloud.liveCount; }
+  private own<T extends GPUBuffer>(b: T): T { this.ownedBuffers.push(b); return b; }
+
   readonly numPoints: number;
   readonly shDeg: number;
   readonly bbox: Aabb;
@@ -121,18 +129,18 @@ export class PointCloud {
       console.log('🌟 PointCloud created with external GPU buffers (no CPU upload)');
     } else {
       // Legacy path: create buffers from CPU data for PLY files
-      this.gaussianBufferGPU = device.createBuffer({
+      this.gaussianBufferGPU = this.own(device.createBuffer({
         label: "gaussians/storage",
         size: pc.gaussianBuffer().byteLength,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
+      }));
       device.queue.writeBuffer(this.gaussianBufferGPU, 0, pc.gaussianBuffer());
 
-      this.shBufferGPU = device.createBuffer({
+      this.shBufferGPU = this.own(device.createBuffer({
         label: "sh/storage",
         size: pc.shCoefsBuffer().byteLength,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
+      }));
       device.queue.writeBuffer(this.shBufferGPU, 0, pc.shCoefsBuffer());
     }
 
@@ -149,11 +157,11 @@ export class PointCloud {
           if (buf && buf.byteLength >= extraPcaBytes) extraPcaCPU = buf;
         }
       } catch {}
-      this.extraPcaBufferGPU = device.createBuffer({
+      this.extraPcaBufferGPU = this.own(device.createBuffer({
         label: "extra_pca/storage",
         size: extraPcaBytes,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
+      }));
       if (extraPcaCPU) {
         device.queue.writeBuffer(this.extraPcaBufferGPU, 0, extraPcaCPU);
       } else {
@@ -167,11 +175,11 @@ export class PointCloud {
     }
 
     // 2D splat buffer (projected attributes + sort keys). Size depends on pipeline; allocate numPoints * stride.
-    this.splat2DBuffer = device.createBuffer({
+    this.splat2DBuffer = this.own(device.createBuffer({
       label: "splat2d/storage",
       size: Math.max(1, this.numPoints) * BUFFER_CONFIG.SPLAT_STRIDE,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST | GPUBufferUsage.INDIRECT,
-    });
+    }));
 
     // Uniforms (per draw). Layout should mirror Rust `PointCloudUniforms` if present.
     const u32 = new Uint32Array([this.numPoints, this.shDeg, 0, 0]);
@@ -241,6 +249,8 @@ export class PointCloud {
       ],
     });
 
+    PointCloud.liveCount++;
+
     // Initial identity matrix is already set above
   }
 
@@ -289,6 +299,23 @@ export class PointCloud {
     if (gateThreshold !== undefined) this.time4dState.gateThreshold = gateThreshold;
   }
 
+  /**
+   * 释放点云自有 GPU 资源。
+   * 背景：分段流式每换一段都会新建 PointCloud；上游 dispose 是空实现，
+   * 不显式 destroy 会让 gaussians/SH/motion/splat2d + uniform 每段泄漏 ~100MB 显存。
+   * 只释放自己创建的 buffer；外部注入（externalBuffers）的归注入方。
+   */
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    for (const b of this.ownedBuffers.splice(0)) {
+      try { b.destroy(); } catch { /* 已失效 */ }
+    }
+    try { (this.uniforms as any)?.buffer?.destroy?.(); } catch { /* ignore */ }
+    try { (this.modelParamsUniforms as any)?.buffer?.destroy?.(); } catch { /* ignore */ }
+    PointCloud.liveCount = Math.max(0, PointCloud.liveCount - 1);
+  }
+
   /** 渲染器每帧读取 */
   getTime4D(): { t: number; enabled: boolean; gateThreshold: number } { return this.time4dState; }
 
@@ -302,11 +329,11 @@ export class PointCloud {
       throw new Error(`motion 数据不足：需要 ${need} 个 u32，实际 ${packed.length}`);
     }
     this.motionBufferGPU?.destroy();
-    const buf = device.createBuffer({
+    const buf = this.own(device.createBuffer({
       label: 'gaussian motion (4D)',
       size: Math.max(16, packed.byteLength), // storage binding 最小 16B
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
+    }));
     device.queue.writeBuffer(
       buf,
       0,

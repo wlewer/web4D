@@ -88,11 +88,14 @@ function badge() {
  * 注意 viewerUrl —— 生产环境指向独立部署的播放器域名，与本页跨域也能用
  * （origin 白名单由 SDK 自动拼进 iframe URL）。
  */
+// 演示页自身的目录即播放器基址：单入口下是 /engine/，引擎独立运行时是 /。
+// 写死 '/' 会在 :5180 同源部署里把真播放器指到宿主控制台，握手必然超时。
+const DEMO_BASE = new URL('./', location.href).pathname;
 async function boot(opts = {}) {
-  const viewerUrl = opts.viewerUrl ?? q.get('viewer') ?? '/';
+  const viewerUrl = opts.viewerUrl ?? q.get('viewer') ?? DEMO_BASE;
   const asset = opts.asset ?? {
-    main: q.get('asset') ?? '/models/native4d-wedding.onnx',
-    motion: q.get('motion') ?? '/models/native4d-wedding.motion.bin',
+    main: q.get('asset') ?? DEMO_BASE + 'models/native4d-wedding.onnx',
+    motion: q.get('motion') ?? DEMO_BASE + 'models/native4d-wedding.motion.bin',
     duration: Number(q.get('duration')) || 11,
     name: 'demo',
   };

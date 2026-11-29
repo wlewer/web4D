@@ -38,7 +38,9 @@ export class CameraManager {
   initCamera(canvas: HTMLCanvasElement): void {
     this.canvasElement = canvas;
 
-    const useFov = 45;
+    // 与原厂 4DV settings.json 的 camera.fov=50 对齐（上游默认 45）。
+    // 该改动已登记 UPSTREAM.md #18；45→50 后取景更接近官方播放器。
+    const useFov = 50;
 
     const fov = deg2rad(useFov);
     const width = canvas.width || 1;

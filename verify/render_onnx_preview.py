@@ -57,6 +57,10 @@ def main():
     ap.add_argument("--model-opencv", action="store_true",
                     help="复刻引擎 GaussianModel 的 opencvCorrection：pos=(x,-y,-z)，"
                          "对应 model 矩阵 diag(1,-1,-1)（绕 X 轴 180°）")
+    ap.add_argument("--flip-y", action="store_true",
+                    help="复刻引擎默认 fix=auto 的上下镜像 diag(1,-1,1)"
+                         "（web4d-boot.ts FIX_TABLE.auto）。取证时务必加上，"
+                         "否则离线图是倒立的，容易把朝向误判成资产缺陷")
     a = ap.parse_args()
 
     W, H = a.width, a.height
@@ -82,6 +86,9 @@ def main():
     if a.model_opencv:
         # shader: xyz = uModel.model * pos，模型矩阵为 diag(1,-1,-1)
         pos = pos * np.array([1.0, -1.0, -1.0])
+    if a.flip_y:
+        # 引擎默认 fix=auto：FIX_TABLE.auto.mat = diag(1,-1,1)
+        pos = pos * np.array([1.0, -1.0, 1.0])
     op = g[:, 3].astype(np.float64)
     rgb = np.clip(sh[:, :3] * SH_C0 + 0.5, 0.0, 1.0)
 

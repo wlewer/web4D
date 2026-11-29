@@ -534,6 +534,87 @@ SEED_MODULES: list[dict] = [
             },
         ],
     },
+    {
+        "key": "mesh-asset-library",
+        "name": "本地合规网格资产库",
+        "stage": "landed",
+        "description": (
+            "15 个 Khronos 官方 GLB / 12 类 / SPDX 白名单（CC0-1.0、CC-BY-4.0）/ 15 张本机实拍海报，"
+            "全部落盘且运行时零外链，用于断网部署下的网格模型调用、扩展解析与研发测试。"
+            "独立 Vite 入口 /assets-lab.html（:3001），不进 4DGS 主渲染路径。"
+        ),
+        "open_source_tech": {
+            "libs": ["Khronos glTF 2.0 / GLB", "three.js (MIT)", "Playwright", "SPDX License List"],
+            "note": (
+                "GLTFLoader + AnimationMixer + OrbitControls + THREE.WebGLRenderer；"
+                "海报由 tools/snap_asset_posters.cjs 对本地 GLB 逐个实拍（480×360），"
+                "MANIFEST.json 是资产/许可/海报的唯一真源，ATTRIBUTION.json 自动生成 CC-BY 署名"
+            ),
+        },
+        "optimization_notes": (
+            "three.js 升级需回归 15 个 GLB 加载 + 重拍 15 张海报；"
+            "后续可补 KTX2 / Draco / Meshopt 压缩扩展样本；"
+            "GLB 合流主画布需改 RenderLoop 做高斯 pass 与 mesh pass 分层并共享 device，属核心路径独立大 PR。"
+        ),
+        "changelog": [
+            {
+                "version": "v0.9.22",
+                "summary": "网格列表接入 15 张本地实拍海报，预览可查当前模型，页签补引擎与标准说明",
+                "tech_notes": (
+                    "①海报：tools/snap_asset_posters.cjs 复用实验室渲染器逐个加载 GLB，"
+                    "统一 480×360 机位截 canvas，纯像素判据（非背景像素≥1.5%、颜色数≥20）替代字节数判画面；"
+                    "MANIFEST 增 poster 字段 + poster_policy，tools/attach_posters.py 离线幂等回填；"
+                    "②界面：左侧纯文字列表改 2 列海报卡片网格，单资产分组第二格填「这一类测什么」说明，"
+                    "右侧加当前模型徽标（名称/类别/许可/mesh/clip/引擎），默认加载 ToyCar 避免首屏空白；"
+                    "③拍照：WebGLRenderer 开 preserveDrawingBuffer，「拍摄当前视角海报」输出 PNG；"
+                    "④页签简化为「资产库 / 引擎与标准」，零外网徽标与 CC-BY 署名保留；"
+                    "验收 check_assets_lab.py 8/8、probe_assets_lab.cjs 19/19，阴性对照：删 poster 字段/改回纯文字列表必须判红"
+                ),
+            },
+        ],
+    },
+    {
+        "key": "engine-stack-standard",
+        "name": "引擎选型与行业标准",
+        "stage": "landed",
+        "description": (
+            "回答「咱们引擎到底用哪个」：主 4DGS 画布 = 自研 WebGPU 渲染器（Visionary / ONNX 契约，"
+            "hq 婚礼 40 万点 / rocket 火箭 80 万点原生渲染）；iframe 借壳 :3002/:3003 是稳定兜底；"
+            "网格资产实验室用 Three.js WebGL，仅测试 glTF 2.0 网格，不进主画布；"
+            "宿主 :5180 代理固定指向 web4D 自有后端 :8001，绝不指同机 web3D 的 8000。"
+        ),
+        "open_source_tech": {
+            "libs": [
+                "W3C WebGPU / WGSL", "Visionary (Apache-2.0)", "ONNX Runtime",
+                "Khronos glTF 2.0", "three.js (MIT)", "SPDX",
+            ],
+            "note": (
+                "引擎结论与行业标准对照表同时写在 /assets-lab.html 的「引擎与标准」页签；"
+                "网格侧 glTF 2.0 + KHR 扩展 + SPDX 是唯一有正式规范背书的一层；"
+                "4DGS 侧尚无官方标准格式，采用 Visionary ONNX 契约作事实标准做自研适配，不可当成行业标准"
+            ),
+        },
+        "optimization_notes": (
+            "升级开源技术先动加载器/契约层、不动 RenderLoop 核心，每步跑 verify/ 全套判据与阴性对照，"
+            "并保留 iframe 借壳兜底；许可红线：FreeTimeGS AGPL-3.0（传染）、4DGT CC BY-NC（禁商用）、"
+            "4DV/Gracia 原厂闭源仅本机验证；可改可发仅 Visionary / Spark / 4DGaussians / three.js。"
+        ),
+        "changelog": [
+            {
+                "version": "v0.9.22",
+                "summary": "引擎选型定稿 + 行业规范符合度对照 + 开源升级路径；修宿主前端空界面根因",
+                "tech_notes": (
+                    "①frontend/vite.config.ts 代理默认 8000→8001：:5180 手动启动时未带 VITE_PROXY_TARGET，"
+                    "默认指到不存在的 8000 使 /api 全 500，总览/技术台账/管线看板整片空白；"
+                    "实拍取证 7 个界面 pageerror 4~8 → 修复后全 0、台账 16 页签恢复；"
+                    "阴性对照：改回 8000 必须 500/空白；同时消除误连同机 web3D 端口的风险；"
+                    "②引擎与标准页签写清三条链路、8 项行业规范符合度、结论与许可红线表；"
+                    "③本台账新增 mesh-asset-library / engine-stack-standard 两模块，"
+                    "tools/seed_mesh_registry.py 幂等回填当前 db（不重启后端）"
+                ),
+            },
+        ],
+    },
 ]
 
 

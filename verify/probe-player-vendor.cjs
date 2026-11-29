@@ -36,7 +36,8 @@ const SOURCES = [
     try { if (new URL(u).hostname !== '127.0.0.1') external.push(u); } catch {}
   });
   page.on('response', (r) => {
-    if (r.status() === 404 && !r.url().includes('127.0.0.1:8000')) {
+    // 单入口后后端 API 经 :5180 的 /api 代理；业务 404 不算「资源缺失」
+    if (r.status() === 404 && !r.url().includes('/api/')) {
       const h = new URL(r.url()).hostname;
       if (h === '127.0.0.1') r404.push(r.url().slice(0, 120));
     }

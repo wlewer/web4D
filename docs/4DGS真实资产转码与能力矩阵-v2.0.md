@@ -300,3 +300,57 @@ node $W/probe-final-clean.cjs               # 四个播放器清洁度（含 Int
 | `4dgs-viewer/src/web4d-boot.ts` / `index.html` | 资产切换 UI 与 URL 参数 |
 | `verify/probe-final-clean.cjs` | 修掉 4DV「假绿」，扩到四个播放器 |
 | `docs/4DGS真实资产转码与能力矩阵-v2.0.md` | 本文档 |
+
+---
+
+## 10. 多段 4DV 案例：本段窗口 + 分段流式（2026-11-29 落地）
+
+**现象**：cat / timtalk 等 10 段案例在全片时间轴上播到后段就「掉头/只剩噪点」，
+草席/窗帘出现长条拖影。根因不是资产损坏，而是**时间轴与数据覆盖不一致**。
+
+**定因（实测）**：
+1. `timeOption` 是「起始秒,时长」成对（cat = 10×5s = 50s），每段 `.c.ply` 的 μT 是**段内局部时间**；
+   仓库里只有第 1 段，却按 56.5s 播放 → 5s 之后全是 `motion×(t-μT)` 外推。
+2. 段内 μT/σT 有脏尾：负 μT、越窗 μT、σT 达 2.2 万秒的**常显哨兵**（静态背景，μT 定点 -13.1）。
+   哨兵点必须保留且运动清零；按 μT 窗口裁剪会把整个房间/草席删掉。
+3. `fixModel()` 有 `fixApplied` 只执行一次，换段后的新点云拿不到坐标校正 → 画面躺倒。
+
+**时间语义**：`pos(t)=pos0+motion·(t−μT)`，`w(t)=exp(−0.5·(t−μT)²/σT²)`；
+每段资产 `span=本段窗口`、`start=0`，播放时 uniform 写 `t_abs − seg.start`。
+
+**产物与链路**：
+- `verify/clip_window_npz.py`：窗口裁剪（保留 σT>50s 哨兵并清零其运动，σT≤2s）。
+- `verify/make_real4dgs_onnx.py --native4d --compact-color`：静态基准 + motion.bin，
+  48 通道 f16（800k 点 ~112MB/段）；时间走 GPU uniform，不逐帧推理。
+- `verify/build_4dv_sequence.py --case <case>`：逐段解码→裁剪→导出，
+  产出 `public/models/sequences/<slug>/NN.onnx|motion.bin` 与 `<slug>.json`
+  （段路径写**相对路径**，避免单入口中间件给 JSON 根路径二次加前缀）。
+- 引擎 `?seq=<清单>`：首段仍走常规 `?asset=` 加载；之后当前段走到 40% 预取下一段，
+  到点隐藏旧模型→显示新模型→600ms 后 dispose；缓存只留「当前+下一段」。
+  相机不重拟合（直接调 ONNXManager，绕开 setupCameraForFirstModel）。
+- 目录：`_case_info` 发现清单即输出 `sequence` 与全片时长；
+  作品墙标签显示「全片 50.0s · 10 段流式」，不再假装只播首段。
+
+**护栏**：`verify/check_asset_catalog.py` 新增
+「多段缺 motion / sidecar.duration≠本段窗口 / 清单段文件缺失 / 目录有清单但 url 无 seq=」四类失败断言。
+
+**落地清单（2026-11-29）**：全片分段流式已启用 8 例 —— cat 50s/10 段、timtalk 45.7s/10、
+timtalk_t1 45.7s/10（源无 SH，DC）、wedding 8s/2、corgi 8s/2、newjazz 30s/6（清单 6 段，
+第 7 个 PLY 未被 timeOption 覆盖，不参与）、dance 50s/10、jazz 33s/7。
+未启用：rocket（静态场景+官方 34s 相机轨迹，故意不挂 motion）；dance_color（上游高清缺
+8/15 段文件，构建中止且不留半成品清单）；ysjf-sjg / shiku_dtwd（源本身单段，时间轴=μT 跨度）。
+
+---
+
+## 11. 作品墙补齐（2026-11-29 晚）
+
+- **4DV 官方目录 = 12 例**：线上 `api/v1/viewer?showdemo=4dv` 与本地清单逐项 diff 为空；"下载不全面"的实际缺口只有
+  dance_color 的 **1 个分段文件** `new_dance_color_seg2400-2706_mvc.4dv`（63.4MB）。已用 `4dv-local/tools/fetch_demo_cases.py`
+  增量补下（skip 已完成 + .part 续传），15/15 齐 → `build_4dv_sequence.py --case dance_color` 重建为 **15 段 / 73.0s**
+  全片流式（sidecar 归一化 distinct=1，实测 36.5s→第 8/15 段、69.35s→第 14/15 段）。
+- **Gracia 本地 5 个流上墙**：`gracia-local/stream/*` 是之前下载的 mint v6 / rigel v4 私有流（2.5GB，**非高斯容器**）。
+  原厂 viewer 的 demos.json 仅登记了 Fashion，现已补全 5 条，并给 `index.html` 增加 `?stream=<streamingId>` 深链。
+  作品墙新增分组「Gracia 官方流（原厂渲染 · 非高斯）」，`renderer=iframe`、卡片明确标注「原厂私有流 · 非高斯 / iframe 嵌入」，
+  不混入自研高斯引擎；海报由原厂渲染器逐场景截图生成（`gracia-local/posters/<id>.png`）。
+- **当前墙**：23 张卡 = 12（4DV 官方采集）+ 6（Visionary ONNX）+ 5（Gracia 原厂流）；筛选 全部23 / 4DGS17 / 骨骼高斯1 / 原厂流5。
+  目录接口 counts：total=38（含 15 张网格，归资产实验室）；门禁 `check_asset_catalog --api` 对 iframe 数量/URL/海报做断言。

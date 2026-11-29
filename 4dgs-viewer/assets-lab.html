@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>web4D · 本地合规资产实验室</title>
+<style>
+  :root {
+    --bg: #08090d; --panel: #12141c; --panel2: #171a24; --line: #2b3040;
+    --text: #eef0f6; --muted: #98a0b5; --yellow: #ffd23f; --cyan: #35e0c0;
+    --violet: #8b6cff; --red: #ff6b6b; --green: #59d99b;
+  }
+  * { box-sizing: border-box; }
+  /* .controls 有 display:flex，会盖掉 UA 的 [hidden]{display:none}；必须显式压回去，
+     否则无动画资产（ToyCar/Avocado）会残留上一件的播放条 —— 截图取证发现的假绿。
+     页签面板也靠 [hidden] 切换，同一条规则一并锁住。 */
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; font-size: 12px; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 16px;
+    border-bottom: 1px solid var(--line); background: var(--panel); flex: 0 0 auto; }
+  header h1 { font-size: 14px; margin: 0; font-weight: 650; letter-spacing: .3px; }
+  header .sub { color: var(--muted); font-size: 11px; }
+  header .spacer { flex: 1; }
+  header a { color: var(--cyan); text-decoration: none; font-size: 11px; }
+  header a:hover { text-decoration: underline; }
+  .badge { padding: 2px 8px; border: 1px solid var(--line); border-radius: 10px; font-size: 10px; }
+  .badge.ok { color: var(--green); border-color: #2c5a43; }
+  .badge.bad { color: var(--red); border-color: #5a2c2c; }
+
+  /* 页签④作品墙：复刻 web3D Gallery 的「卡片网格 → 点开全屏 → 右侧 rail + 左下信息卡」 */
+  #panelWall { flex: 1; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); }
+  /* grid-auto-rows: max-content：否则行会被容器高度等分（实测每行 142px），
+     卡片图片+名称+类型标识被裁掉，看起来"不完整"。 */
+  /* 隐藏原生滚动条（仍可滚轮/触控滑动），避免粗白条压住画面 */
+  .wall-grid, .wall-rail-list { scrollbar-width: none; -ms-overflow-style: none; }
+  .wall-grid::-webkit-scrollbar, .wall-rail-list::-webkit-scrollbar { display: none; }
+  .wall-grid { flex: 1; overflow-y: auto; padding: 18px 22px 28px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-auto-rows: max-content; gap: 14px; align-content: start; }
+  /* 卡片必须 flex 纵向：button 内 .wb 曾是行内 span，图片+底栏高度不计入，
+     导致名称/标识被裁掉（用户反馈"有些不是完整"，2026-11-18 实测 clientH 141 vs scrollH 230）。 */
+  .wall-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    overflow: hidden; cursor: pointer; text-align: left; color: var(--text); padding: 0;
+    display: flex; flex-direction: column;
+    transition: border-color .12s, transform .12s; }
+  .wall-card:hover { border-color: var(--violet); transform: translateY(-2px); }
+  .wall-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+    background: #0d0f16; }
+  .wall-card img { flex: 0 0 auto; }
+  .wall-card .wb { display: block; flex: 0 0 auto; padding: 8px 10px 10px; }
+  .wall-card .wn { font-size: 12px; font-weight: 600; display: block;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wall-card .wf { font-size: 10px; color: var(--muted); margin-top: 4px; display: block; }
+  .wall-hero { flex: 1; position: relative; display: flex; min-height: 0; overflow: hidden; }
+  #wallStage { flex: 1; position: relative; min-width: 0; background: #0d0f16; }
+  #wallStage iframe { display: block; width: 100%; height: 100%; border: 0; }
+  #wallTitle { position: absolute; left: 0; right: 0; top: 12px; text-align: center;
+    color: var(--text); font-size: 13px; pointer-events: none; text-shadow: 0 1px 4px #000; }
+  #wallCard { position: absolute; left: 14px; bottom: 14px; min-width: 190px; max-width: 300px;
+    background: rgba(8,9,13,.94); border: 1px solid var(--violet); border-radius: 8px;
+    padding: 10px 12px; line-height: 1.7; }
+  #wallCard .wc-t { font-size: 12px; font-weight: 600; }
+  #wallCard .wc-m { font-size: 10px; color: var(--muted); }
+  #wallCard .wc-share { margin-top: 7px; font-size: 10px; color: var(--cyan);
+    border: 1px solid #245a53; border-radius: 4px; padding: 3px 8px; background: transparent; }
+  .wall-rail { width: 116px; flex: 0 0 116px; border-left: 1px solid var(--line);
+    background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .wall-rail button.arrow { margin: 6px auto; background: var(--panel2); border: 1px solid var(--line);
+    color: var(--muted); border-radius: 4px; font-size: 13px; line-height: 1; padding: 2px 12px; }
+  .wall-rail button.arrow:disabled { opacity: .3; }
+  .wall-rail-list { flex: 1; overflow-y: auto; padding: 2px 6px 8px; }
+  .rail-item { display: block; width: 100%; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--panel2); color: var(--text); padding: 0; margin-bottom: 6px; overflow: hidden; }
+  .rail-item.active { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow) inset; }
+  .rail-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: #0d0f16; }
+  .rail-item span { display: block; padding: 3px 4px; font-size: 9px; line-height: 1.3;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 页签：按操作逻辑排「先选 → 再看 → 最后查技术」，只保留两个，简单实用 */
+  .tabs { display: flex; align-items: center; gap: 8px; padding: 8px 14px;
+    border-bottom: 1px solid var(--line); background: var(--panel); flex: 0 0 auto; }
+  .tabs button { padding: 6px 14px; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; }
+  .tabs button.active { color: var(--yellow); border-color: var(--yellow); background: #24202a; font-weight: 600; }
+  .tabs .tab-hint { margin-left: auto; color: var(--muted); font-size: 10px; }
+
+  .layout { flex: 1; display: flex; min-height: 0; }
+  aside { width: 344px; flex: 0 0 344px; border-right: 1px solid var(--line);
+    background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .filter { padding: 10px; border-bottom: 1px solid var(--line); }
+  .filter input { width: 100%; background: var(--panel2); border: 1px solid var(--line);
+    color: var(--text); padding: 6px 8px; border-radius: 4px; font-size: 11px; }
+  .filter .stats { margin-top: 7px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+  #list { flex: 1; overflow-y: auto; padding: 8px; }
+  .group { margin-bottom: 12px; }
+  .group > h3 { margin: 6px 4px; font-size: 10px; color: var(--violet); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .5px; }
+  .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  /* .item 既是卡片也是可点击按钮；保留这个 class 名给既有验收探针计数 */
+  .item { display: block; width: 100%; text-align: left; padding: 0; overflow: hidden;
+    background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 6px; cursor: pointer; transition: border-color .12s, transform .12s; }
+  .item:hover { border-color: var(--violet); transform: translateY(-1px); }
+  .item.active { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow) inset; }
+  .item .poster { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+    background: #0d0f16; border-bottom: 1px solid var(--line); }
+  .item .poster-missing { display: flex; align-items: center; justify-content: center;
+    width: 100%; aspect-ratio: 4 / 3; color: var(--muted); font-size: 10px; background: #0d0f16; }
+  .item .body { padding: 6px 8px 7px; }
+  .item .name { display: block; font-size: 11px; font-weight: 600; line-height: 1.3;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .chip { padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px;
+    font-size: 9px; line-height: 1.5; color: var(--muted); }
+  .chip.cc0 { color: var(--green); border-color: #2c5a43; }
+  .chip.ccby { color: var(--yellow); border-color: #5a4a20; }
+  .chip.anim { color: var(--cyan); border-color: #245a53; }
+  /* 资产类型标识：防止把 glTF 骨骼动画误当 4D 高斯。硬规则：4DGS 才用绿，
+     网格一律橙/紫并显式写「非高斯」，静态高斯用青。颜色 + 文字双编码。 */
+  .chip.kind-g4d { color: var(--green); border-color: var(--green); font-weight: 600; }
+  .chip.kind-g3d { color: var(--cyan); border-color: #245a53; }
+  .chip.kind-mesh { color: #ffb37a; border-color: #7a4a25; }
+  .chip.kind-mesh-anim { color: var(--violet); border-color: #5a48a0; font-weight: 600; }
+  .chip.rnd-webgpu { color: #8fd0ff; border-color: #2b5f86; }
+  .chip.rnd-three { color: #b9a7ff; border-color: #4b3f86; }
+  .kind-banner { margin: 0 0 8px; padding: 7px 10px; border-left: 3px solid var(--violet);
+    background: #1b1830; color: #c9b8ff; line-height: 1.6; border-radius: 3px; }
+  .kind-banner b { color: #fff; }
+  #currentBadge .kind-tag { display: inline-block; margin-right: 7px; padding: 1px 7px;
+    border-radius: 3px; font-size: 10px; font-weight: 600; border: 1px solid currentColor; }
+  #currentBadge .kind-tag.g4d { color: var(--green); }
+  #currentBadge .kind-tag.g3d { color: var(--cyan); }
+  #currentBadge .kind-tag.mesh { color: #ffb37a; }
+  #currentBadge .kind-tag.mesh-anim { color: #b9a4ff; }
+  /* 单资产分组的第二格不空着：放该类别的测试用途说明，把留白变成信息 */
+  .group-note { border: 1px dashed var(--line); border-radius: 6px; padding: 8px;
+    font-size: 10px; color: var(--muted); line-height: 1.6; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; }
+  .group-note b { color: var(--violet); display: block; margin-bottom: 3px; }
+
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #stage { flex: 1; position: relative; min-height: 0; background: #0d0f16; }
+  #cv { display: block; width: 100%; height: 100%; }
+  /* 当前模型徽标：预览界面一眼看到「现在到底是哪个模型」 */
+  #currentBadge { position: absolute; left: 14px; top: 12px; max-width: 62%;
+    background: rgba(8,9,13,.86); border: 1px solid var(--yellow); border-left-width: 3px;
+    border-radius: 4px; padding: 7px 11px; line-height: 1.6; pointer-events: none; }
+  #currentBadge b { color: var(--yellow); font-size: 13px; }
+  #currentBadge .sub { display: block; color: var(--muted); font-size: 10px; margin-top: 2px; }
+  #hint { position: absolute; left: 14px; bottom: 12px; color: var(--muted);
+    background: rgba(8,9,13,.72); padding: 6px 10px; border: 1px solid var(--line);
+    border-radius: 4px; pointer-events: none; line-height: 1.6; }
+  #state { position: absolute; right: 14px; top: 12px; padding: 5px 10px;
+    border: 1px solid var(--line); border-radius: 4px; background: rgba(8,9,13,.8);
+    color: var(--muted); }
+  #info { flex: 0 0 auto; max-height: 280px; overflow-y: auto; border-top: 1px solid var(--line);
+    background: var(--panel); padding: 10px 14px; }
+  #info h2 { font-size: 13px; margin: 0 0 6px; }
+  #info .row { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); line-height: 1.7; }
+  #info .row b { color: var(--text); font-weight: 500; }
+  #info .credit { margin-top: 7px; padding: 6px 8px; border-left: 3px solid var(--yellow);
+    background: #1e1c17; color: var(--yellow); line-height: 1.6; word-break: break-word; }
+  #info .credit.none { border-left-color: var(--green); background: #14211c; color: var(--green); }
+  #info .purpose { margin-top: 5px; color: var(--muted); line-height: 1.6; }
+  .controls { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .actions { display: flex; align-items: center; gap: 10px; margin-top: 9px; flex-wrap: wrap; }
+  #snapHint { color: var(--muted); font-size: 10px; line-height: 1.5; }
+  button, select { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    padding: 4px 9px; border-radius: 4px; font-size: 11px; cursor: pointer; }
+  button:hover { border-color: var(--cyan); }
+  button:disabled { opacity: .45; cursor: default; }
+  #progress { flex: 1; min-width: 120px; accent-color: var(--cyan); }
+  .tag { display: inline-block; padding: 1px 6px; margin-right: 4px; border: 1px solid var(--line);
+    border-radius: 3px; font-size: 10px; color: var(--cyan); }
+  .tag.warn { color: var(--yellow); border-color: #5a4a20; }
+  .err { color: var(--red); }
+
+  /* 页签②：引擎与标准。把原先空着的区域变成可查的技术台账 */
+  #panelEngine { flex: 1; overflow-y: auto; padding: 18px 22px 30px; background: var(--bg); }
+  #panelEngine > h2 { margin: 0 0 4px; font-size: 17px; color: var(--yellow); }
+  #panelEngine > .lead { color: var(--muted); line-height: 1.7; margin-bottom: 16px; }
+  /* 页签③：格式矩阵 + 一键案例链接 */
+  #panelFormat > .lead { color: var(--muted); line-height: 1.7; margin-bottom: 16px; }
+  .fmt-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; }
+  .fmt-links a { display: inline-block; padding: 7px 13px; font-size: 12px;
+    border: 1px solid var(--line); border-radius: 8px; color: var(--cyan);
+    text-decoration: none; background: rgba(34, 211, 238, 0.06); transition: background .15s, border-color .15s; }
+  .fmt-links a:hover { background: rgba(34, 211, 238, 0.14); border-color: var(--cyan); }
+  .fmt-links a b { color: var(--yellow); }
+  .engine-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
+  .engine-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 13px 15px; }
+  .engine-card h3 { margin: 0 0 8px; font-size: 13px; color: var(--text); }
+  .engine-card h3 .kind { font-size: 10px; padding: 1px 6px; border-radius: 3px; margin-left: 6px; }
+  .kind.main { color: var(--yellow); border: 1px solid #5a4a20; }
+  .kind.fallback { color: var(--cyan); border: 1px solid #245a53; }
+  .kind.lab { color: var(--violet); border: 1px solid #3a2f66; }
+  .engine-card ul { margin: 0; padding-left: 17px; line-height: 1.8; color: var(--muted); }
+  .engine-card ul b { color: var(--text); font-weight: 500; }
+  .engine-card code, .panel-block code { font-family: Consolas, "Courier New", monospace;
+    background: #0d0f16; padding: 1px 4px; border-radius: 3px; color: var(--cyan); font-size: 10px; }
+  .panel-block { margin-top: 18px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 14px 16px; }
+  .panel-block h3 { margin: 0 0 10px; font-size: 13px; color: var(--cyan); }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 8px; text-align: left; vertical-align: top; }
+  th { color: var(--violet); font-weight: 600; white-space: nowrap; }
+  td { color: var(--muted); line-height: 1.6; }
+  td b { color: var(--text); font-weight: 500; }
+  .ok { color: var(--green); } .warn { color: var(--yellow); } .no { color: var(--red); }
+  .verdict { margin-top: 16px; padding: 12px 15px; border-left: 4px solid var(--yellow);
+    background: #1e1c17; color: var(--text); line-height: 1.85; border-radius: 4px; }
+  .verdict b { color: var(--yellow); }
+  .foot { margin-top: 14px; color: var(--muted); font-size: 10px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>本地合规资产实验室</h1>
+  <span class="sub">离线 · CC0 / CC-BY · 与 Fab 无关</span>
+  <span class="spacer"></span>
+  <span id="offlineBadge" class="badge">外网请求 0</span>
+  <span id="countBadge" class="badge">资产 —</span>
+  <a href="index.html">← 返回 4DGS 主渲染器</a>
+</header>
+
+<div class="tabs" role="tablist" aria-label="资产实验室页签">
+  <button id="tabAssets" role="tab" aria-selected="true" class="active">① 资产库 · 选模型看效果</button>
+  <button id="tabEngine" role="tab" aria-selected="false">② 引擎与标准 · 我们到底用哪个</button>
+  <button id="tabFormat" role="tab" aria-selected="false">③ 格式与调用 · 能渲哪些怎么点</button>
+  <button id="tabWall" role="tab" aria-selected="false">④ 作品墙 · 点开全屏 + 右侧切换</button>
+  <span class="tab-hint">操作顺序：点海报 → 右侧实时预览 → 要升级再查技术标准</span>
+</div>
+
+<div id="panelAssets" class="layout" role="tabpanel">
+  <aside>
+    <div class="filter">
+      <input id="filterInput" type="search" placeholder="按名称 / 类别 / 许可筛选…" autocomplete="off">
+      <div class="stats" id="filterStats">读取清单中…</div>
+    </div>
+    <div id="list"></div>
+  </aside>
+
+  <main>
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="currentBadge">尚未选择模型 · 从左侧海报网格点一个</div>
+      <div id="hint">左键拖拽旋转 · 滚轮缩放 · 右键平移<br>海报为本地渲染器实拍，所见即所得</div>
+      <div id="state">未加载</div>
+    </div>
+    <section id="info">
+      <h2>当前模型信息</h2>
+      <div id="kindBanner" class="kind-banner">本页资产全部是 <b>glTF 2.0 网格 · 非高斯</b>：即使带骨骼/morph 动画也只是网格动画，<b>不是 4DGS 也不是 3DGS</b>。真 4DGS 请切到主渲染器。</div>
+      <div id="infoBody" class="purpose">从左侧海报网格选择一个本地 GLB 资产开始测试。</div>
+      <div class="controls" id="controls" hidden>
+        <button id="playBtn">暂停</button>
+        <select id="clipSel" aria-label="动画片段"></select>
+        <input id="progress" type="range" min="0" max="1000" value="0" aria-label="动画进度">
+        <span id="timeLabel">0.00 / 0.00 s</span>
+        <label style="color:var(--muted)"><input id="spinChk" type="checkbox"> 自动环绕</label>
+      </div>
+      <div class="actions">
+        <button id="snapBtn">📷 拍摄当前视角海报</button>
+        <span id="snapHint">拍的是当前视角 PNG；网格里 15 张统一机位海报由 tools/snap_asset_posters.cjs 批量生成。</span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="panelEngine" role="tabpanel" hidden>
+  <h2>引擎与标准 · 我们到底用哪个</h2>
+  <div class="lead">
+    三个渲染链路各司其职，别混为一谈。主画布是 4DGS，本页只测 glTF 网格模型；
+    下面同时给出「哪一层最符合行业规范」与「以后怎么更新这套开源技术」。
+    同一份结论已写入后台 <code>/api/v1/modules</code> 台账，宿主前端「技术台账」页签可查。
+  </div>
+
+  <div class="engine-grid">
+    <div class="engine-card">
+      <h3>主 4DGS 画布 · :3001 index.html <span class="kind main">主线 · 自研</span></h3>
+      <ul>
+        <li><b>引擎</b>：自研 <b>WebGPU + WGSL</b> 渲染器，底子是 Visionary（Apache-2.0）。</li>
+        <li><b>契约</b>：ONNX <code>gaussian_f16[N,10] + color_sh[N,48] + num_points</code>，ORT 每帧推理，运动项 + sigmaT 时间门控。</li>
+        <li><b>真资产</b>：<code>?model=hq</code> 婚礼 40 万点、<code>?model=rocket</code> 火箭 80 万点，真实 4DGS 原生渲染。</li>
+        <li><b>目标</b>：受 Player 双轴时钟驱动，替代/超越 iframe 借壳，做到真·深度内嵌。</li>
+      </ul>
+    </div>
+    <div class="engine-card">
+      <h3>iframe 借壳兜底 · :3002 / :3003 <span class="kind fallback">稳定兜底</span></h3>
+      <ul>
+        <li>4DV / Gracia <b>原厂播放器</b>经 Player.tsx <code>kind:"embed"</code> 内嵌，先保证真实效果能播。</li>
+        <li>全部是<b>本机镜像</b>，部署断网同样可用，不请求外站。</li>
+        <li>Gracia 时装是 <code>mint v6 / rigel v4</code> 神经体渲染，<b>非高斯</b>，界面诚实标注「原厂·非高斯」。</li>
+        <li>战略定调：借壳保持不动，主线是把它逐步换成自研引擎。</li>
+      </ul>
+    </div>
+    <div class="engine-card">
+      <h3>本页 · 网格资产实验室 <span class="kind lab">测试专用</span></h3>
+      <ul>
+        <li><b>引擎</b>：Three.js <code>WebGLRenderer + GLTFLoader + AnimationMixer + OrbitControls</code>。</li>
+        <li><b>用途</b>：15 个本地合规 GLB 的离线调用、扩展解析、动画时钟、海报拍摄。</li>
+        <li><b>为何不进主画布</b>：<code>render-loop.ts:185-208</code> 把 pointCloud 强转 PointCloud 喂高斯 splatting pass，Object3D 塞进 ModelManager 必崩/黑屏，合流需改 RenderLoop 分层，属核心路径独立大 PR。</li>
+      </ul>
+    </div>
+    <div class="engine-card">
+      <h3>宿主前端 · :5180 <span class="kind fallback">编排层</span></h3>
+      <ul>
+        <li>React + Vite，Canvas 2D <b>双轴插值</b>（视角 × 时间的零训练帧矩阵）。</li>
+        <li>代理固定指向 web4D 自有后端 <code>:8001</code>（FastAPI /api/v1 + /outputs）；<b>绝不指 8000</b>，那是同机 web3D 端口。</li>
+        <li>「技术台账」页签由后台 ModuleRegistry 驱动，跨会话不丢开发痕迹。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="panel-block">
+    <h3>行业规范标准符合度（哪一层最"标准"）</h3>
+    <table>
+      <thead><tr><th>层面</th><th>当前采用</th><th>行业规范 / 标准</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td>网格资产容器</td><td><b>GLB</b>（glTF 2.0 二进制）</td><td>Khronos glTF 2.0，业界事实标准</td><td class="ok">✅ 唯一有正式规范背书的一层</td></tr>
+        <tr><td>材质 / 几何扩展</td><td>KHR_materials_sheen、KHR_texture_transform、KHR_materials_clearcoat / transmission、EXT_mesh_gpu_instancing</td><td>Khronos 已批准的 KHR_* / EXT_* 扩展</td><td class="ok">✅ 按 required/used 声明解析，可降级</td></tr>
+        <tr><td>动画</td><td>glTF animations + THREE.AnimationMixer</td><td>glTF 2.0 LINEAR / STEP / CUBICSPLINE</td><td class="ok">✅ 三种插值都有本地样本</td></tr>
+        <tr><td>贴图</td><td>GLB 内嵌 JPEG / PNG（ToyCar 内嵌 8 张）</td><td>glTF 2.0 images / bufferView</td><td class="ok">✅ 自包含，断网可用</td></tr>
+        <tr><td>许可合规</td><td>SPDX 白名单 CC0-1.0 / CC-BY-4.0 + ATTRIBUTION.json</td><td>SPDX License List / CC-BY 署名义务</td><td class="ok">✅ 7 项需署名已登记；NC / LicenseRef 一律拒绝</td></tr>
+        <tr><td>渲染 API</td><td>主画布 WebGPU / 本页 WebGL2</td><td>W3C WebGPU 1.0、WebGL 2.0</td><td class="ok">✅ 均为标准 Web API</td></tr>
+        <tr><td>相机位姿</td><td>COLMAP PINHOLE（8 机位 × 30 时刻已回灌）</td><td>COLMAP 位姿契约</td><td class="ok">✅ 与训练/采集侧一致</td></tr>
+        <tr><td>4DGS 资产</td><td>自研 ONNX 契约 + PLY / SPLAT / SPZ / SOG</td><td><b>尚无官方标准格式</b>，仅有社区事实标准</td><td class="warn">⚠️ 自研契约，升级必须跑 verify/ 全套</td></tr>
+      </tbody>
+    </table>
+    <div class="verdict">
+      <b>结论：</b>网格侧 <b>glTF 2.0 / Khronos 全链路</b>（GLB + KHR 扩展 + SPDX 许可）是目前唯一有正式标准背书的一层，
+      也是本地资产库要对齐的基准；4DGS 侧没有统一标准，我们以 Visionary 的 ONNX 契约作事实标准做自研适配，
+      <b>不能把自研契约当成行业标准</b>。以后更新这套开源技术：先动加载器 / 契约层，不动渲染核心，
+      每步跑 <code>verify/</code> 全套判据与阴性对照，并保留 iframe 借壳兜底。
+    </div>
+  </div>
+
+  <div class="panel-block">
+    <h3>开源技术升级路径与许可红线</h3>
+    <table>
+      <thead><tr><th>组件</th><th>许可</th><th>能否商用 / 改造</th><th>更新策略</th></tr></thead>
+      <tbody>
+        <tr><td>Visionary（= :3001 引擎底子）</td><td>Apache-2.0</td><td class="ok">✅ 可改可发</td><td>升级前跑 ONNX 契约判据 + hq/rocket 双资产预览</td></tr>
+        <tr><td>Spark（WebGL 3DGS）</td><td>MIT</td><td class="ok">✅ 可改可发</td><td>WebGPU 不可用时的降级路线</td></tr>
+        <tr><td>4DGaussians（CVPR'24 基准）</td><td>Apache-2.0</td><td class="ok">✅ 可改可发</td><td>训练基准对照，不进渲染主链路</td></tr>
+        <tr><td>FreeTimeGS（4DV 血统 space-time 4DGS）</td><td>AGPL-3.0</td><td class="warn">⚠️ 传染性，商用需评估</td><td>只作训练路线 B 参考，不并入产品代码</td></tr>
+        <tr><td>4DGT（Meta）</td><td>CC BY-NC</td><td class="no">❌ 禁商用</td><td>只读参考</td></tr>
+        <tr><td>4DV / Gracia 原厂</td><td>闭源</td><td class="no">❌ 仅本机验证</td><td>iframe 借壳，不复制其代码</td></tr>
+        <tr><td>three.js（本页）</td><td>MIT</td><td class="ok">✅ 可改可发</td><td>升级需回归 15 个 GLB 加载 + 重拍 15 张海报</td></tr>
+      </tbody>
+    </table>
+    <div class="foot">
+      台账同步：本页结论由 <code>tools/seed_mesh_registry.py</code> 写入后台 ModuleRegistry，宿主前端「技术台账」新增
+      「本地合规网格资产库」「引擎选型与行业标准」两个模块页签。海报由本机渲染器实拍（480×360，断网可用），
+      禁止使用 Fab 缩略图或任何外链图片。
+    </div>
+  </div>
+</div>
+
+<div id="panelFormat" role="tabpanel" hidden>
+  <h2>格式与调用 · 能渲哪些、怎么一键点开</h2>
+  <div class="lead">
+    主画布（自研 WebGPU 引擎）渲染<b>高斯类</b>格式；<b>glTF / GLB 网格</b>在本页「① 资产库」用
+    Three.js WebGL 渲染（架构决策：网格不进高斯管线，见页签②）。真实 WebGPU 渲染效果需桌面 Chrome。
+  </div>
+  <table>
+    <thead>
+      <tr><th>格式</th><th>资产类型</th><th>渲染引擎</th><th>动态能力</th><th>内置案例</th><th>怎么调用</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><b>.onnx</b>（自研 4DGS 契约）</td><td><b class="ok">4DGS · 高斯</b></td><td>主画布 · WebGPU</td><td><b>真 4D</b>（运动 + 时间门控）</td><td>6 个（含婚礼 40 万点 / 火箭 80 万点）</td><td>下面按钮一键点开 / <code>?model=</code></td></tr>
+      <tr><td><b>.4dgs</b>（自有容器 v0.9.28）</td><td><b class="ok">4DGS · 高斯</b></td><td>主画布 · WebGPU</td><td><b>真 4D</b>（静态 + 运动学单文件）</td><td>1 个（native4d-wedding 40 万点）</td><td>下面按钮 / 拖入主画布</td></tr>
+      <tr><td>.ply / .splat / .spz / .sog / .ksplat</td><td><b>静态 3DGS · 高斯</b></td><td>主画布 · WebGPU</td><td>无时间维（不是 4D）</td><td>8 点微型样本（真实采集案例待补）</td><td>拖入主画布 dropZone</td></tr>
+      <tr><td><b>glTF / GLB</b>（含骨骼 / morph 动画）</td><td><b class="no">网格动画 · 非高斯</b></td><td>本页 · Three.js WebGL</td><td>骨骼 / morph 关键帧（<b class="no">不是 4DGS</b>）</td><td><b>15 个 Khronos 官方案例</b>（CC0 / CC-BY）</td><td>切到页签①点海报即用</td></tr>
+      <tr><td>帧序列 / 视频</td><td><b class="no">2D 图片 · 非 3D 非高斯</b></td><td>宿主 Player · Canvas 2D</td><td>✅ 双轴时钟驱动（图片淡入）</td><td>Player 渲染源</td><td><a href="/player" target="_blank">打开 Player ↗</a></td></tr>
+      <tr><td><b>.c.ply</b>（4DV 官方分段，本机镜像）</td><td><b class="ok">4DGS · 高斯</b></td><td>原厂播放器 · <code>/dv</code>（未转 ONNX）</td><td><b>真逐点运动</b>（motion + σT 门控）</td><td><b>4 个真实案例</b>：婚礼 8s / 火箭 34s / 猫 50s / 说话人 45.7s</td><td>下面「4DV 真实资产」按钮 / <code>/dv/viewer/&lt;case&gt;</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>4DGS 案例 · 一键用自研引擎渲染</h2>
+  <div class="fmt-links">
+    <a href="/engine/?model=hq">婚礼 HQ · 40 万点真 4D</a>
+    <a href="/engine/?model=rocket">火箭 HQ · 80 万点 · 34s</a>
+    <a href="/engine/?model=wedding4d">原生 4D · GPU compute 求值</a>
+    <a href="/engine/?model=c4d"><b>.4dgs 容器 · 单文件 40 万点</b></a>
+    <a href="/engine/?model=real">婚礼（降级对照）</a>
+    <a href="/engine/?model=strict">婚礼（严格时间窗对照）</a>
+    <a href="/engine/?model=proc">程序化合成（验证用）</a>
+  </div>
+
+  <h2>4DV 真实资产 · 原厂播放器同源借壳（本机镜像，断网可用）</h2>
+  <div class="lead">
+    以下是刚补齐的 <b>4 个真实采集 4DGS</b>：婚礼 / 火箭 / 猫 / 说话人。它们走原厂播放器 <code>/dv</code>（尚未转自研 ONNX），
+    版权归 4DV.ai，<b>仅本机技术研究，不得商用或再分发</b>。猫与说话人逐点运动非零 77.5% / 81.7%，是真形变资产；
+    火箭 36.6% 且 65.7% 点恒活跃，动态以官方相机轨迹为主。
+  </div>
+  <div class="fmt-links">
+    <a href="/dv/viewer/wedding?nowheel&amp;lang=en&amp;showdemo=4dv">婚礼 · 8s（2 段）</a>
+    <a href="/dv/viewer/rocket?nowheel&amp;lang=en&amp;showdemo=4dv">火箭 · 34s（7 段）</a>
+    <a href="/dv/viewer/cat?nowheel&amp;lang=en&amp;showdemo=4dv"><b>猫 · 50s（10 段·新增）</b></a>
+    <a href="/dv/viewer/timtalk?nowheel&amp;lang=en&amp;showdemo=4dv"><b>说话人 · 45.7s（10 段·新增）</b></a>
+  </div>
+  <div class="lead">
+    GLB 15 个案例在页签①的海报网格里点开即播（Fox 三段骨骼动画 / CesiumMan / AnimatedMorphCube / ToyCar…），
+    CC-BY 资产已自动署名。拖拽格式：<code>.onnx .ply .spz .splat .sog .ksplat .4dgs</code>。
+  </div>
+  <div class="foot">
+    诚实标注：① 主画布不渲染 GLB（RenderLoop 分层渲染属独立大 PR，见页签②）；② .ply 等静态高斯格式暂无内置真实采集案例，
+    仅有 compliant/gaussian 的 8 点微型样本；③ 所有链接在本机 :5180 同源，断网可用。
+  </div>
+</div>
+
+<div id="panelWall" role="tabpanel" hidden>
+  <div id="wallGrid" class="wall-grid"></div>
+  <div id="wallHero" class="wall-hero" hidden>
+    <div id="wallStage">
+      <iframe id="wallFrame" title="作品全屏预览" allow="autoplay; fullscreen"></iframe>
+      <div id="wallTitle"></div>
+      <div id="wallCard"></div>
+    </div>
+    <div class="wall-rail">
+      <button id="railUp" class="arrow" aria-label="上一个作品">⌃</button>
+      <div id="railList" class="wall-rail-list"></div>
+      <button id="railDown" class="arrow" aria-label="下一个作品">⌄</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/src/assets-lab/main.ts"></script>
+</body>
+</html>

@@ -5,7 +5,7 @@ const { chromium } = require('C:/Users/boston/.workbuddy/binaries/node/workspace
 const fs = require('fs');
 
 const NAME = process.argv[2] || 'rocket';
-const URL_ = `http://127.0.0.1:3002/viewer/${NAME}?nowheel&lang=en&showdemo=4dv`;
+const URL_ = `http://127.0.0.1:5180/dv/viewer/${NAME}?nowheel&lang=en&showdemo=4dv`;
 const TAG = process.argv[3] || `4dv-${NAME}`;
 const OUT = 'D:/HBuilderProjects/web4D/verify';
 

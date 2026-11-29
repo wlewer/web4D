@@ -26,6 +26,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = new Set(process.argv.slice(2));
 const NO_OPEN = argv.has('--no-open');
 const DRY = argv.has('--dry-run');
+// 单入口（2026-11-16 用户拍板）：web4D 只监听两个端口，避免和同机 web3D 的
+// 8000 / 5173 抢端口导致开发受阻。
+//   :5180  唯一对外入口 —— React 控制台 + /engine(自研 4DGS) + /dv(4DV) + /gracia(Gracia)。
+//          由 frontend/vite/single-entry.ts 在同一进程内托管，不再另起 :3001/:3002/:3003。
+//   :8001  FastAPI 内部 API —— 浏览器只经 :5180 的 /api、/outputs 代理访问，不直接访问。
+// --web4d 保留为兼容别名：它描述的「独立栈」如今就是默认行为，加不加都一样。
+const WEB4D = argv.has('--web4d');
 
 const C = {
   reset: '\x1b[0m',
@@ -52,46 +59,29 @@ const VITE = ['node_modules/vite/bin/vite.js'];
 /** @type {{name:string, port:number, cwd:string, cmd:string, args:string[], color:string, note:string, url:string}[]} */
 const SERVICES = [
   {
-    name: '4DGS 引擎',
-    port: 3001,
-    cwd: '4dgs-viewer',
-    cmd: process.execPath,
-    args: [...VITE, '--host', '127.0.0.1', '--port', '3001', '--strictPort', '--clearScreen', 'false'],
-    color: C.cyan,
-    note: '自研渲染 + 4DGS 资产',
-    url: 'http://127.0.0.1:3001/?model=real',
+    name: 'web4D 后端',
+    port: 8001,
+    cwd: 'backend',
+    cmd: path.join(ROOT, '.venv', 'Scripts', 'python.exe'),
+    args: ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8001'],
+    color: C.blue,
+    note: 'FastAPI /api/v1（仅内部）',
+    url: 'http://127.0.0.1:5180/api/v1/modules',
   },
   {
-    name: '4DV 官方',
-    port: 3002,
-    cwd: '4dv-local',
-    cmd: process.execPath,
-    args: ['serve.cjs'],
-    color: C.magenta,
-    note: '第三方播放器镜像',
-    url: 'http://127.0.0.1:3002/viewer/wedding?nowheel&lang=en&showdemo=4dv',
-  },
-  {
-    name: 'Gracia 官方',
-    port: 3003,
-    cwd: 'gracia-local',
-    cmd: process.execPath,
-    args: ['serve.cjs'],
-    color: C.yellow,
-    note: '第三方 SDK 镜像',
-    url: 'http://127.0.0.1:3003/',
-  },
-  {
-    name: 'web4D 前端',
+    name: 'web4D 控制台',
     port: 5180,
     cwd: 'frontend',
     cmd: process.execPath,
     args: [...VITE, '--host', '127.0.0.1', '--port', '5180', '--strictPort', '--clearScreen', 'false'],
     color: C.green,
-    note: '含 /player 内嵌页',
-    url: 'http://127.0.0.1:5180/player',
+    note: '单入口：控制台+引擎+借壳',
+    url: 'http://127.0.0.1:5180/',
   },
 ];
+
+// 对外只暴露这一个地址；用户和文档都不需要再记任何其它端口。
+const ENTRY_URL = 'http://127.0.0.1:5180/';
 
 const pad = (s, n) => String(s).padEnd(n, ' ');
 const tag = (svc) => `${svc.color}[${svc.port}]${C.reset}`;
@@ -148,6 +138,7 @@ function startService(svc) {
       ...process.env,
       // 管道不是 TTY，vite 默认不着色；但我们只在终端里才要颜色
       FORCE_COLOR: COLOR ? '1' : '0',
+      ...(svc.env || {}),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
@@ -186,10 +177,12 @@ async function main() {
 
   // ---- 预检：node 与关键文件 -------------------------------------------------
   const expected = [
-    ['4dgs-viewer/node_modules/vite/bin/vite.js', '在 4dgs-viewer 里执行 npm install'],
+    // :5180 的子 Vite 以 4dgs-viewer 为 root，依赖从它自己的 node_modules 解析
+    ['4dgs-viewer/node_modules/onnxruntime-web/package.json', '在 4dgs-viewer 里执行 npm install'],
     ['frontend/node_modules/vite/bin/vite.js', '在 frontend 里执行 npm install'],
-    ['4dv-local/serve.cjs', '仓库不完整，缺少 4dv-local/serve.cjs'],
-    ['gracia-local/serve.cjs', '仓库不完整，缺少 gracia-local/serve.cjs'],
+    ['.venv/Scripts/python.exe', '缺少 .venv，先创建 web4D 独立虚拟环境'],
+    ['4dv-local/serve.cjs', '仓库不完整，缺少 4dv-local/serve.cjs（/dv 托管目录）'],
+    ['gracia-local/serve.cjs', '仓库不完整，缺少 gracia-local/serve.cjs（/gracia 托管目录）'],
   ];
   const missing = [];
   const fs = await import('node:fs');
@@ -202,7 +195,9 @@ async function main() {
     log('');
     process.exit(1);
   }
-  log(`  ${C.dim}node${C.reset} ${process.version}  ${C.dim}· 4 个服务 · 只绑定 127.0.0.1${C.reset}`);
+  log(`  ${C.dim}node${C.reset} ${process.version}  ${C.dim}· ${SERVICES.length} 个端口 · 唯一对外 :5180 · 只绑定 127.0.0.1${C.reset}`);
+  log(`  ${C.dim}/engine /dv /gracia 均由 :5180 进程内托管；:8001 仅内部 API${C.reset}`);
+  if (WEB4D) log(`  ${C.dim}--web4d 已是默认行为，无需再传${C.reset}`);
   log('');
 
   // ---- 端口占用则复用，不重复起 ---------------------------------------------
@@ -254,10 +249,10 @@ async function main() {
   log('');
 
   if (states.every(Boolean)) {
-    log(`  ${C.dim}打开${C.reset} ${C.bold}http://127.0.0.1:3001/?model=real${C.reset}`);
+    log(`  ${C.dim}打开${C.reset} ${C.bold}${ENTRY_URL}${C.reset}`);
     SERVICES.forEach((s) => log(`    ${C.dim}${s.note.padEnd(22)}${C.reset}${s.url}`));
     log('');
-    openBrowser('http://127.0.0.1:3001/?model=real');
+    openBrowser(ENTRY_URL);
   } else {
     const down = SERVICES.filter((_, i) => !states[i]).map((s) => ':' + s.port);
     log(`  ${C.red}${down.join(' / ')} 没有起来，看上面带该端口前缀的最后几行日志。${C.reset}`);

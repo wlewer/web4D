@@ -35,6 +35,16 @@ export class ThreeJSModelData implements ThreeJSDataSource {
     return this._modelType;
   }
 
+  /**
+   * 返回 glTF/GLB 自带的 AnimationClip 列表。
+   * GLTFLoaderAdapter 会把 gltf.animations 挂到 scene.userData.gltfAnimations，
+   * 这里透传；非 glTF 格式（OBJ/STL/PLY/FBX）返回空数组。
+   */
+  animations(): any[] {
+    const clips = this._object3D.userData?.gltfAnimations;
+    return Array.isArray(clips) ? clips : [];
+  }
+
   bbox(): { min: [number, number, number]; max: [number, number, number] } {
     return this._bbox;
   }
@@ -107,6 +117,9 @@ abstract class ThreeJSLoaderAdapter<T extends THREE.Object3D> implements ILoader
  * GLTF/GLB 加载器适配器
  */
 export class GLTFLoaderAdapter extends ThreeJSLoaderAdapter<THREE.Group> {
+  /** 最近一次解析出的动画剪辑（便于调用方不经 object3D 直接读取） */
+  private _lastAnimations: any[] = [];
+
   constructor() {
     super(new GLTFLoader());
   }
@@ -119,6 +132,10 @@ export class GLTFLoaderAdapter extends ThreeJSLoaderAdapter<THREE.Group> {
     return 'gltf';
   }
 
+  getLastAnimations(): any[] {
+    return this._lastAnimations;
+  }
+
   protected async loadFromUrl(url: string, options?: LoadingOptions): Promise<THREE.Group> {
     return new Promise((resolve, reject) => {
       this.loader.load(
@@ -126,6 +143,17 @@ export class GLTFLoaderAdapter extends ThreeJSLoaderAdapter<THREE.Group> {
         (gltf: any) => {
           // 保留 GLTF 自带材质，仅补充阴影配置
           this.applyShadowsAndMaterial(gltf.scene);
+
+          // 历史缺陷：这里只 resolve(gltf.scene)，gltf.animations 被丢弃，
+          // Fox(Survey/Walk/Run)、CesiumMan(clip0)、InterpolationTest(9 clips)、
+          // AnimatedMorphCube(Square) 加载后全部变成静态模型。
+          // 把 clips 挂到 scene.userData，ThreeJSModelData.animations() 即可透传，
+          // 且不改变 ILoader<ThreeJSModelData> 的任何签名（纯增量、向后兼容）。
+          const clips: any[] = Array.isArray(gltf.animations) ? gltf.animations : [];
+          gltf.scene.userData = gltf.scene.userData || {};
+          gltf.scene.userData.gltfAnimations = clips;
+          this._lastAnimations = clips;
+
           resolve(gltf.scene);
         },
         (progress: any) => {

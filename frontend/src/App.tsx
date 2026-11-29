@@ -6,6 +6,9 @@ import Studio from "@/pages/Studio";
 import Pipeline from "@/pages/Pipeline";
 import Player from "@/pages/Player";
 import TechRegistry from "@/pages/TechRegistry";
+import ServiceMap from "@/pages/ServiceMap";
+import Real4DGS from "@/pages/Real4DGS";
+import Wall from "@/pages/Wall";
 import { useAppStore } from "@/store/useAppStore";
 
 export default function App() {
@@ -26,7 +29,10 @@ export default function App() {
         <Route path="/studio" element={<Studio />} />
         <Route path="/pipeline" element={<Pipeline />} />
         <Route path="/player" element={<Player />} />
+        <Route path="/real4dgs" element={<Real4DGS />} />
+        <Route path="/wall" element={<Wall />} />
         <Route path="/registry" element={<TechRegistry />} />
+        <Route path="/services" element={<ServiceMap />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppLayout>

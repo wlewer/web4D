@@ -4,11 +4,8 @@
     <meta charset="UTF-8" />
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
+    <!-- 断网部署硬约束：不引 Google Fonts 等任何外链 CDN，字体一律走系统字体栈。
+         2026-11-16 运行时取证抓到 20 个 fonts.googleapis/gstatic 请求，已全部移除。 -->
     <title>Web4D · 软件定义虚拟采集棚</title>
   </head>
   <body>

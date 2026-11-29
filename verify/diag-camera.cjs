@@ -3,7 +3,7 @@ const { chromium } = require('C:/Users/boston/.workbuddy/binaries/node/workspace
 (async () => {
   const browser = await chromium.launch({ headless: false, channel: 'chrome', args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
-  await page.goto('http://127.0.0.1:3001/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto('http://127.0.0.1:5180/engine/', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => document.getElementById('statusLine')?.textContent.includes('就绪'), { timeout: 90000 });
   await page.evaluate(() => document.getElementById('playBtn')?.click()); // 暂停
   await page.waitForTimeout(500);

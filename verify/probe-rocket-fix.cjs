@@ -21,7 +21,7 @@ const CASES = ["none", "y", "rotx", "rotz"];
     if (/web4D|WebGPU|error|fail/i.test(t)) console.log("[console]", t.slice(0, 200));
   });
 
-  await page.goto("http://127.0.0.1:3001/?model=rocket&fix=none", { waitUntil: "load" });
+  await page.goto("http://127.0.0.1:5180/engine/?model=rocket&fix=none", { waitUntil: "load" });
   const gpu = await page.evaluate(async () => {
     if (!navigator.gpu) return { gpu: false };
     try {
@@ -38,7 +38,7 @@ const CASES = ["none", "y", "rotx", "rotz"];
   }
 
   for (const fix of CASES) {
-    await page.goto(`http://127.0.0.1:3001/?model=rocket&fix=${fix}`, { waitUntil: "load" });
+    await page.goto(`http://127.0.0.1:5180/engine/?model=rocket&fix=${fix}`, { waitUntil: "load" });
     const ok = await page
       .waitForFunction(
         () => {

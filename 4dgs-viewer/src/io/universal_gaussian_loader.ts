@@ -5,6 +5,7 @@ import { CompressedPLYLoader } from './compressed_ply_loader';
 import { SplatLoader } from './splat_loader';
 import { KSplatLoader } from './ksplat_loader';
 import { SPZLoader } from './spz_loader';
+import { FourDgsLoader } from './four_dgs_loader';
 import { SOGLoader } from './sog_loader';
 
 export class UniversalGaussianLoader implements ILoader<PLYGaussianData> {
@@ -18,6 +19,7 @@ export class UniversalGaussianLoader implements ILoader<PLYGaussianData> {
       ['ksplat', new KSplatLoader()],
       ['splat', new SplatLoader()],
       ['spz', new SPZLoader()],
+      ['4dgs', new FourDgsLoader()],
     ]);
   }
 
@@ -47,6 +49,7 @@ export class UniversalGaussianLoader implements ILoader<PLYGaussianData> {
     const lower = filename.toLowerCase();
     
     // 优先匹配更具体的扩展名
+    if (lower.endsWith('.4dgs')) return this.loaders.get('4dgs')!;
     if (lower.endsWith('.compressed.ply')) return this.loaders.get('compressed.ply')!;
     if (lower.endsWith('.ksplat')) return this.loaders.get('ksplat')!;
     if (lower.endsWith('.splat')) return this.loaders.get('splat')!;

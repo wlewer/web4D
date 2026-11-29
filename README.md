@@ -28,47 +28,69 @@ CPU 模式本机实测（i7-1360P / 无 NVIDIA GPU）：6 视角 48 帧约 4.2 �
 
 ---
 
-## 二、快速启动（4DGS 播放器）
+## 二、快速启动（单入口 · 两个端口）
 
 ```powershell
-# 1) 引擎依赖
-cd 4dgs-viewer
-npm install          # postinstall 会把 onnxruntime 的 wasm 拷到 src/ort/
+# 1) 依赖（两个前端各装一次）
+cd 4dgs-viewer; npm install   # postinstall 会把 onnxruntime 的 wasm 拷到 src/ort/
+cd ../frontend;  npm install
 
 # 2) 模型资产（不入库，需本地生成，见下一节）
 
-# 3) 一键起 4 个服务（单窗口，日志按端口前缀汇总，四行都是"就绪"才算起来）
+# 3) 一键起 2 个服务（单窗口，两行都"就绪"才算起来）
 cd ..
 start-4dgs.bat
 ```
 
-> **只开一个窗口。** `start-4dgs.bat` 只是一层薄壳，真正的多路复用逻辑在
-> `tools/dev-server.mjs`：四个服务共用一个终端，日志按 `[3001]` / `[3002]` /
-> `[3003]` / `[5180]` 前缀区分，Ctrl+C 一次全停，端口已被占用就复用而不是再起一份。
-> 两个 vite 都显式带 `--clearScreen false`，否则它们会互相把对方的日志擦掉。
+> **只开一个窗口、只访问一个地址：`http://127.0.0.1:5180/`。**
+> `tools/dev-server.mjs` 只起 `:8001`（FastAPI 内部 API）+ `:5180`（控制台），
+> 日志按 `[8001]` / `[5180]` 前缀区分，Ctrl+C 一次全停，端口已被占用就复用而不是再起一份。
+> `/engine`、`/dv`、`/gracia` 由 5180 进程内的 `frontend/vite/single-entry.ts`
+> 托管（子 Vite 中间件 + 原厂静态目录响应层改写），**不再监听 3001 / 3002 / 3003 / 5174**；
+> web3D 的 3001 / 5173 / 8000 一律不碰。唯一 vite 仍带 `--clearScreen false` 与 `--strictPort`。
 >
 > **bat 本身有两条硬约束**：必须 **CRLF 行尾 + 纯 ASCII**，否则双击闪退并打印
 > `'5001'` / `'ly)'` 这类被切碎的残片命令。改动后跑
-> `python verify/check_bat_lint.py`（25 项，含 8 条阴性对照，覆盖 bat 与启动器两层）。
-> 常见问题与中文说明见 `README-START.txt`。
+> `python verify/check_bat_lint.py`（29 项，含 10 条阴性对照，覆盖 bat / 启动器 / 端口表三层）。
+> 常见问题与中文说明见 `README-START.txt`，架构与判据见 `docs/单入口端口治理-v1.0.md`。
 
-| 服务 | 地址 | 作用 |
-|---|---|---|
-| 引擎（vite） | http://127.0.0.1:3001 | 独立播放器窗口，`?model=<key>` 切资产 |
-| 宿主前端 | http://127.0.0.1:5180 | 播放器页面，可内嵌引擎（iframe） |
-| 后端 API | http://127.0.0.1:8000 | 项目管理、生成任务 |
-| 4DV 本地样例 | http://127.0.0.1:3002 | 第三方播放器对照（需自备资产） |
-| Gracia 本地镜像 | http://127.0.0.1:3003 | 第三方 SDK 对照 |
+| 地址（都在 5180 下） | 作用 |
+|---|---|
+| http://127.0.0.1:5180/ | **唯一对外入口**：总览 / 采集棚 / 管线看板 / 播放器 / 技术台账 |
+| http://127.0.0.1:5180/services | 「入口与服务」页：各挂载点在线状态与内部实现说明 |
+| http://127.0.0.1:5180/engine/ | 自研 WebGPU 4DGS 引擎，`?model=<key>` 切资产（原 :3001） |
+| http://127.0.0.1:5180/engine/assets-lab.html | 本地合规资产实验室：15 个 GLB 的海报网格 + 实时预览 + 当前模型徽标 + 动画 + 拍照 + 引擎与标准页签（独立 WebGL 画布，不占主画布） |
+| http://127.0.0.1:5180/dv/ | 4DV 原厂播放器镜像（原 :3002） |
+| http://127.0.0.1:5180/gracia/ | Gracia 原厂神经体渲染镜像（原 :3003） |
+| http://127.0.0.1:5180/api/v1/… | 经 5180 代理访问内部 `:8001`（web4D 自有后端，**绝不指 web3D 的 8000**） |
+
+> 物理监听只有 **5180 + 8001** 两个端口，且都绑定 127.0.0.1；浏览器永远只访问 5180。
+> 原厂页面里的硬编码根路径与外链遥测（PostHog / Sentry）在响应层收敛，磁盘镜像文件零改动，断网可用。
 
 ### 资产切换与朝向
 
 ```
-:3001/?model=wedding4d     # 4DV 婚礼 · 原生 4D（GPU 求值）
-:3001/?model=rocket        # 4DV 火箭 HQ
-:3001/?fix=auto|none|rotx180|flipZ   # 坐标校正对照
+/engine/?model=wedding4d     # 4DV 婚礼 · 原生 4D（GPU 求值）
+/engine/?model=rocket        # 4DV 火箭 HQ
+/engine/?fix=auto|none|rotx180|flipZ   # 坐标校正对照
 ```
 
 侧栏「模型朝向 · 旋转工具」可一键切 ±180° 预设或按轴 ±90° 微调，用于把倒置/侧翻的资产转正（不同来源的资产坐标系不同）。
+
+> **GLB / glTF 边界**：主画布是 4DGS 高斯渲染管线（`RenderLoop` 把模型当点云喂 splatting pass），不能渲染网格模型；请到 `/engine/assets-lab.html` 用独立 WebGL 画布测试。资产来源为 Khronos 官方 CC0 / CC-BY 样本，全部本地自包含、运行时零外网，`MANIFEST.json` 是唯一清单真源，CC-BY 资产展示时必须署名。详见 `docs/功能与操控性能审计-v1.0.md` §7.8。
+
+### 引擎与标准（回答「咱们到底用哪个」）
+
+| 链路 | 引擎 | 定位 |
+|---|---|---|
+| 主 4DGS 画布 | **自研 WebGPU + WGSL**（底子 Visionary / Apache-2.0，ONNX 契约） | 主线，`?model=hq` 40 万点 / `?model=rocket` 80 万点原生渲染 |
+| iframe 借壳 | 4DV / Gracia 原厂播放器（`/dv` / `/gracia` 同源挂载） | 稳定兜底，Gracia 是神经体渲染、非高斯，诚实标注 |
+| 网格资产实验室 | Three.js **WebGLRenderer** + GLTFLoader | 只测 glTF 2.0 网格，不进主画布 |
+| 宿主前端 | React + Canvas 2D 双轴插值，代理 → :8001 | 编排层 |
+
+**行业规范结论**：网格侧 **glTF 2.0 / Khronos 全链路**（GLB + KHR 扩展 + SPDX 许可）是唯一有正式标准背书的一层；4DGS 侧尚无官方标准格式，以 Visionary 的 ONNX 契约作事实标准做自研适配，**不能当成行业标准**。升级开源技术先动加载器 / 契约层、不动渲染核心，每步跑 `verify/` 全套与阴性对照，并保留 iframe 兜底。完整对照表在 `/engine/assets-lab.html` 的「引擎与标准」页签，后台 `/api/v1/modules` 也有同款台账（模块 `engine-stack-standard`）。
+
+**海报**：15 张 480×360 PNG 由 `tools/snap_asset_posters.cjs` 对本地 GLB 逐个实拍，`compliant/posters/` 是真源、`frontend/public/models/compliant/posters/` 是 :5180 同源镜像（由 `tools/attach_posters.py` 同步）。零外链缩略图，断网可用。
 
 ### 各平台的模型怎么进来
 
@@ -114,7 +136,7 @@ start-4dgs.bat
 ```
 
 ```ts
-// 要完整控制权：SDK（34.9 KB / 零依赖 / 可跨域）
+// 要完整控制权：SDK（37.1 KB / 零依赖 / 可跨域）
 import { Web4DPlayer } from 'web4d-player';
 const player = await Web4DPlayer.create({
   container: document.querySelector('#stage'),
@@ -140,6 +162,29 @@ npm --prefix 4dgs-viewer run build:sdk   # → 4dgs-viewer/dist-sdk/web4d-player
 
 协议契约（消息表 / 回执义务 / 状态机 / 错误码 / origin 白名单）、以及「插件化之后项目独特性
 落在哪一层」的分析，见 [`docs/4DGS插件化与宿主嵌入-v1.0.md`](docs/4DGS插件化与宿主嵌入-v1.0.md)。
+
+### 品牌水印：资产与播放器带同一枚指纹（v0.9.10 新增）
+
+我们的东西一旦发出去（给客户 / 上第三方平台 / 被二次分发），就要能回答「这份文件出自哪」。
+所以指纹落在**四个地方，逐字相同**：
+
+| 落点 | 形式 | 谁来看 |
+|---|---|---|
+| `.4dgs` 容器 | `BRND` section（UTF-8 JSON，含 `bind` 内容绑定） | 任何读容器的工具 |
+| `.ftgs.ply` 导出 | 头注释 `comment web4d_brand <hex>` | PLY 生态（一律忽略注释，零风险） |
+| 嵌入协议 | `capabilities.brand` | 宿主可断言连的是谁的播放器 |
+| SDK 产物 | 文件头 banner + 导出的 `BRAND_ID` 常量 | 拿到 `web4d-player.js` 的人 |
+
+```bash
+# 查一份文件是谁产的（--expect 不符、或水印绑定失配 → 退出码 1）
+python tools\4dgs\4dgs_ref.py brand a.4dgs --json
+python tools\4dgs\4dgs_ref.py brand a.4dgs --expect d642a93e514ebf10b22d8d920cbc934d
+```
+
+`bind` 是「除 `BRND` 外所有 section 的 `fourcc + crc32` 的 CRC32」，所以水印**不能搬到别的
+资产上**（会失配），改了内容却没重算也会暴露。但要清楚它**不是防伪**：算法公开、无密钥，
+任何人都能伪造。它的价值是溯源与统计，不是授权——真要防伪得上非对称签名（规范里 `sig` 键
+已预留）。完整边界见 `spec/4dgs-container-v0.1.md` §5.3.4。
 
 ---
 
@@ -268,14 +313,22 @@ node verify\check_ftgs_official_player.mjs --duration 11
 ### 插件嵌入（不需要 GPU / 不需要模型）
 
 ```powershell
-# 协议层：50 项判据（字面量夹具 + 拒绝矩阵 + 回执义务表 + 数值口径 + 阴性对照）
+# 协议层：54 项判据（字面量夹具 + 拒绝矩阵 + 回执义务表 + 数值口径 + 阴性对照）
 node verify\check_embed_protocol.mjs
 
-# 运行时：34 项判据（真 iframe / 真 postMessage / 真 Shadow DOM）
+# 运行时：37 项判据（真 iframe / 真 postMessage / 真 Shadow DOM）
 #   自动拉起 vite dev；--headed 可看画面
 #   含 4 条阴性对照：不 ack → E_TIMEOUT、版本 +1 → E_VERSION、不握手 → E_TIMEOUT、
 #   无 GPU → E_NO_WEBGPU；以及 origin 白名单的「0 条回包 vs 有回包」成对判据
 node verify\check_embed_runtime.mjs
+```
+
+### 品牌水印（容器 + 跨实现 + 分发面）
+
+```powershell
+# 50 项判据：四处指纹一致 / 往返 / 确定性 / 零渲染影响 /
+#   TS 独立实现算同一个 bind / CLI 退出码 / 8 项阴性对照
+.venv\Scripts\python.exe verify\check_brand_watermark.py
 ```
 
 后端与 GPU Worker 的测试见 `backend/tests`、`gpu-worker/tests`。

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as THREE from "three";
 import { api } from "@/api/client";
-import { viewBlend } from "@/lib/interp";
+import { viewBlend, viewBlendByAzimuth, azimuthAt, sharpenViewAlpha } from "@/lib/interp";
+import { ENGINE_HOME, GS_ORIGIN, GRACIA_URL, dvEmbedUrl } from "@/lib/endpoints";
 import { IconCube, IconFolder, IconLayers, Select } from "@/components/ui/Select";
 import type { Asset } from "@/types";
 
@@ -47,55 +48,101 @@ const RENDER_SOURCES: RenderSource[] = [
     label: "4DV 火箭（真实）",
     action: "mode",
     kind: "embed",
-    embedUrl:
-      "http://127.0.0.1:3002/viewer/rocket?nowheel&lang=en&showdemo=4dv&autostart=1",
-    title: "4DV 原厂 WebGPU 播放器本地镜像，真实采集火箭 4DGS（需 :3002）",
+    embedUrl: dvEmbedUrl("rocket"),
+    title: "4DV 原厂 WebGPU 播放器本地镜像，真实采集火箭 4DGS（经 5180 同源挂载 /dv）",
   },
   {
     key: "dv-wedding",
     label: "4DV 婚礼（真实）",
     action: "mode",
     kind: "embed",
-    embedUrl:
-      "http://127.0.0.1:3002/viewer/wedding?nowheel&lang=en&showdemo=4dv&autostart=1",
-    title: "4DV 原厂 WebGPU 播放器本地镜像，真实采集婚礼 4DGS（需 :3002）",
+    embedUrl: dvEmbedUrl("wedding"),
+    title: "4DV 原厂 WebGPU 播放器本地镜像，真实采集婚礼 4DGS（经 5180 同源挂载 /dv）",
   },
   {
     key: "gracia-fashion",
-    label: "Gracia 时装（原厂·非高斯）",
+    label: "Gracia 时装（2024旧版·mint v6·非高斯）",
     action: "mode",
     kind: "embed",
-    embedUrl: "http://127.0.0.1:3003/",
+    embedUrl: GRACIA_URL,
     title:
       "Gracia 原厂神经体渲染（fileType=mint v6 / renderer=rigel v4，体积视频范式，非高斯）" +
-      "本地镜像；真实采集红裙模特，但格式与自研高斯引擎不兼容，只能原厂 iframe 展示（需 :3003）",
+      "本地镜像；真实采集红裙模特，但格式与自研高斯引擎不兼容，只能原厂 iframe 展示（经 5180 同源挂载 /gracia）",
   },
 ];
 const GS_ENABLED = RENDER_SOURCES.some((s) => s.key === "gs");
 
-// 4DGS 渲染源：同源独立服务 :3001，?embed=1 隐藏自身 UI 并交给宿主驱动
-const GS_ORIGIN = "http://127.0.0.1:3001";
+// 4DGS 渲染源：:5180 同源 /engine 子路径，?embed=1 隐藏自身 UI 并交给宿主驱动。
+// GS_ORIGIN 来自 @/lib/endpoints（= 当前控制台 origin），同源后 postMessage 校验更严格。
 const GS_LOOP = 4; // 兜底：模型未登记时长时，归一化时间 4 秒走一圈
 // 自研引擎各资产的真实时间轴秒数，必须与 4dgs-viewer ASSETS.duration 一致。
 // 否则火箭（原厂 34s 相机动画）会被 4s 循环压成 8.5 倍速，看起来"只有一秒钟"。
 const GS_MODEL_DURATION: Record<string, number> = {
-  proc: 8, real: 11, strict: 11, hq: 11, rocket: 34,
+  // 多段 4DV 案例现为「本段窗口 + motion.bin」资产：hq/cat/timtalk/newjazz 均为 5s
+  proc: 8, real: 11, strict: 11, hq: 8, hqfull: 11, rocket: 34, cat: 50, timtalk: 45.7, newjazz: 30,
 };
 const GS_MODELS = [
-  { key: "hq", label: "婚礼 HQ（自研引擎本地真渲染）" },
-  { key: "rocket", label: "火箭 HQ（自研引擎本地真渲染）" },
+  { key: "hq", label: "婚礼 HQ · 80万点 deg2 SH（自研引擎）" },
+  { key: "hqfull", label: "婚礼全量 · 169万点 deg2 SH（画质 A/B）" },
+  { key: "cat", label: "猫 · 全片 50s（10 段流式 · deg2 SH）" },
+  { key: "timtalk", label: "说话人 · 全片 45.7s（10 段流式 · deg2 SH）" },
+  { key: "newjazz", label: "爵士舞 · 全片 30s（6 段流式 · deg2 SH）" },
+  { key: "rocket", label: "火箭 HQ（源无 SH · 官方相机动画）" },
   { key: "real", label: "4DV 真实婚礼（降级·对照）" },
   { key: "strict", label: "真实·严格时间窗（降级·对照）" },
   { key: "proc", label: "程序化合成" },
 ];
 const gsFixParam = new URLSearchParams(window.location.search).get("fix");
+// 资产库动态转码的本地资产（/real4dgs → ONNX + sidecar）。下拉以 lib:<slug> 注册。
+type LibAsset = {
+  case: string;
+  slug: string;
+  onnx: string;
+  duration: number;
+  audio?: string;
+  meta: { N?: number; sh?: { deg?: number; coeffs?: number } } | null;
+};
 // 朝向校准开关透传给内嵌引擎：/player?fix=none 即可看到引擎原样（倒立），
 // fix=auto（默认）由引擎抵消 opencvCorrection 的 180° 翻转
-const gsEmbedUrl = (model: string) =>
-  `${GS_ORIGIN}/?model=${model}&embed=1${gsFixParam ? `&fix=${gsFixParam}` : ""}`;
-const gsStandaloneUrl = (model: string) =>
-  `${GS_ORIGIN}/?model=${model}${gsFixParam ? `&fix=${gsFixParam}` : ""}`;
+const gsEmbedUrl = (model: string, lib?: LibAsset[]) => {
+  const a = model.startsWith("lib:") ? lib?.find((x) => `lib:${x.slug}` === model) : undefined;
+  if (a) {
+    const q = new URLSearchParams({
+      asset: `/engine/models/${a.onnx}`,
+      duration: String(a.duration || 8),
+      orbit: "0",
+      name: a.case,
+      count: `${a.meta?.N ?? "?"} 点 · 本地资产库 · deg${a.meta?.sh?.deg ?? "?"} SH`,
+      embed: "1",
+    });
+    if (a.audio) q.set("audio", a.audio);
+    if (gsFixParam) q.set("fix", gsFixParam);
+    return `${ENGINE_HOME}?${q.toString()}`;
+  }
+  return `${ENGINE_HOME}?model=${model}&embed=1${gsFixParam ? `&fix=${gsFixParam}` : ""}`;
+};
+const gsStandaloneUrl = (model: string, lib?: LibAsset[]) => {
+  const a = model.startsWith("lib:") ? lib?.find((x) => `lib:${x.slug}` === model) : undefined;
+  if (a) {
+    const q = new URLSearchParams({
+      asset: `/engine/models/${a.onnx}`,
+      duration: String(a.duration || 8),
+      orbit: "0",
+      name: a.case,
+    });
+    if (gsFixParam) q.set("fix", gsFixParam);
+    return `${ENGINE_HOME}?${q.toString()}`;
+  }
+  return `${ENGINE_HOME}?model=${model}${gsFixParam ? `&fix=${gsFixParam}` : ""}`;
+};
 // 原厂播放器本地镜像（仅本机技术验证）：已注册为 Player 渲染源（dv-rocket / dv-wedding / gracia-fashion）
+
+// P1-3 帧矩阵时间窗 LRU：只保留当前时刻 ± 窗口内的帧，避免 240 张 1280×720
+// 同时解码占用 ~844MB 位图。5 个时刻 × 8 视角 = 40 张，上限 48 给循环/拖拽留余量。
+const FRAME_WINDOW_BEFORE = 1;
+const FRAME_WINDOW_AFTER = 3;
+const FRAME_CACHE_MAX = 48;
+const FRAME_PREFETCH_PER_TICK = 8;
 
 type Manifest = {
   format: string;
@@ -110,16 +157,25 @@ type Manifest = {
   index?: string[][];
   view_details?: {
     id: string;
-    video: string;
+    /** 视频矩阵模式必填；帧矩阵模式（v0.3 位姿契约）不带 video。 */
+    video?: string;
     azimuth?: number;
+    /** P1-4：COLMAP 真实方位角（度），严格递增，长度 === views。 */
+    azimuth_deg?: number;
+    elevation_deg?: number;
+    synthetic?: boolean;
     pose?: Record<string, unknown> | null;
   }[];
+  /** P1-4：逐帧 COLMAP 位姿文件（240 条），供将来真 6DoF 消费。 */
   cameras_file?: string | null;
+  camera?: Record<string, unknown> | null;
+  dataset?: Record<string, unknown> | null;
 };
 
 export default function Player() {
   const mountRef = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<RenderMode>("proc");
+  // 统一播放规范：默认走自研 WebGPU 引擎（12 个真 4DGS 全覆盖）；其余源仍可手动切换。
+  const [mode, setMode] = useState<RenderMode>(GS_ENABLED ? "gs" : "proc");
   const [playing, setPlaying] = useState(true);
   const [auto, setAuto] = useState(false);
   const [time, setTime] = useState(0);
@@ -129,8 +185,19 @@ export default function Player() {
   const viewSeekRef = useRef<number | null>(null);
   const gsFrameRef = useRef<HTMLIFrameElement>(null);
   const [gsModel, setGsModel] = useState<string>("hq");
+  const [libAssets, setLibAssets] = useState<LibAsset[]>([]);
+  // 资产库（/real4dgs）转码完成的本地资产并入下拉，避免"下载了却找不到入口"。
+  useEffect(() => {
+    fetch("/api/v1/real4dgs/cases")
+      .then((r) => r.json())
+      .then((d: { items?: Array<LibAsset & { onnx: string | null }> }) =>
+        setLibAssets((d.items ?? []).filter((i) => i.onnx) as LibAsset[])
+      )
+      .catch(() => {});
+  }, []);
   // 当前自研引擎资产的真实时长；rAF 闭包从 ref 取值，避免闭包过期
-  const gsLoopSec = GS_MODEL_DURATION[gsModel] ?? GS_LOOP;
+  const libDur = libAssets.find((a) => `lib:${a.slug}` === gsModel)?.duration;
+  const gsLoopSec = libDur ?? GS_MODEL_DURATION[gsModel] ?? GS_LOOP;
   const gsLoopRef = useRef(gsLoopSec);
   gsLoopRef.current = gsLoopSec;
   const [gsStatus, setGsStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -153,7 +220,14 @@ export default function Player() {
 
   const manifestRef = useRef<Manifest | null>(null);
   const manifestBaseRef = useRef("");
+  // P1-4：当前资产的真实方位角表（来自 manifest.view_details），null = 旧等间隔资产。
+  // 用 ref 而不是 state：读数由 10Hz 的 setView 驱动重渲染即可，不额外触发 effect 重建。
+  const viewAzimuthsRef = useRef<number[] | null>(null);
   const imgsRef = useRef<HTMLImageElement[][]>([]);
+  // P1-3：URL 与 URL 对应的加载状态从 Image 对象里解耦，便于按需加载 / LRU 驱逐
+  const frameUrlsRef = useRef<string[][]>([]);
+  const frameLoadedRef = useRef<Set<string>>(new Set());
+  const frameUsedRef = useRef<Map<string, number>>(new Map());
   const videosRef = useRef<HTMLVideoElement[]>([]);
   const [searchParams] = useSearchParams();
   const preferredProject = searchParams.get("project") ?? "";
@@ -254,6 +328,33 @@ export default function Player() {
     const isVendorEmbed =
       RENDER_SOURCES.find((s) => s.key === effMode)?.kind === "embed" &&
       effMode !== "gs";
+    // P1-5 可观测性：逐帧计数暴露给回归探针（verify/probe_p1_perf.cjs）。
+    // __web4dDebug 只用于「改回旧写法必须变红」的阴性对照：三个开关分别复现
+    // 每帧 setState / 每帧重传纹理 / 240 张全量预载，默认全关，不改变产品行为。
+    const w = window as unknown as {
+      __web4dStats?: Record<string, number>;
+      __web4dDebug?: {
+        forceUiEveryFrame?: boolean;
+        forceRedrawEveryFrame?: boolean;
+        forceFullPreload?: boolean;
+        /** P1-4 阴性对照：忽略 manifest 位姿，回到旧的等间隔索引插值。 */
+        forceUniformAzimuth?: boolean;
+        /** P1-4 阴性对照：视角混合回到线性 alpha（双影暴露回到 0.25）。 */
+        forceLinearViewWeight?: boolean;
+      };
+    };
+    const dbg = w.__web4dDebug ?? (w.__web4dDebug = {});
+    const stats: Record<string, number> = {
+      frames: 0,
+      uiCommits: 0,
+      draws: 0,
+      skips: 0,
+      uploads: 0,
+      imgRequests: 0,
+      imgEvictions: 0,
+      imgErrors: 0,
+    };
+    w.__web4dStats = stats;
     const mount = mountRef.current!;
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
@@ -321,12 +422,99 @@ export default function Player() {
       prevX = 0;
     let timeSec = 0,
       last = performance.now();
+    let lastTimeUiAt = 0;
+    let lastViewUiAt = 0;
+    let lastFrameDrawKey = ""; // 帧矩阵静止帧跳过：混合参数 + 就绪状态 + 缓冲尺寸唯一决定像素
+    const UI_INTERVAL_MS = 100; // 10Hz UI 读数；渲染仍走 rAF，不受节流影响
+    // P1-1：时间/视角读数统一走 10Hz 门，避免每帧 setState 触发整棵 React 树重渲染。
+    // 旧写法在各分支裸调 setTime(timeSec)，60fps 时 ~60 commits/s；本实现 ~20/s（两个读数各 10Hz）。
+    const publishUi = (now: number, t: number, v: number, force = false) => {
+      if (dbg.forceUiEveryFrame || force || now - lastTimeUiAt >= UI_INTERVAL_MS) {
+        lastTimeUiAt = now;
+        setTime(t);
+        stats.uiCommits++;
+      }
+      if (dbg.forceUiEveryFrame || force || now - lastViewUiAt >= UI_INTERVAL_MS) {
+        lastViewUiAt = now;
+        setView(v);
+        stats.uiCommits++;
+      }
+    };
+    // P1-3 时间窗 LRU：只让「当前时刻 -1 ~ +3」× 全部视角驻留内存（≤40 张），
+    // 单帧最多补 8 个请求，避免瞬时 240 连发；超出上限时驱逐窗口外最久未用的帧。
+    const ensureFrameWindow = (
+      ti0: number,
+      vi0: number,
+      vi1: number,
+      now: number
+    ) => {
+      const m = manifestRef.current;
+      const urls = frameUrlsRef.current;
+      const imgs = imgsRef.current;
+      if (!m?.time_steps || !urls.length) return;
+      const T = m.time_steps;
+      // P1-4：16 视角资产若沿用固定 5 时刻窗口会一次要 80 张，被 48 上限反复驱逐。
+      // 窗口时刻数按 views 动态取 floor(48/views)，保证「任意时刻驻留 ≤48」不破。
+      const windowSteps = Math.max(2, Math.floor(FRAME_CACHE_MAX / Math.max(1, m.views)));
+      const windowAfter = Math.min(
+        FRAME_WINDOW_AFTER,
+        Math.max(1, windowSteps - FRAME_WINDOW_BEFORE - 1)
+      );
+      const prefetch = Math.max(FRAME_PREFETCH_PER_TICK, m.views);
+      const loaded = frameLoadedRef.current;
+      const used = frameUsedRef.current;
+      const wanted: string[] = [];
+      for (let d = -FRAME_WINDOW_BEFORE; d <= windowAfter; d++) {
+        const t = ((ti0 + d) % T + T) % T;
+        for (let v = 0; v < m.views; v++) wanted.push(`${v}:${t}`);
+      }
+      const ti1 = (ti0 + 1) % T;
+      const urgent = [
+        `${vi0}:${ti0}`,
+        `${vi0}:${ti1}`,
+        `${vi1}:${ti0}`,
+        `${vi1}:${ti1}`,
+      ];
+      const order = [...new Set([...urgent, ...wanted])];
+      let started = 0;
+      for (const key of order) {
+        if (loaded.has(key) || started >= prefetch) continue;
+        const [v, t] = key.split(":").map(Number);
+        if (startFrameLoad(v, t, imgs, urls)) started++;
+      }
+      for (const key of urgent) used.set(key, now);
+      if (!dbg.forceFullPreload && loaded.size > FRAME_CACHE_MAX) {
+        const wantedSet = new Set(wanted);
+        const evictable = [...loaded]
+          .filter((key) => !wantedSet.has(key))
+          .sort((a, b) => (used.get(a) ?? 0) - (used.get(b) ?? 0));
+        for (const key of evictable) {
+          if (loaded.size <= FRAME_CACHE_MAX) break;
+          const [v, t] = key.split(":").map(Number);
+          const old = imgs[v]?.[t];
+          if (old) {
+            old.onload = null;
+            old.onerror = null;
+            // 复用同一个 Image 对象：移除 src 使浏览器释放解码位图，
+            // 再次命中时间窗时 startFrameLoad 会重新设回 URL。
+            // 【不要 new Image()】否则低帧率下窗口持续换页会制造数百个游离对象与 GC 抖动。
+            old.removeAttribute("src");
+          }
+          loaded.delete(key);
+          used.delete(key);
+          stats.imgEvictions++;
+        }
+      }
+      stats.cachedFrames = loaded.size;
+      stats.cachePeak = Math.max(stats.cachePeak ?? 0, loaded.size);
+    };
     const videos: HTMLVideoElement[] = [];
     videosRef.current = videos;
 
     function setMode(m: RenderMode) {
       videos.forEach((v) => v.remove());
       videos.length = 0;
+      viewAzimuthsRef.current = null;
       if (m === "matrix") {
         MATRIX_URLS.forEach((u) => {
           const v = document.createElement("video");
@@ -361,6 +549,15 @@ export default function Player() {
         total = MATRIX_URLS.length;
       } else if (m === "manifest") {
         const manifest = manifestRef.current;
+        // P1-4 位姿接线：把 manifest.view_details 的 COLMAP 真实方位角交给视角轴。
+        // 旧资产（v0.2，无 view_details）或显式阴性对照开关 → 回到等间隔索引插值。
+        const details = manifest?.view_details;
+        const azs =
+          details && details.length === (manifest?.views ?? 0) && !dbg.forceUniformAzimuth
+            ? details.map((d) => Number(d.azimuth_deg ?? d.azimuth))
+            : null;
+        viewAzimuthsRef.current =
+          azs && azs.every((x) => Number.isFinite(x)) ? azs : null;
         if (manifest?.render_mode === "video-matrix" && manifest.view_details?.length) {
           manifest.view_details.forEach((view, index) => {
             const video = document.createElement("video");
@@ -408,7 +605,8 @@ export default function Player() {
       if (!dragging) return;
       const d = x - prevX;
       prevX = x;
-      viewT -= (d / (window.innerWidth * 0.5)) * total * 0.15;
+      // 以画布宽度为基准，窗口/侧栏宽度变化不再改变拖拽灵敏度
+      viewT -= (d / (Math.max(1, mount.clientWidth) * 0.5)) * total * 0.15;
       if (viewT >= total) viewT -= total;
       if (viewT < 0) viewT += total;
     };
@@ -417,11 +615,15 @@ export default function Player() {
     const onMove = (e: MouseEvent) => move(e.clientX);
     const onTouchStart = (e: TouchEvent) => down(e.touches[0].clientX);
     const onTouchMove = (e: TouchEvent) => move(e.touches[0].clientX);
-    window.addEventListener("mousedown", onDown);
+    // 起始事件只绑画布容器：侧栏/下拉/时间轴上拖动不再误转视角。
+    // 移动与抬起仍挂 window（指针拖出画布要继续跟随），靠 dragging 标志约束。
+    // 旧写法把 mousedown/touchstart 也挂 window，合成 window 事件可让画面变化 25%。
+    mount.addEventListener("mousedown", onDown);
+    mount.addEventListener("touchstart", onTouchStart, { passive: true });
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", up);
-    window.addEventListener("touchstart", onTouchStart);
-    window.addEventListener("touchmove", onTouchMove);
+    window.addEventListener("blur", up); // 窗口外松开指针时兜底，避免 dragging 卡死
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
     window.addEventListener("touchend", up);
 
     function drawProc(c: CanvasRenderingContext2D, vi: number, t: number) {
@@ -434,7 +636,7 @@ export default function Player() {
       g.addColorStop(1, `hsl(${(hue + 50) % 360},55%,7%)`);
       c.fillStyle = g;
       c.fillRect(0, 0, w, h);
-      c.strokeStyle = "rgba(34,211,238,.25)";
+      c.strokeStyle = "rgba(59,130,246,.25)";
       c.beginPath();
       c.arc(w / 2, h / 2, R * 0.208, 0, Math.PI * 2);
       c.stroke();
@@ -444,14 +646,15 @@ export default function Player() {
       const lx = cx + Math.cos((vi / total) * Math.PI * 2 + Math.PI) * r * 0.55;
       const rg = c.createRadialGradient(lx, cy - r * 0.55, R * 0.008, cx, cy, r);
       rg.addColorStop(0, "#fff");
-      rg.addColorStop(0.4, "#22D3EE");
-      rg.addColorStop(1, "#1A2235");
+      rg.addColorStop(0.4, "#3B82F6");
+      rg.addColorStop(1, "#141432");
       c.fillStyle = rg;
       c.beginPath();
       c.arc(cx, cy, r, 0, Math.PI * 2);
       c.fill();
       c.fillStyle = "#E5E7EB";
-      c.font = `${Math.round(R * 0.031)}px Poppins, sans-serif`;
+      // 零外链：Canvas 文字也用系统字体栈，断网下与页面字体保持一致
+      c.font = `${Math.round(R * 0.031)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
       c.fillText(`视角 ${Math.round((vi / total) * 360)}°`, R * 0.033, R * 0.058);
       c.fillText(`时间 ${t.toFixed(1)}s`, R * 0.033, R * 0.103);
     }
@@ -459,19 +662,21 @@ export default function Player() {
     let raf = 0;
     const animate = () => {
       raf = requestAnimationFrame(animate);
+      stats.frames++;
       const now = performance.now();
       const dt = (now - last) / 1000;
       last = now;
       if (isVendorEmbed) return; // 原厂播放器内嵌：iframe 自带播放/拖拽控制，宿主不绘制也不接管
+      let forceUi = false; // seek 必须立刻回写滑杆，不能被 10Hz 门延迟
       if (seekRef.current !== null) {
         timeSec = Math.max(0, seekRef.current);
         seekRef.current = null;
+        forceUi = true;
         for (const video of videos) {
           if (Number.isFinite(video.duration) && video.duration > 0) {
             video.currentTime = Math.min(timeSec, video.duration);
           }
         }
-        setTime(timeSec);
       }
       if (viewSeekRef.current !== null) {
         viewT = viewSeekRef.current * total;
@@ -483,7 +688,6 @@ export default function Player() {
           videos.forEach((v) => {
             if (Math.abs(v.currentTime - timeSec) > 0.05) v.currentTime = timeSec;
           });
-          setTime(timeSec);
         }
       } else if (
         effMode === "manifest" &&
@@ -497,20 +701,15 @@ export default function Player() {
           } else {
             master.pause();
           }
-          setTime(timeSec);
         } else if (playingRef.current) {
           timeSec = (timeSec + dt) % Math.max(manifestRef.current.duration_sec, 1e-3);
-          setTime(timeSec);
         }
       } else if (effMode === "manifest" && manifestRef.current) {
         if (playingRef.current) timeSec = (timeSec + dt) % Math.max(manifestRef.current.duration_sec, 1e-3);
-        setTime(timeSec);
       } else if (effMode === "gs") {
         if (playingRef.current) timeSec = (timeSec + dt) % gsLoopRef.current;
-        setTime(timeSec);
       } else {
         if (playingRef.current) timeSec = (timeSec + dt) % PROC_LOOP;
-        setTime(timeSec);
       }
       if (autoRef.current && !dragging) {
         viewT += dt * total * 0.08;
@@ -519,13 +718,18 @@ export default function Player() {
       let diff = viewT - viewC;
       if (diff > total / 2) diff -= total;
       if (diff < -total / 2) diff += total;
-      viewC += diff * 0.12;
+      // 帧率无关阻尼：k=8/s 时 60fps 单帧系数≈0.125（与旧 0.12 手感接近），
+      // 但 10fps / 120fps 收敛到同一位置的墙钟时间一致。
+      // 旧写法 viewC += diff*0.12 与 dt 无关，低帧率下手感慢约 6 倍。
+      const smoothing = 1 - Math.exp(-8 * Math.min(dt, 0.1));
+      viewC += diff * smoothing;
+      const normalizedView = (((viewC % total) + total) % total) / total;
+      // 时间/视角读数统一 10Hz（P1-1）；渲染本身仍每帧走 rAF。
+      publishUi(now, timeSec, normalizedView, forceUi);
 
       // 4DGS 渲染源：主画布交给 iframe，宿主每帧把 (view,time) 下发给渲染器。
       // 本帧顶部已排好下一次 rAF，直接 return 即可跳过 Three.js 贴图的绘制。
       if (effMode === "gs") {
-        const normalizedView = (((viewC % total) + total) % total) / total;
-        setView(normalizedView);
         postToGs({
           type: "frame",
           t: timeSec / gsLoopRef.current,
@@ -537,7 +741,10 @@ export default function Player() {
 
       // 视角轴连续插值：相邻两路视图间 alpha 交叉淡入，拖拽/自动环绕均丝滑无跳变
       // （预烘焙 V×T 矩阵后仅做图像混合，免逐帧重渲染——对比 4DGS 的核心体验优势）
-      const { vi0, vi1, alpha } = viewBlend(viewC, total);
+      // P1-4：优先按 COLMAP 真实方位角插值；旧资产 / 阴性对照开关回落等间隔索引。
+      const azs = dbg.forceUniformAzimuth ? null : viewAzimuthsRef.current;
+      const { vi0, vi1, alpha } = viewBlendByAzimuth(viewC, total, azs);
+      let dirty = true; // P1-2：像素未变时跳过 drawImage / 纹理上传 / renderer.render
       if (
         effMode === "manifest" &&
         manifestRef.current?.render_mode === "video-matrix"
@@ -583,9 +790,20 @@ export default function Player() {
         if (v1 && v1.readyState >= 2 && alpha > 0.001)
           blitCover(ctx, v1, v1.videoWidth, v1.videoHeight, alpha);
       } else if (effMode === "manifest" && manifestRef.current) {
-        // 真实 .4dv：在 V×T 帧矩阵上做视角轴(viewBlend) + 时间轴 双线性交叉淡入 → 丝滑环视
+        // 真实 .4dv：视角轴(viewBlend) × 时间轴 双线性交叉淡入。
+        // 【两段式，勿改回旧写法】旧写法在 clearRect 后连续 4 次
+        // drawImage(globalAlpha=a00/a01/a10/a11)：Canvas source-over 是逐次累积，
+        // 最终 α = 1-∏(1-wi)，均匀 0.25 时只有 0.683594 → 画面暗 30.8%、结果依赖绘制顺序。
+        // 正确做法与下方 proc 路径一致：先在 offA/offB 各自做「不透明底 + ta」的时间混合，
+        // 再把两张不透明缓冲按视角 alpha 交叉淡入。
+        // 判据见 docs/功能与操控性能审计-v1.0.md §5.1 / verify/audit_blend_math.py。
         const m = manifestRef.current;
         const imgs = imgsRef.current;
+        // P1-4：压缩两视角半透明共存的区间（不消除 45° 视差，但显著缩短双影可见时间）。
+        // 必须同时进 drawKey，否则像素变了却被 P1-2 的脏帧判定跳过。
+        const viewAlpha = dbg.forceLinearViewWeight
+          ? alpha
+          : sharpenViewAlpha(alpha);
         const timeSteps = m.time_steps ?? 1;
         const tF = (timeSec / Math.max(m.duration_sec, 1e-3)) * timeSteps;
         const ti0 = Math.floor(tF) % timeSteps;
@@ -595,20 +813,69 @@ export default function Player() {
           imgs[((v % m.views) + m.views) % m.views]?.[
             ((t % timeSteps) + timeSteps) % timeSteps
           ];
-        ctx.clearRect(0, 0, DW, DH);
-        const a00 = (1 - alpha) * (1 - ta);
-        const a01 = (1 - alpha) * ta;
-        const a10 = alpha * (1 - ta);
-        const a11 = alpha * ta;
-        const drawAt = (img: HTMLImageElement | undefined, a: number) => {
-          if (img && img.complete && img.naturalWidth > 0 && a > 0.001) {
-            blitCover(ctx, img, img.naturalWidth, img.naturalHeight, a);
+        const ready = (img: HTMLImageElement | undefined) =>
+          !!img && img.complete && img.naturalWidth > 0;
+        // P1-2：帧矩阵的最终像素只由 (视角索引/alpha, 时间索引/ta, 4 张图就绪位, 缓冲尺寸) 决定。
+        // 暂停/静止时这些量不变 → 复用上一帧的 dyn canvas，跳过 4 次 drawImage 与一次纹理上传。
+        // 图片异步加载完成会改变就绪位、resize 会改变尺寸，均自动触发重绘，不会留黑帧。
+        // P1-3：按当前时间窗补请求 / 驱逐窗口外旧帧（首屏已在 loadGenerated 预热）
+        ensureFrameWindow(ti0, vi0, vi1, now);
+        // 懒加载下某个 (v,t) 可能尚未就绪：取同视角时间窗内最近的已就绪帧垫底，
+        // 避免按需加载瞬时黑屏；回退帧本身进 drawKey，变化时会触发重绘。
+        const findFallback = (v: number): HTMLImageElement | undefined => {
+          for (let d = 0; d < timeSteps; d++) {
+            for (const t of [
+              ((ti0 - d) % timeSteps + timeSteps) % timeSteps,
+              ((ti0 + d) % timeSteps + timeSteps) % timeSteps,
+            ]) {
+              const cand = at(v, t);
+              if (ready(cand)) return cand;
+            }
           }
+          return undefined;
         };
-        drawAt(at(vi0, ti0), a00);
-        drawAt(at(vi0, ti1), a01);
-        drawAt(at(vi1, ti0), a10);
-        drawAt(at(vi1, ti1), a11);
+        const quad = [at(vi0, ti0), at(vi0, ti1), at(vi1, ti0), at(vi1, ti1)];
+        const fbA = findFallback(vi0);
+        const fbB = findFallback(vi1);
+        const drawKey = [
+          DW,
+          DH,
+          vi0,
+          vi1,
+          viewAlpha.toFixed(4),
+          ti0,
+          ti1,
+          ta.toFixed(4),
+          quad.map((i) => (ready(i) ? "1" : "0")).join(""),
+          fbA?.getAttribute("src") ?? "-",
+          fbB?.getAttribute("src") ?? "-",
+        ].join("|");
+        if (drawKey === lastFrameDrawKey && !dbg.forceRedrawEveryFrame) {
+          dirty = false;
+        } else {
+          lastFrameDrawKey = drawKey;
+          const timeBlend = (c: CanvasRenderingContext2D, v: number, fb: HTMLImageElement | undefined) => {
+            c.clearRect(0, 0, DW, DH);
+            const i0 = at(v, ti0);
+            const i1 = at(v, ti1);
+            if (ready(i0)) blitCover(c, i0!, i0!.naturalWidth, i0!.naturalHeight, 1);
+            else if (ready(i1)) blitCover(c, i1!, i1!.naturalWidth, i1!.naturalHeight, 1);
+            else if (ready(fb)) blitCover(c, fb!, fb!.naturalWidth, fb!.naturalHeight, 1);
+            // 已有不透明底，再按 ta 叠加即 (1-ta)*i0 + ta*i1
+            if (ready(i0) && ready(i1) && ta > 0.001) {
+              blitCover(c, i1!, i1!.naturalWidth, i1!.naturalHeight, ta);
+            }
+          };
+          timeBlend(ctxA, vi0, fbA);
+          timeBlend(ctxB, vi1, fbB);
+          ctx.clearRect(0, 0, DW, DH);
+          ctx.drawImage(offA, 0, 0);
+          if (viewAlpha > 0.001) {
+            ctx.globalAlpha = viewAlpha;
+            ctx.drawImage(offB, 0, 0);
+            ctx.globalAlpha = 1;
+          }
+        }
       } else {
         drawProc(ctxA, vi0, timeSec);
         drawProc(ctxB, vi1, timeSec);
@@ -620,9 +887,15 @@ export default function Player() {
           ctx.globalAlpha = 1;
         }
       }
-      material.map = tex;
-      tex.needsUpdate = true;
-      renderer.render(scene, camera);
+      if (dirty) {
+        material.map = tex;
+        tex.needsUpdate = true;
+        stats.uploads++;
+        stats.draws++;
+        renderer.render(scene, camera);
+      } else {
+        stats.skips++;
+      }
     };
     animate();
 
@@ -639,10 +912,11 @@ export default function Player() {
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
-      window.removeEventListener("mousedown", onDown);
+      mount.removeEventListener("mousedown", onDown);
+      mount.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", up);
-      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("blur", up);
       window.removeEventListener("touchmove", onTouchMove);
       window.removeEventListener("touchend", up);
       window.removeEventListener("resize", onResize);
@@ -671,11 +945,44 @@ export default function Player() {
   useEffect(() => {
     return () => {
       imgsRef.current.flat().forEach((img) => {
-        img.src = "";
+        // 懒加载后大量 Image 从未设过 src；对它们写 src="" 会误触发一次文档请求
+        if (img.getAttribute("src")) img.src = "data:,";
       });
       imgsRef.current = [];
+      frameLoadedRef.current.clear();
+      frameUsedRef.current.clear();
     };
   }, []);
+
+  // P1-3 懒加载统一入口：只有被时间窗命中的帧才会真正发起请求。
+  // 计数写到 window.__web4dStats（effect 重建后自动指向当前周期），供回归探针读取。
+  const startFrameLoad = (
+    v: number,
+    t: number,
+    imgs: HTMLImageElement[][],
+    urls: string[][]
+  ) => {
+    const key = `${v}:${t}`;
+    if (frameLoadedRef.current.has(key)) return false;
+    const img = imgs[v]?.[t];
+    const url = urls[v]?.[t];
+    if (!img || !url) return false;
+    const st = (window as unknown as { __web4dStats?: Record<string, number> })
+      .__web4dStats;
+    img.onload = () => frameUsedRef.current.set(key, performance.now());
+    img.onerror = () => {
+      if (st) st.imgErrors = (st.imgErrors ?? 0) + 1;
+      // P1-5 可见降级：断帧给一次提示，不静默黑屏；只 setState 一次，不回到每帧提交
+      setLoadErr(
+        (prev) => prev || `素材帧加载失败（视角 ${v} / 时刻 ${t}），已跳过该帧`
+      );
+    };
+    img.src = url;
+    frameLoadedRef.current.add(key);
+    frameUsedRef.current.set(key, performance.now());
+    if (st) st.imgRequests = (st.imgRequests ?? 0) + 1;
+    return true;
+  };
 
   // 加载所选资产：以 asset.manifest_path 为准，兼容旧记录的绝对路径回退。
   const loadGenerated = async () => {
@@ -727,19 +1034,42 @@ export default function Player() {
       }
 
       imgsRef.current.flat().forEach((img) => {
-        img.src = "";
+        if (img.getAttribute("src")) img.src = "data:,";
       });
+      frameLoadedRef.current.clear();
+      frameUsedRef.current.clear();
+      frameUrlsRef.current = [];
       const imgs: HTMLImageElement[][] = [];
       if (!videoMode) {
         const timeSteps = m.time_steps!;
+        const urls: string[][] = [];
         for (let v = 0; v < m.views; v++) {
           imgs[v] = [];
+          urls[v] = [];
           for (let t = 0; t < timeSteps; t++) {
             const img = new Image();
             img.decoding = "async";
-            img.src = base + m.index![v][t];
+            // 【不要在这里设 src】旧写法一次性发 240 个请求 / 解码 ~844MB 位图。
             imgs[v][t] = img;
+            urls[v][t] = base + m.index![v][t];
           }
+        }
+        frameUrlsRef.current = urls;
+        const legacyFull = (
+          window as unknown as {
+            __web4dDebug?: { forceFullPreload?: boolean };
+          }
+        ).__web4dDebug?.forceFullPreload;
+        if (legacyFull) {
+          // 阴性对照开关：复现旧的 240 张一次性全预载，仅供 verify/probe_p1_perf.cjs
+          for (let v = 0; v < m.views; v++)
+            for (let t = 0; t < timeSteps; t++)
+              startFrameLoad(v, t, imgs, urls);
+        } else {
+          // 首屏预热：t=0/1 的全部视角，保证第一帧就有实像；其余时间窗由 rAF 分帧补齐
+          for (let t = 0; t < Math.min(2, timeSteps); t++)
+            for (let v = 0; v < m.views; v++)
+              startFrameLoad(v, t, imgs, urls);
         }
       }
       manifestRef.current = m;
@@ -858,6 +1188,15 @@ export default function Player() {
                 {GS_MODELS.map((m) => (
                   <option key={m.key} value={m.key}>{m.label}</option>
                 ))}
+                {libAssets.length > 0 && (
+                  <optgroup label="本地资产库（下载并转码）">
+                    {libAssets.map((a) => (
+                      <option key={`lib:${a.slug}`} value={`lib:${a.slug}`}>
+                        {`${a.case} · ${a.meta?.N?.toLocaleString?.() ?? "?"} 点 · ${a.meta?.sh ? `deg${a.meta.sh.deg} SH` : "DC（源无高阶 SH）"} · ${a.duration ? a.duration.toFixed(1) : "?"}s`}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </Select>
               <button
                 onClick={() => postToGs({ type: "resetView" })}
@@ -904,7 +1243,7 @@ export default function Player() {
 
         {/* 独立窗口：兜底入口，不再是主渲染路径 */}
         <a
-          href={gsStandaloneUrl(gsModel)}
+          href={gsStandaloneUrl(gsModel, libAssets)}
           target="_blank"
           rel="noreferrer"
           className="ml-auto flex h-8 items-center rounded-lg border border-primary/40 px-2.5 text-xs text-primary transition-colors hover:bg-primary/10"
@@ -925,8 +1264,9 @@ export default function Player() {
             <iframe
               ref={gsFrameRef}
               key={gsModel}
-              src={gsEmbedUrl(gsModel)}
+              src={gsEmbedUrl(gsModel, libAssets)}
               title="4DGS 高斯渲染源"
+              allow="autoplay; fullscreen"
               className="absolute inset-0 z-10 h-full w-full border-0"
               onLoad={() => postToGs({ type: "ping" })}
             />
@@ -969,28 +1309,36 @@ export default function Player() {
               className="min-w-[6rem] flex-1"
               aria-label="播放时间轴"
             />
-            {GS_ENABLED && activeMode === "gs" && (
-              <>
-                <span className="shrink-0 text-[11px] tabular-nums text-mist-200">
-                  视角 {Math.round(view * 360)}°
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.005}
-                  value={view}
-                  onChange={(e) => {
-                    const next = Number(e.target.value);
-                    viewSeekRef.current = next;
-                    setView(next);
-                  }}
-                  className="w-28 shrink-0"
-                  aria-label="4DGS 视角轴"
-                  title="视角轴（0–360°）"
-                />
-              </>
-            )}
+            {/* 视角轴对所有内部渲染源开放（原仅 gs）。
+                aria-label 保留旧值，让既有 E2E 探针的「缺失」判据可直接翻绿做阴性对照。 */}
+            <>
+              <span
+                className="shrink-0 text-[11px] tabular-nums text-mist-200"
+                title={
+                  viewAzimuthsRef.current
+                    ? "P1-4 位姿已接：视角轴按 manifest.view_details 的 COLMAP 真实方位角插值"
+                    : "视角轴按等间隔索引插值（旧 v0.2 资产）"
+                }
+              >
+                视角 {Math.round(azimuthAt(view, viewAzimuthsRef.current))}°
+                {viewAzimuthsRef.current ? " · 位姿" : ""}
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.005}
+                value={view}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  viewSeekRef.current = next;
+                  setView(next);
+                }}
+                className="w-28 shrink-0"
+                aria-label="4DGS 视角轴"
+                title="视角轴（0–360°）：帧矩阵 / 视频矩阵 / 程序化 / 自研引擎均可精确控制"
+              />
+            </>
           </div>
         )}
       </div>

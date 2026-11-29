@@ -42,6 +42,9 @@ export class DynamicPointCloud extends PointCloud {
     }
 
     console.log(`🎨 DynamicPointCloud: ${colorChannels} channels → SH degree ${shDegree}`);
+    // 界面自证：HUD 显示的是**实际张量通道数**推导出的阶数，不是资产写死的标签。
+    (globalThis as { __web4dShDeg?: number }).__web4dShDeg = shDegree;
+    (globalThis as { __web4dShChannels?: number }).__web4dShChannels = colorChannels;
 
     // Create a minimal point cloud source to satisfy parent constructor
     const dummyPC = {
@@ -342,10 +345,10 @@ export class DynamicPointCloud extends PointCloud {
    * Dispose of dynamic point cloud resources
    */
   dispose(): void {
-    // Clear timeline event listeners
     this.timeline.clearEventListeners();
-    
-    // Note: GPU buffers are managed externally
+    // GPU buffer 不归「外部」管：断开 ONNX 会话后必须显式释放，
+    // 否则分段流式每换一段都会遗留 gaussians/SH/motion/splat2d（~100MB）。
+    super.destroy();
     console.log('🧹 DynamicPointCloud disposed');
   }
 }

@@ -366,6 +366,21 @@ export class Web4DPlayer {
     return this.caps;
   }
 
+  /**
+   * 播放器上报的品牌指纹（还没连上时为 null；对方没报时是空串）。
+   *
+   * 只做提示，**不要拿它做授权判断** —— 指纹写在公开 JS 里，改一行就能冒充。
+   * 这里刻意不设默认值、也不与 BRAND_ID 比较：SDK 一比较就等于替宿主做了安全决策。
+   */
+  getBrand(): string | null {
+    return this.caps ? this.caps.brand : null;
+  }
+
+  /** 便利断言：连上后品牌是否等于期望值（返回 false 不代表"不安全"，只代表"不是这家"） */
+  isBrand(expected: string): boolean {
+    return this.getBrand() === expected;
+  }
+
   getAsset(): AssetInfo | null {
     return this.asset;
   }

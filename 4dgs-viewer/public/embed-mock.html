@@ -77,6 +77,9 @@ const capabilities = {
   formats: ['4dgs', 'onnx', 'ftgs.ply'],
   rotation: true,
   originPolicy: 'open',
+  // 刻意用一个与真播放器**不同**的品牌指纹：如果 SDK 把 brand 写死成常量，
+  // 宿主导出的值仍会是真品牌，就地暴露。见 check_embed_runtime.mjs 的 brand 判据。
+  brand: '000000000000000000000000000000aa',
 };
 
 function sendReady() {

@@ -29,6 +29,21 @@ export const FLAG_QUANTIZED_POS = 1 << 3;
 export const FLAG_HAS_INDEX = 1 << 4;
 export const FLAG_HAS_SPZ_BLOB = 1 << 5;
 export const FLAG_HAS_COLOR_AMP = 1 << 6;
+export const FLAG_HAS_BRAND = 1 << 7;
+
+/**
+ * 品牌指纹（规范 §5.3）。与 `tools/4dgs/4dgs_ref.py` 的 `BRAND_ID` 必须逐字相同，
+ * `verify/check_brand_watermark.py` 会断言这一点。
+ */
+export const BRAND_ID = 'd642a93e514ebf10b22d8d920cbc934d';
+export const BRAND_SPEC = '4dgs-v0.1';
+export const BRAND_MAX_BYTES = 512;
+
+/**
+ * 「可忽略 section」白名单：遇到必须**跳过**而不是报错（规范 §5）。
+ * 闭集 —— 不在集合里的未知 fourcc 仍然硬拒，否则损坏文件会被静默当成「少了几个字段」渲染。
+ */
+export const IGNORABLE_FOURCC: ReadonlySet<string> = new Set(['BRND']);
 
 export type D4GSDtype = 'f32' | 'f16' | 'u32' | 'bytes';
 
@@ -55,6 +70,7 @@ export const SECTION_SPEC: Record<string, D4GSSectionSpec> = {
   CAMT: { name: 'camera', dtype: 'bytes', cols: 0 },
   CHNK: { name: 'chunks', dtype: 'u32', cols: 4 },
   SPZ4: { name: 'spz', dtype: 'bytes', cols: 0 },
+  BRND: { name: 'brand', dtype: 'bytes', cols: 0 },
 };
 
 export class FourDGSFormatError extends Error {
@@ -91,18 +107,119 @@ export interface D4GSSection {
   data: Uint8Array;
 }
 
+/** 品牌水印载荷（规范 §5.3.1）。未知键被忽略，且不参与 bind 计算。 */
+export interface D4GSBrand {
+  brand: string;
+  product: string;
+  spec: string;
+  bind: string;
+  asset?: string;
+}
+
+export interface D4GSBrandState {
+  /** 解析成功的载荷；无 BRND 或形式非法时为 null */
+  payload: D4GSBrand | null;
+  /** 载荷存在但形式非法时的原因 */
+  error: string;
+  /** `bind` 与实算是否一致（失配**不抛异常**，只报告，见 §5.3.3） */
+  bindingOk: boolean;
+  /** 文件内容实算出的 bind（无 BRND 时为空串） */
+  bindActual: string;
+}
+
+const BRAND_RE = /^[0-9a-f]{32}$/;
+const BIND_RE = /^[0-9a-f]{8}$/;
+const ASSET_RE = /^[0-9a-z_-]{1,64}$/;
+
+/**
+ * 按规范 §5.3.2 计算内容绑定值。
+ * `BRND` 自己必须排除，否则是自引用（§8.2 E24 专测）。
+ * 这里刻意用 TOC 里的 crc32 而不是重算：一个 400k 点的文件校验水印是
+ * O(section 数) 而不是 O(点数)。
+ */
+export function contentBind(entries: ReadonlyArray<{ fourcc: string; crc32: number }>): string {
+  const kept = entries.filter((e) => !IGNORABLE_FOURCC.has(e.fourcc));
+  const buf = new Uint8Array(kept.length * 8);
+  const dv = new DataView(buf.buffer);
+  kept.forEach((e, i) => {
+    for (let k = 0; k < 4; k++) buf[i * 8 + k] = e.fourcc.charCodeAt(k) & 0xff;
+    dv.setUint32(i * 8 + 4, e.crc32 >>> 0, true);
+  });
+  return crc32(buf).toString(16).padStart(8, '0');
+}
+
+/** 解析并严格校验品牌载荷。形式错误返回 error，不抛异常。 */
+export function parseBrandPayload(raw: Uint8Array): { payload: D4GSBrand | null; error: string } {
+  if (raw.byteLength > BRAND_MAX_BYTES) {
+    return { payload: null, error: `载荷 ${raw.byteLength} B 超过上限 ${BRAND_MAX_BYTES} B` };
+  }
+  let obj: unknown;
+  try {
+    obj = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw));
+  } catch (e) {
+    return { payload: null, error: `载荷不是合法 UTF-8 JSON：${String(e)}` };
+  }
+  if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) {
+    return { payload: null, error: '载荷必须是 JSON 对象' };
+  }
+  const o = obj as Record<string, unknown>;
+  for (const k of ['brand', 'product', 'spec', 'bind']) {
+    if (typeof o[k] !== 'string' || !o[k]) return { payload: null, error: `缺少必需字符串键 ${k}` };
+  }
+  if (!BRAND_RE.test(o.brand as string)) {
+    return {
+      payload: null,
+      error: `brand 形式非法：${String(o.brand)}（只接受 32 位小写十六进制）`,
+    };
+  }
+  if (!BIND_RE.test(o.bind as string)) {
+    return { payload: null, error: `bind 形式非法：${String(o.bind)}` };
+  }
+  if (o.asset !== undefined && (typeof o.asset !== 'string' || !ASSET_RE.test(o.asset))) {
+    return { payload: null, error: `asset 形式非法：${String(o.asset)}` };
+  }
+  return {
+    payload: {
+      brand: o.brand as string,
+      product: o.product as string,
+      spec: o.spec as string,
+      bind: o.bind as string,
+      ...(o.asset ? { asset: o.asset as string } : {}),
+    },
+    error: '',
+  };
+}
+
 export class FourDGSContainer {
   readonly header: D4GSHeader;
   readonly sections: Map<string, D4GSSection>;
   private readonly byName = new Map<string, D4GSSection>();
   /** 原始文件字节，保留用于体积统计/整文件哈希 */
   readonly raw: Uint8Array;
+  /** 品牌水印状态（规范 §5.3） */
+  readonly brandState: D4GSBrandState;
 
-  constructor(header: D4GSHeader, sections: Map<string, D4GSSection>, raw: Uint8Array) {
+  constructor(
+    header: D4GSHeader,
+    sections: Map<string, D4GSSection>,
+    raw: Uint8Array,
+    brandState: D4GSBrandState = { payload: null, error: '', bindingOk: true, bindActual: '' },
+  ) {
     this.header = header;
     this.sections = sections;
     this.raw = raw;
+    this.brandState = brandState;
     for (const s of sections.values()) this.byName.set(s.name, s);
+  }
+
+  /** 品牌载荷（无 BRND 或形式非法时为 null） */
+  get brand(): D4GSBrand | null {
+    return this.brandState.payload;
+  }
+
+  /** 水印是否可采信：有载荷且 bind 与实算一致 */
+  isGenuineBrand(expected: string = BRAND_ID): boolean {
+    return this.brandState.payload?.brand === expected && this.brandState.bindingOk;
   }
 
   get(name: string): D4GSSection | undefined {
@@ -270,8 +387,13 @@ export async function parse4DGS(
   for (let i = 0; i < header.sectionCount; i++) {
     const off = header.tocOffset + i * TOC_ENTRY_SIZE;
     const fourcc = String.fromCharCode(bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]);
-    if (!SECTION_SPEC[fourcc]) {
-      throw new FourDGSFormatError(`未知 section fourcc：${fourcc}（v0.1 严格拒绝未登记 section）`);
+    // 白名单（IGNORABLE_FOURCC）里的 section 必须跳过；其它未登记 fourcc 硬拒（规范 R5）。
+    // 两个方向都有代价：一律宽容会让损坏文件被静默当成「少了几个字段」继续渲染，
+    // 一律硬拒会让任何人往文件里塞一个陌生 section 就构成拒绝服务。故只对闭集宽容。
+    if (!SECTION_SPEC[fourcc] && !IGNORABLE_FOURCC.has(fourcc)) {
+      throw new FourDGSFormatError(
+        `未知 section fourcc：${fourcc}（v0.1 严格拒绝未登记且不在可忽略白名单里的 section）`,
+      );
     }
     const codec = dv.getUint8(off + 4);
     if (codec !== CODEC_RAW && codec !== CODEC_DEFLATE) {
@@ -306,7 +428,8 @@ export async function parse4DGS(
         `section ${meta.fourcc} 解压后长度 ${data.byteLength} != TOC 记录 ${meta.rawSize}`,
       );
     }
-    const spec = SECTION_SPEC[meta.fourcc];
+    // 白名单里的未登记 section 在此拿到一个「按字节透传」的兜底 spec，不做逐点校验
+    const spec = SECTION_SPEC[meta.fourcc] ?? { name: meta.fourcc.toLowerCase(), dtype: 'bytes' as const, cols: 0 };
     if (spec.dtype !== 'bytes') {
       const elemSize = spec.dtype === 'f32' || spec.dtype === 'u32' ? 4 : 2;
       const cols = meta.fourcc === 'SH0C' || meta.fourcc === 'SHAM'
@@ -338,7 +461,29 @@ export async function parse4DGS(
     throw new FourDGSFormatError('缺少必需 section SH0C');
   }
 
-  return new FourDGSContainer(header, sections, bytes);
+  // 品牌水印：形式非法 / 绑定失配 / flag 不一致都**不抛异常**，只报告（规范 §5.3.3）。
+  // 硬拒会变成拒绝服务手段：任何人塞一个坏 BRND 就能让文件无法播放。
+  const brandState: D4GSBrandState = {
+    payload: null,
+    error: '',
+    bindingOk: true,
+    bindActual: '',
+  };
+  const brandSec = sections.get('BRND');
+  if (brandSec) {
+    const parsed = parseBrandPayload(brandSec.data);
+    brandState.payload = parsed.payload;
+    brandState.error = parsed.error;
+    brandState.bindActual = contentBind(metas);
+    brandState.bindingOk = parsed.payload !== null && parsed.payload.bind === brandState.bindActual;
+    if (!(header.flags & FLAG_HAS_BRAND)) {
+      brandState.error = brandState.error || '存在 BRND 但 header.flags 未置 FLAG_HAS_BRAND';
+    }
+  } else if (header.flags & FLAG_HAS_BRAND) {
+    brandState.error = 'flags 声明 HAS_BRAND 但缺少 BRND section';
+  }
+
+  return new FourDGSContainer(header, sections, bytes, brandState);
 }
 
 /** 从 URL 直接加载（浏览器用） */

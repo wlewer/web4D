@@ -42,6 +42,13 @@ export interface ThreeJSDataSource extends DataSource {
   object3D(): any; // 使用 any 避免 THREE 命名空间依赖
   /** Get the model type */
   modelType(): string;
+  /**
+   * glTF/GLB 自带的 AnimationClip 列表（可选）。
+   * 历史上 GLTFLoaderAdapter 只 resolve(gltf.scene)，clips 被丢弃，
+   * 导致 Fox / CesiumMan / InterpolationTest 这类动画资产加载后是静态的。
+   * 设为可选以保证 OBJ/FBX/STL/PLY 适配器无需改动即可继续实现本接口。
+   */
+  animations?(): any[];
 }
 
 /**
@@ -166,14 +173,16 @@ export enum GaussianFormat {
   /** SuperOrdered Gaussians format */
   SOG = 'sog',
   /** GZIP compressed PLY */
-  COMPRESSED_PLY = 'compressed.ply'
+  COMPRESSED_PLY = 'compressed.ply',
+  /** web4D 自有容器（静态高斯 + 原生 4D 运动学，v0.9.28 接线） */
+  FOUR_DGS = '4dgs'
 }
 
 /**
  * Get all supported Gaussian format extensions
  */
 export function getSupportedGaussianFormats(): string[] {
-  return ['.ply', '.spz', '.ksplat', '.splat', '.sog', '.compressed.ply'];
+  return ['.ply', '.spz', '.ksplat', '.splat', '.sog', '.compressed.ply', '.4dgs'];
 }
 
 /**
@@ -190,6 +199,7 @@ export function isGaussianFormat(filename: string): boolean {
 export function detectGaussianFormat(filename: string): GaussianFormat | null {
   const lower = filename.toLowerCase();
   
+  if (lower.endsWith('.4dgs')) return GaussianFormat.FOUR_DGS;
   if (lower.endsWith('.compressed.ply')) return GaussianFormat.COMPRESSED_PLY;
   if (lower.endsWith('.ksplat')) return GaussianFormat.KSPLAT;
   if (lower.endsWith('.splat')) return GaussianFormat.SPLAT;

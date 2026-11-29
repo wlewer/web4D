@@ -86,7 +86,7 @@
   #speedSelect { flex: none; padding-right: 24px; }
   input[type="range"] { width: 100%; height: 20px; }
   .mono { font-family: Consolas, "Courier New", monospace; font-variant-numeric: tabular-nums; }
-  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 6px 8px; font-size: 12px; line-height: 1.6; }
+  .kv { display: grid; grid-template-columns: 46px 1fr; gap: 5px 6px; font-size: 11px; line-height: 1.6; }
   .kv span:nth-child(odd) { color: var(--muted); }
   .hint { font-size: 11px; color: var(--muted); line-height: 1.8; margin: 0; }
   .status { font-size: 11px; color: var(--cyan); min-height: 16px; margin-top: 8px; word-break: break-all; }
@@ -114,6 +114,51 @@
   body.embed .side-panel,
   body.embed .toggle-panel-btn { display: none !important; }
   body.embed .loading-overlay { background: rgba(8,9,13,.78); }
+
+  /* 面板整理（纯布局/视觉）：调试与次要工具收进折叠区，让「资产与数据源」留在首屏。
+     所有按钮/下拉的 id 与 class 原样保留，JS 绑定不受折叠状态影响。 */
+  .side-panel { padding: 12px; scrollbar-width: thin; scrollbar-color: #3b4256 transparent; }
+  .side-panel::-webkit-scrollbar { width: 6px; }
+  .side-panel::-webkit-scrollbar-thumb { background: #3b4256; }
+  .side-panel::-webkit-scrollbar-track { background: transparent; }
+  .panel-section { padding: 0 0 12px; margin-bottom: 12px; }
+  .panel-section h3 { margin-bottom: 8px; }
+
+  .source-note {
+    margin: 0 0 10px; padding: 8px 10px;
+    background: rgba(53,224,192,.06); border-left: 2px solid var(--cyan);
+    font-size: 11px; line-height: 1.55; color: var(--muted);
+  }
+  .source-note div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .source-note b { color: var(--cyan); font-weight: 600; }
+
+  /* 操作说明改成 2 列键值网格：4 行文字压成 4 行紧凑网格，不丢信息 */
+  .hint-grid {
+    display: grid; grid-template-columns: 76px 1fr; gap: 2px 8px;
+    margin-bottom: 10px; font-size: 11px; line-height: 1.55; color: var(--muted);
+  }
+  .hint-grid span:nth-child(odd) { color: var(--text); }
+
+  .drawer > summary {
+    list-style: none; cursor: pointer; display: flex; align-items: center;
+    justify-content: space-between; padding: 4px 0; min-height: 24px;
+    font-size: 12px; font-weight: 600; letter-spacing: 1px;
+    color: var(--yellow); text-transform: uppercase;
+  }
+  .drawer > summary::-webkit-details-marker { display: none; }
+  .drawer > summary em {
+    margin-left: 6px; font-style: normal; font-weight: 400; font-size: 10px;
+    letter-spacing: 0; text-transform: none; color: var(--muted);
+  }
+  .drawer > summary::after {
+    content: "＋ 展开"; font-size: 10px; font-weight: 400; letter-spacing: 0;
+    text-transform: none; color: var(--muted); white-space: nowrap;
+  }
+  .drawer[open] > summary::after { content: "－ 收起"; }
+  .drawer > summary:hover { color: #fff; }
+  .drawer[open] > summary { margin-bottom: 10px; }
+  .drawer .drawer-body { padding-bottom: 4px; }
+  .drawer .hint { margin-bottom: 8px; }
 </style>
 <script>
 // Chrome/Dawn 不允许同一 GPUAdapter 多次 requestDevice。
@@ -152,6 +197,7 @@
         <span class="badge">WebGPU + ONNX Runtime</span>
         <span>FPS: <b id="fps">0</b></span>
         <span>高斯基元: <b id="pointCount">0</b></span>
+        <span title="实际生效的球谐阶数（由加载张量的通道数实时推导）">SH: <b id="shDeg">–</b></span>
       </div>
     </div>
 
@@ -172,61 +218,21 @@
       </div>
 
       <div class="panel-section">
-        <h3>视角 · 自由 6DoF</h3>
-        <p class="hint">
-          左键拖拽 = 环绕旋转（拖拽时自动环绕让位）<br>
-          右键拖拽 = 平移<br>
-          滚轮 = 缩放<br>
-          时间轴拖动 = 定格任意时刻
-        </p>
-        <div class="row">
-          <button id="resetViewBtn" class="ghost grow">重置视角</button>
-          <button id="orbitBtn" class="ghost grow">暂停环绕</button>
+        <h3>资产与数据源</h3>
+        <div class="source-note">
+          <div>真实采集 = 4DV <span class="mono">.c.ply</span> 解码转码，<b>非贴图 / 视频</b></div>
+          <div><b>real / strict</b>：12 万点降级采样 → 易碎片、拉丝</div>
+          <div><b>hq / wedding4d</b>：40 万点去降级全量</div>
         </div>
-      </div>
-
-      <div class="panel-section">
-        <h3>模型朝向 · 旋转工具</h3>
-        <p class="hint">
-          资产倒置 / 侧翻时用它转正。先按「预设」一键试，找不到再微调<br>
-          作用于模型本身（世界轴），不影响相机视角
-        </p>
-        <div class="row" style="margin-bottom:6px">
-          <button class="ghost grow rot-preset" data-preset="base" title="不做任何旋转（引擎原样）">原样 0°</button>
-          <button class="ghost grow rot-preset" data-preset="x180" title="绕世界 X 轴 180°：把上下颠倒的资产摆正">X 180°</button>
-        </div>
-        <div class="row" style="margin-bottom:6px">
-          <button class="ghost grow rot-preset" data-preset="y180" title="绕世界 Y 轴 180°：左右翻转">Y 180°</button>
-          <button class="ghost grow rot-preset" data-preset="z180" title="绕世界 Z 轴 180°：画面内倒转">Z 180°</button>
-        </div>
-        <div class="row" style="margin-bottom:6px">
-          <button class="ghost grow rot-btn" data-axis="x" data-deg="-90" title="绕世界 X 轴 −90°">X −90°</button>
-          <button class="ghost grow rot-btn" data-axis="x" data-deg="90" title="绕世界 X 轴 +90°">X +90°</button>
-        </div>
-        <div class="row" style="margin-bottom:6px">
-          <button class="ghost grow rot-btn" data-axis="y" data-deg="-90" title="绕世界 Y 轴 −90°">Y −90°</button>
-          <button class="ghost grow rot-btn" data-axis="y" data-deg="90" title="绕世界 Y 轴 +90°">Y +90°</button>
-        </div>
-        <div class="row" style="margin-bottom:6px">
-          <button class="ghost grow rot-btn" data-axis="z" data-deg="-90" title="绕世界 Z 轴 −90°">Z −90°</button>
-          <button class="ghost grow rot-btn" data-axis="z" data-deg="90" title="绕世界 Z 轴 +90°">Z +90°</button>
-        </div>
-        <div class="row" style="margin-bottom:6px">
-          <button id="resetRotBtn" class="ghost grow">复位朝向</button>
-        </div>
-        <div class="status" id="rotLine">当前朝向 X 0° · Y 0° · Z 0°</div>
-      </div>
-
-      <div class="panel-section">
-        <h3>资产信息</h3>
         <div class="row" style="margin-bottom:8px">
           <select id="assetSelect" class="grow" title="切换 4DGS 资产">
-            <option value="proc">程序化 4DGS（合成验证）</option>
-            <option value="real">4DV 真实婚礼人物 4DGS</option>
-            <option value="strict">4DV 真实（严格时间窗）</option>
-            <option value="hq">4DV 真实婚礼 HQ（去降级突破）</option>
-            <option value="rocket">4DV 真实火箭 HQ（本地原生渲染）</option>
-            <option value="wedding4d">4DV 婚礼 · 原生 4D（GPU 求值·免逐帧推理）</option>
+            <option value="proc">4DGS · 程序化合成（验证用）</option>
+            <option value="real">4DGS · 4DV 婚礼人物（降级对照）</option>
+            <option value="strict">4DGS · 4DV 婚礼（严格时间窗对照）</option>
+            <option value="hq">4DGS · 4DV 婚礼 HQ（真逐点运动 83%）</option>
+            <option value="rocket">4DGS · 4DV 火箭 HQ（运动以官方相机轨迹为主）</option>
+            <option value="wedding4d">4DGS · 4DV 婚礼原生 4D（GPU 求值）</option>
+            <option value="c4d">4DGS · 自有 .4dgs 容器（单文件）</option>
           </select>
         </div>
         <div class="row" style="margin-bottom:8px">
@@ -240,21 +246,76 @@
         <div class="kv">
           <span>模型</span><span class="mono" id="assetName">web4d-4dgs.onnx</span>
           <span>表示</span><span id="assetCount">24,000 个时空高斯基元</span>
+          <span>球谐</span><span id="assetSh">–</span>
           <span>推理</span><span>每帧 ONNX → fp16 高斯参数</span>
           <span>渲染</span><span>WebGPU 并行排序 + Splatting</span>
           <span>来源</span><span id="assetSource">Visionary (Apache-2.0)</span>
         </div>
+        <div class="row" style="margin-top:6px">
+          <a href="assets-lab.html" class="grow" style="display:block;text-align:center;padding:4px 8px;text-decoration:none;color:var(--cyan);border:1px dashed var(--line);border-radius:4px;font-size:11px" title="15 个本地 CC0 / CC-BY GLB 资产的离线测试页（含动画、署名、断网自检）">本地合规资产实验室 · 15 个 GLB ↗</a>
+        </div>
       </div>
 
       <div class="panel-section">
-        <h3>加载自有资产</h3>
-        <div id="dropZone" class="drop-zone">
-          拖拽 .onnx / .ply / .spz / .splat / .sog 到此
-          <div style="margin-top:8px"><button id="browseButton">选择文件</button></div>
-          <input type="file" id="fileInput" accept=".onnx,.ply,.spz,.splat,.sog,.ksplat" style="display:none">
+        <h3>视角 · 自由 6DoF</h3>
+        <div class="hint-grid">
+          <span>左键拖拽</span><span>环绕旋转（拖拽时自动环绕让位）</span>
+          <span>右键拖拽</span><span>平移</span>
+          <span>滚轮</span><span>缩放</span>
+          <span>时间轴拖动</span><span>定格任意时刻</span>
         </div>
-        <div id="recentFiles" class="recent-files hidden"><ul id="recentFilesList"></ul></div>
+        <div class="row">
+          <button id="resetViewBtn" class="ghost grow">重置视角</button>
+          <button id="orbitBtn" class="ghost grow">暂停环绕</button>
+        </div>
       </div>
+
+      <details class="panel-section drawer">
+        <summary>模型朝向 · 旋转工具 <em>调试用</em></summary>
+        <div class="drawer-body">
+          <p class="hint">
+            资产倒置 / 侧翻时用它转正。先按「预设」一键试，找不到再微调<br>
+            作用于模型本身（世界轴），不影响相机视角
+          </p>
+          <div class="row" style="margin-bottom:6px">
+            <button class="ghost grow rot-preset" data-preset="base" title="不做任何旋转（引擎原样）">原样 0°</button>
+            <button class="ghost grow rot-preset" data-preset="x180" title="绕世界 X 轴 180°：把上下颠倒的资产摆正">X 180°</button>
+          </div>
+          <div class="row" style="margin-bottom:6px">
+            <button class="ghost grow rot-preset" data-preset="y180" title="绕世界 Y 轴 180°：左右翻转">Y 180°</button>
+            <button class="ghost grow rot-preset" data-preset="z180" title="绕世界 Z 轴 180°：画面内倒转">Z 180°</button>
+          </div>
+          <div class="row" style="margin-bottom:6px">
+            <button class="ghost grow rot-btn" data-axis="x" data-deg="-90" title="绕世界 X 轴 −90°">X −90°</button>
+            <button class="ghost grow rot-btn" data-axis="x" data-deg="90" title="绕世界 X 轴 +90°">X +90°</button>
+          </div>
+          <div class="row" style="margin-bottom:6px">
+            <button class="ghost grow rot-btn" data-axis="y" data-deg="-90" title="绕世界 Y 轴 −90°">Y −90°</button>
+            <button class="ghost grow rot-btn" data-axis="y" data-deg="90" title="绕世界 Y 轴 +90°">Y +90°</button>
+          </div>
+          <div class="row" style="margin-bottom:6px">
+            <button class="ghost grow rot-btn" data-axis="z" data-deg="-90" title="绕世界 Z 轴 −90°">Z −90°</button>
+            <button class="ghost grow rot-btn" data-axis="z" data-deg="90" title="绕世界 Z 轴 +90°">Z +90°</button>
+          </div>
+          <div class="row" style="margin-bottom:6px">
+            <button id="resetRotBtn" class="ghost grow">复位朝向</button>
+          </div>
+          <div class="status" id="rotLine">当前朝向 X 0° · Y 0° · Z 0°</div>
+        </div>
+      </details>
+
+      <details class="panel-section drawer">
+        <summary>加载自有资产 <em>可选</em></summary>
+        <div class="drawer-body">
+          <div id="dropZone" class="drop-zone">
+            拖拽 .onnx / .ply / .spz / .splat / .sog 到此
+            <div style="margin-top:8px"><button id="browseButton">选择文件</button></div>
+            <div style="margin-top:5px;color:var(--muted);font-size:10px">GLB / glTF 请到上方「本地合规资产实验室」</div>
+            <input type="file" id="fileInput" accept=".onnx,.ply,.spz,.splat,.sog,.ksplat,.4dgs" style="display:none">
+          </div>
+          <div id="recentFiles" class="recent-files hidden"><ul id="recentFilesList"></ul></div>
+        </div>
+      </details>
     </div>
 
     <button id="togglePanel" class="toggle-panel-btn" aria-label="切换面板">›</button>

@@ -604,6 +604,25 @@ export class GaussianRenderer implements IRenderer {
   }
   
   /**
+   * 释放某个点云的排序缓存。WeakMap 只回收 JS 对象引用，GPUBuffer 必须显式 destroy。
+   * 分段流式换段时由宿主调用；排序 buffer 约 numPoints×(4×4+4)+常量 ≈ 20MB/段。
+   */
+  releasePointCloud(pointCloud: PointCloud): void {
+    const s = this.sortResourcesCache.get(pointCloud) as any;
+    if (!s) return;
+    const bufs = new Set<GPUBuffer>();
+    for (const k of ['key_a', 'key_b', 'payload_a', 'payload_b', 'internal_mem',
+                     'source_indices', 'sorter_uni', 'sorter_dis', 'indirectBuffer', 'sortedIndices']) {
+      const v = s[k];
+      if (v && typeof v.destroy === 'function') bufs.add(v as GPUBuffer);
+    }
+    for (const b of bufs) {
+      try { b.destroy(); } catch { /* 已释放 */ }
+    }
+    this.sortResourcesCache.delete(pointCloud);
+  }
+
+  /**
    * Build render settings from args and point cloud properties
    */
   private buildRenderSettings(pointCloud: PointCloud, args: RenderArgs) {

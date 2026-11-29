@@ -443,11 +443,27 @@ def sections_to_ftgs(sections: dict, header, *, duration: float | None = None,
     order = FTGS_FIELDS_BASE[:9] + [f"f_rest_{i}" for i in range(3 * ((sh_degree + 1) ** 2) - 3)] \
         + FTGS_FIELDS_BASE[10:]
 
+    # 品牌水印：`.ftgs.ply` 没有「扩展 section」这种机制，唯一的合规落法就是头注释
+    # （PLY 读取端一律忽略注释）。写成同一个指纹，才能与 `.4dgs` 的 BRND 对得上；
+    # 载荷缺失时不编造，宁可这条注释不存在。
+    brand_comments: list[str] = []
+    raw_brand = sections.get("BRND")
+    if raw_brand:
+        try:
+            brand_obj = json.loads(bytes(raw_brand).decode("utf-8"))
+            brand_hex = str(brand_obj.get("brand", ""))
+        except (UnicodeDecodeError, ValueError):
+            brand_hex = ""
+        # 规范 §5.3.1：只认 32 位小写十六进制；别的写法不往文件里写，免得溯源比对漏数
+        if len(brand_hex) == 32 and all(c in "0123456789abcdef" for c in brand_hex):
+            brand_comments.append(f"web4d_brand {brand_hex}")
+
     write_ply(out_path, columns, comments=[
         "ftgs_version 1", "time_units normalized",
         f"sh_degree {sh_degree}", "use_velocity 1",
         f"min_duration {min_duration:.9g}", f"opacity_floor {OPACITY_FLOOR}",
         f"web4d_source 4dgs-container v{header.version_major}.{header.version_minor}",
+        *brand_comments,
     ], order=order)
     return {"num_points": n, "sh_degree": sh_degree, "duration": duration}
 

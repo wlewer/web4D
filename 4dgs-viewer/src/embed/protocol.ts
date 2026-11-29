@@ -31,6 +31,13 @@
 
 export const PROTOCOL_VERSION = 1;
 
+/**
+ * 播放器品牌指纹（32 位小写十六进制），与容器 `BRND` section 里的是同一个值。
+ * 三处必须逐字相同：`tools/4dgs/4dgs_ref.py`、`src/io/4dgs_container.ts`、本文件。
+ * `verify/check_brand_watermark.py` 的 A1/A7 会从源码里读出来比对，防止漂移。
+ */
+export const BRAND_ID = 'd642a93e514ebf10b22d8d920cbc934d';
+
 /** 消息命名空间：所有消息的第一个字段都是它，用来快速丢弃无关消息 */
 export const NAMESPACE = '__web4d';
 
@@ -386,6 +393,13 @@ export interface Capabilities {
   rotation: boolean;
   /** 播放器监听的 origin 白名单模式：'locked' 只认同源/显式列表，'open' 任何父窗口都能驱动 */
   originPolicy: 'locked' | 'open';
+  /**
+   * 播放器品牌指纹（32 位小写十六进制）。宿主可用它断言「连的是谁的播放器」。
+   *
+   * **这不是鉴权**：指纹写在公开的 JS 里，改一行就能冒充。它的价值是排查与统计
+   * （多租户环境里区分是哪个部署在报错），不能让业务逻辑依赖它做授权判断。
+   */
+  brand: string;
 }
 
 export interface ViewerHelloAck {
@@ -581,6 +595,9 @@ export function validateCapabilities(raw: unknown): Capabilities | null {
     formats,
     rotation: bool(raw.rotation),
     originPolicy: raw.originPolicy === 'open' ? 'open' : 'locked',
+    // 缺省时给空串而不是 BRAND_ID：宿主必须能区分「对方没说」与「对方说了同一个」，
+    // 偷偷填默认值会让「连到别人的播放器」看起来也像正版。
+    brand: typeof raw.brand === 'string' ? raw.brand : '',
   };
 }
 

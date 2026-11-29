@@ -28,6 +28,31 @@ SQRT2 = np.sqrt(2.0)
 CHUNK_SIZE = 256
 CHUNK_FIELDS = 28
 VERTEX_FIELDS = 6
+# element sh（24×uchar f_rest）量化式 —— 已用原厂 WASM parseSHData 真值逐点校准：
+#   coeff = byte * 8/255 - 4
+# 布局 channel-major：R 占 byte 0..7（SH1..SH8），G 8..15，B 16..23。
+# 21/24 个通道与 oracle 精确一致（corr=1.000000, 残差~1e-4）；第 8 系数（byte 7/15/23）
+# 的 oracle 单字槽未对上（vendor sh8to11Data 打包方式不同），但分布与其它系数同源同量化，
+# 按同一公式解码，并由离线渲染 A/B 复核。
+SH_REST_SCALE = 8.0 / 255.0
+SH_REST_BIAS = -4.0
+
+
+def read_sh_rest(path):
+    """读取 element sh（24×uchar/点）并解码为 [N,24] float32（channel-major）。
+
+    返回 None 表示该文件没有 SH 段（如 rocket 的 "sh3" 档实际为 nosh）。
+    """
+    chunks, verts, meta = read_ply(path)
+    sh = meta["tail_elements"].get("sh")
+    nv = len(verts)
+    # 24B = sh2（8 系数×3 通道）；45B = sh3（15 系数×3 通道，dance_color 等 long 案例）
+    if not sh or sh["bytes_per"] not in (24, 45) or sh["count"] != nv:
+        return None
+    nb = sh["bytes_per"]
+    blob = Path(path).read_bytes()
+    b = np.frombuffer(blob, dtype=np.uint8, count=nv * nb, offset=sh["offset"])
+    return (b.reshape(nv, nb).astype(np.float32) * SH_REST_SCALE + SH_REST_BIAS)
 
 
 def read_ply(path):
@@ -37,14 +62,63 @@ def read_ply(path):
     head = blob[:start].decode("latin1")
     nc = int([l for l in head.splitlines() if l.startswith("element chunk")][0].split()[-1])
     nv = int([l for l in head.splitlines() if l.startswith("element vertex")][0].split()[-1])
+
+    # 高清档（200w+sh2 / 同族）的 vertex 是 12×u32（48B/点），
+    # 比标清 6×u32 多出的 6 列是高阶球谐；4DV 的 readColor() 只取 DC，
+    # 所以前 6 列语义不变、后面可直接跳过。用 header 的 property 数动态判 stride，
+    # 不能写死 6 —— 写死就会对高清档抛「PLY 字节数不匹配」（2026-11-16 实测坑）。
+    # 高清档（200w+sh2）在 vertex 段之后还有独立 `element sh <N>` 段（24×uchar/点 = 高阶球谐）。
+    # 这不是 vertex 的额外属性 —— 必须按「段」解析，不能把 sh 的 property 混进 vertex stride。
+    lines = head.splitlines()
+    i_vertex = next(i for i, l in enumerate(lines) if l.startswith("element vertex"))
+    props = 0
+    for line in lines[i_vertex + 1:]:
+        if line.startswith("element "):
+            break
+        if line.startswith("property"):
+            props += 1
+    stride_u32 = props if props >= VERTEX_FIELDS else VERTEX_FIELDS
+
+    # 统计 vertex 之后所有 element 段的字节数（当前只有 sh: uchar×24/点）
+    tail_bytes = 0
+    tail_elements = {}
+    cursor = start + nc * CHUNK_FIELDS * 4 + nv * stride_u32 * 4
+    i = i_vertex + 1
+    while i < len(lines):
+        line = lines[i]
+        if not line.startswith("element "):
+            i += 1
+            continue
+        parts = line.split()
+        name, count = parts[1], int(parts[-1])
+        size = 0
+        j = i + 1
+        while j < len(lines) and not lines[j].startswith("element "):
+            if lines[j].startswith("property"):
+                p = lines[j].split()
+                # 只支持定长属性（uchar/uint/float 等），list 属性需人工核对
+                if p[1] == "list":
+                    raise ValueError(f"段 {name} 含 list 属性，需人工核对布局")
+                size += {"uchar": 1, "char": 1, "ushort": 2, "short": 2,
+                         "uint": 4, "int": 4, "float": 4, "double": 8}[p[1]]
+            j += 1
+        tail_bytes += count * size
+        tail_elements[name] = {"count": count, "bytes_per": size, "offset": cursor}
+        cursor += count * size
+        i = j
+
     chunks = np.frombuffer(blob, dtype="<f4", count=nc * CHUNK_FIELDS,
                            offset=start).reshape(nc, CHUNK_FIELDS).copy()
     off = start + nc * CHUNK_FIELDS * 4
-    verts = np.frombuffer(blob, dtype="<u4", count=nv * VERTEX_FIELDS,
-                          offset=off).reshape(nv, VERTEX_FIELDS)
-    assert start + nc * CHUNK_FIELDS * 4 + nv * VERTEX_FIELDS * 4 == len(blob), "PLY 字节数不匹配"
+    verts_all = np.frombuffer(blob, dtype="<u4", count=nv * stride_u32,
+                              offset=off).reshape(nv, stride_u32)
+    verts = verts_all[:, :VERTEX_FIELDS]
+    assert off + nv * stride_u32 * 4 + tail_bytes == len(blob), (
+        f"PLY 字节数不匹配：off={off} vert={nv * stride_u32 * 4} "
+        f"tail={tail_bytes} total={len(blob)}")
     return chunks, verts, {"header_bytes": start, "chunks": nc, "verts": nv,
-                           "file_bytes": len(blob)}
+                           "file_bytes": len(blob), "vertex_u32_stride": stride_u32,
+                           "tail_elements": tail_elements}
 
 
 def unpack111011(v):
@@ -145,7 +219,17 @@ def decode(path, sample=None, seed=20261115, color_mode="sh"):
 
     cov6 = quat_to_cov6(quat, scale)
 
-    return {
+    # 高阶球谐（sh2）：element sh 24×uchar/点 → [N,24] channel-major 系数
+    sh_rest = None
+    sh_meta = meta["tail_elements"].get("sh")
+    if sh_meta and sh_meta["bytes_per"] in (24, 45) and sh_meta["count"] == nv:
+        nb = sh_meta["bytes_per"]
+        blob = Path(path).read_bytes()
+        b = np.frombuffer(blob, dtype=np.uint8, count=nv * nb,
+                          offset=sh_meta["offset"]).reshape(nv, nb)
+        sh_rest = (b[idx].astype(np.float32) * SH_REST_SCALE + SH_REST_BIAS)
+
+    out = {
         "pos0": pos0.astype(np.float32), "quat": quat.astype(np.float32),
         "scale": scale.astype(np.float32), "rgb": rgb.astype(np.float32),
         "sh0": sh0.astype(np.float32),
@@ -153,8 +237,12 @@ def decode(path, sample=None, seed=20261115, color_mode="sh"):
         "muT": mut.astype(np.float32), "sigmaT": sigma_t.astype(np.float32),
         "cov6": cov6.astype(np.float32), "chunk_index": ci.astype(np.int32),
         "meta": {**meta, "source": str(path), "sampled": len(idx),
-                 "color_mode": color_mode, "chunk_size": CHUNK_SIZE},
+                 "color_mode": color_mode, "chunk_size": CHUNK_SIZE,
+                 "sh_rest": (None if sh_rest is None else f"vec{sh_rest.shape[1]}_channel_major")},
     }
+    if sh_rest is not None:
+        out["sh_rest"] = sh_rest
+    return out
 
 
 def selfcheck(d, chunks):
@@ -178,6 +266,12 @@ def selfcheck(d, chunks):
     r["motion_nonzero_ratio"] = float(np.mean(np.abs(d["motion"]).max(1) > 1e-4))
     r["muT_range"] = [float(d["muT"].min()), float(d["muT"].max())]
     r["sigmaT_range"] = [float(d["sigmaT"].min()), float(d["sigmaT"].max())]
+    if "sh_rest" in d:
+        sr = d["sh_rest"]
+        r["sh_rest_shape"] = list(sr.shape)
+        r["sh_rest_absmean"] = float(np.abs(sr).mean())
+        r["sh_rest_nonzero_ratio"] = float(np.mean(np.abs(sr) > 1e-6))
+        r["sh_rest_range"] = [float(sr.min()), float(sr.max())]
     r["pos_bbox_min"] = d["pos0"].min(0).tolist()
     r["pos_bbox_max"] = d["pos0"].max(0).tolist()
     return r

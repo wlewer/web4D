@@ -191,6 +191,20 @@ async function main() {
     caps.ok && caps.value.capabilities.formats.join(',') === '4dgs' && caps.value.capabilities.originPolicy === 'locked',
     caps.ok ? JSON.stringify(caps.value.capabilities.formats) : caps.reason,
   );
+  // 品牌指纹：两个方向各一条，否则「宿主看到的品牌」可能只是 SDK 写死的常量
+  check('E6a capabilities 缺 brand 时给空串，不偷偷填默认品牌',
+    caps.ok && caps.value.capabilities.brand === '');
+  const capsBrand = P.validateViewerEvent({
+    __web4d: 'viewer', v: 1, type: 'capabilities', requestId: 'r',
+    capabilities: {
+      protocolVersion: 1, viewer: 'x', webgpu: true, native4d: true, cameraControl: true,
+      snapshot: true, formats: ['4dgs'], rotation: true, originPolicy: 'locked',
+      brand: '0123456789abcdef0123456789abcdef',
+    },
+  });
+  check('E6b capabilities 的 brand 原样透传（证明不是读常量冒充）',
+    capsBrand.ok && capsBrand.value.capabilities.brand === '0123456789abcdef0123456789abcdef',
+    capsBrand.ok ? capsBrand.value.capabilities.brand : capsBrand.reason);
   const disposed = P.validateViewerEvent({ __web4d: 'viewer', v: 1, type: 'disposed' });
   check('E7 disposed 通过（无 payload）', disposed.ok === true);
 
@@ -198,7 +212,7 @@ async function main() {
   section('[F] viewer URL 构造（宿主不该自己拼 query）');
   const url = P.buildViewerUrl('/embed-mock.html?mode=noack', {
     asset: '/api/a.4dgs', motion: '/api/a.motion.bin', duration: 11,
-    fix: 'auto', hostOrigin: 'http://127.0.0.1:3001',
+    fix: 'auto', hostOrigin: 'http://127.0.0.1:5180/engine',
   });
   const u = new URL(url);
   check('F1 embed=1', u.searchParams.get('embed') === '1');
@@ -207,7 +221,7 @@ async function main() {
     && u.searchParams.get('motion') === '/api/a.motion.bin'
     && u.searchParams.get('duration') === '11');
   check('F3 hostOrigin 进了 query（播放器靠它做 origin 白名单）',
-    u.searchParams.get('hostOrigin') === 'http://127.0.0.1:3001');
+    u.searchParams.get('hostOrigin') === 'http://127.0.0.1:5180/engine');
   check('F4 **base 原有 query 被保留**（否则 ?mode=noack 这类测试参数会被冲掉）',
     u.searchParams.get('mode') === 'noack', url);
 
@@ -228,7 +242,24 @@ async function main() {
   // G5：A2 的键集合比对必须真的会因为多一个字段而变红
   const keysWithJunk = '__web4d,evil,host,requestId,type,v';
   check('G5 键集合比对对多余字段敏感', keysWithJunk !== keysOf(hello.value));
-
+  // G6 版本同源（v0.9.27）：capabilities.viewer 必须现读 package.json——
+  // manifest engineVersion 已是真源现读（single-entry.ts），viewer 手写第二份会让两侧不一致。
+  const bootSrc = fs.readFileSync(path.join(VIEWER, 'src', 'web4d-boot.ts'), 'utf8');
+  const pkgVer = JSON.parse(fs.readFileSync(path.join(VIEWER, 'package.json'), 'utf8')).version;
+  // 容忍类型注解与等号前空格：`const VIEWER_BUILD: string = '0.9.99'`、`VIEWER_BUILD = '0.9.7'` 都算手写
+  // （两条手写路径分别被阴性对照实锤过：v1 正则漏类型注解、v2 漏裸空格）
+  const HW_RE = /VIEWER_BUILD(?::\s*[^=]+)?\s*=\s*['"`][\d.]+['"`]/;
+  const handwritten = HW_RE.test(bootSrc);
+  check('G6 capabilities.viewer 现读 package.json（手写第二份版本必红）',
+    !handwritten && /import\s+pkg\s+from\s+'\.\.\/package\.json'/.test(bootSrc) && pkgVer.split('.').length === 3,
+    `pkg=${pkgVer} handwritten=${handwritten}`);
+  // G7 阴性：G6 的手写检测正则必须对注入样例命中（否则 G6 是恒真判据）
+  {
+    check('G7 手写检测正则对注入样例必红（G6 非恒真）',
+      HW_RE.test("const VIEWER_BUILD = '0.9.7';")
+      && HW_RE.test('const VIEWER_BUILD: string = \'0.9.99\'; // NC')
+      && !HW_RE.test('const VIEWER_BUILD: string = pkg.version;'));
+  }
   // ---- 汇总 ----
   console.log('\n' + '='.repeat(78));
   if (failures.length) {

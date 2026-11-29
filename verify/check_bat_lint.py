@@ -18,6 +18,11 @@ cmd 打印出 'latting' / 'ly)' / '4DV' / "此时不应有 &&" 等一串诡异�
 bat 管编码与外壳，mjs 管"多进程共享一个终端"的那些坑
 （vite 互相清屏、单独 \r 把日志挤成一行、非 TTY 却写 ANSI 色码）。
 
+2026-11-16 单入口改造后，物理监听收敛为 5180 + 8001 两个端口，
+vite 也从 2 个变成 1 个（4dgs-viewer / 4DV / Gracia 由子 Vite 中间件进程内托管）。
+M2/M3 因此改为「按实际 vite 服务数精确匹配」，M9 锁死端口表；
+这样"去掉一个 flag"或"偷偷加回旧端口"都会变红，而不是靠 >=2 这种旧假设恒绿。
+
 用法：
     .venv\\Scripts\\python.exe verify/check_bat_lint.py
 退出码 0 = 全部通过。
@@ -40,6 +45,35 @@ results: list[tuple[bool, str, str]] = []
 def check(name: str, ok: bool, detail: str = "") -> bool:
     results.append((ok, name, detail))
     return ok
+
+
+# 端口收敛（5180 唯一对外 + 8001 内部 API）之后，启动器只起 1 个 vite。
+# 判据必须按「实际声明了几个 vite」精确匹配，不能写死 >=2：那样在单入口下恒红，
+# 或者反过来把 ">= 1" 写松了就永远抓不到漏配 flag / 偷偷加回旧端口。
+VITE_ARGS = re.compile(r"args:\s*\[\.\.\.VITE\b")
+CLEAR_SCREEN = re.compile(r"'--clearScreen'\s*,\s*'false'")
+DECLARED_PORT = re.compile(r"^\s*port:\s*(\d+)", re.M)
+CLI_PORT = re.compile(r"'--port',\s*'(\d+)'")
+ALLOWED_PORTS = ("5180", "8001")
+
+
+def vite_count(txt: str) -> int:
+    return len(VITE_ARGS.findall(txt))
+
+
+def vite_flags_ok(txt: str) -> bool:
+    n = vite_count(txt)
+    return (n >= 1
+            and len(CLEAR_SCREEN.findall(txt)) == n
+            and txt.count("'--strictPort'") == n)
+
+
+def ports_ok(txt: str) -> bool:
+    declared = sorted(DECLARED_PORT.findall(txt))
+    cli = CLI_PORT.findall(txt)
+    return (declared == sorted(ALLOWED_PORTS)
+            and bool(cli)
+            and all(p in ALLOWED_PORTS for p in cli))
 
 
 def lint_bytes(data: bytes, label: str) -> list[str]:
@@ -163,13 +197,16 @@ def main() -> int:
     check("M1 不再自己开控制台窗口（不 spawn cmd /k）",
           re.search(r"cmd['\"]?\s*,\s*\[[^\]]*/k", mjs) is None)
 
-    clears = len(re.findall(r"'--clearScreen'\s*,\s*'false'", mjs))
-    check("M2 每个 vite 都带 --clearScreen false（否则两个 vite 互相清屏）",
-          clears >= 2, f"命中 {clears} 处（需要 2 个 vite）")
-
+    vites = vite_count(mjs)
+    clears = len(CLEAR_SCREEN.findall(mjs))
     strict = mjs.count("'--strictPort'")
-    check("M3 每个 vite 都带 --strictPort（端口被占要报错，不能悄悄换端口）",
-          strict >= 2, f"命中 {strict} 处")
+    check("M2 唯一 vite 带 --clearScreen false（按实际 vite 数精确匹配）",
+          vite_flags_ok(mjs) and vites == 1,
+          f"vite={vites} clearScreen={clears} strictPort={strict}")
+
+    check("M3 唯一 vite 带 --strictPort（端口被占要报错，不能悄悄换端口）",
+          vite_flags_ok(mjs) and strict == vites,
+          f"vite={vites} strictPort={strict}")
 
     check("M4 SIGINT 与 SIGTERM 都处理（Ctrl+C 一次停全部）",
           "SIGINT" in mjs and "SIGTERM" in mjs)
@@ -185,6 +222,10 @@ def main() -> int:
 
     check("M8 子进程输出被显式接管并按行加前缀",
           "pipeWithPrefix" in mjs and re.search(r"\[\$\{svc\.port\}\]", mjs) is not None)
+
+    declared = sorted(DECLARED_PORT.findall(mjs))
+    check("M9 启动器只声明 5180 + 8001 两个端口、无旧端口回潮",
+          ports_ok(mjs), f"declaredPorts={declared} cliPorts={CLI_PORT.findall(mjs)}")
 
     # =================== 阴性对照 ========================================
     print("\n阴性对照（改坏后必须变红）")
@@ -216,11 +257,26 @@ def main() -> int:
         p5 = lint_bytes(n5.read_bytes(), "N5")
         check("N5 注释含 && 必须被拒", any("注释含 cmd 元字符" in x for x in p5), p5[0] if p5 else "未报错")
 
-        # N6：把启动器里的 --clearScreen 去掉，M2 必须变红。
-        # 这两个 vite 若都清屏，后启动的会把先启动的日志擦干净，排查时看到空窗口。
+        # N6：把唯一 vite 的 --clearScreen 去掉，M2 必须变红。
+        # 单入口下只有 1 个 vite，旧判据 "命中 < 2 即红" 会恒真（改坏也绿）。
         n6 = mjs.replace("'--clearScreen', 'false'", "")
-        clears6 = len(re.findall(r"'--clearScreen'\s*,\s*'false'", n6))
-        check("N6 去掉 --clearScreen 后 M2 判定应变红", clears6 < 2, f"命中 {clears6} 处")
+        check("N6 去掉 --clearScreen 后 M2 判定应变红",
+              not vite_flags_ok(n6),
+              f"剩余 {len(CLEAR_SCREEN.findall(n6))} 处 / vite={vite_count(n6)}")
+
+        # N6b：把唯一 vite 的 --strictPort 去掉，M3 必须变红
+        n6b = mjs.replace("'--strictPort', ", "")
+        check("N6b 去掉 --strictPort 后 M3 判定应变红", not vite_flags_ok(n6b))
+
+        # N9：偷偷加回一个旧端口（第三个服务），M9 必须变红
+        n9 = mjs.replace("port: 8001,", "port: 8001,\n    port: 3001,")
+        check("N9 加回旧端口后 M9 判定应变红",
+              ports_ok(mjs) and not ports_ok(n9), f"declared={sorted(DECLARED_PORT.findall(n9))}")
+
+        # N10：把 vite 命令行端口改成旧段，M9 必须变红
+        n10 = mjs.replace("'--port', '5180'", "'--port', '5174'")
+        check("N10 命令行端口改回旧段后 M9 判定应变红",
+              ports_ok(mjs) and not ports_ok(n10), f"cli={CLI_PORT.findall(n10)}")
 
         # N7：把单独的 \r 从分隔符里去掉，M6 必须变红
         n7 = mjs.replace(r"split(/\r\n|\n|\r/)", r"split(/\r?\n/)")

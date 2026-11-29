@@ -4,7 +4,7 @@
 const { chromium } = require('C:/Users/boston/.workbuddy/binaries/node/workspace/node_modules/playwright');
 const fs = require('fs');
 
-const URL_ = 'http://127.0.0.1:3003/';
+const URL_ = 'http://127.0.0.1:5180/gracia/';
 const OUT = 'D:/HBuilderProjects/web4D/verify';
 
 (async () => {
@@ -49,7 +49,7 @@ const OUT = 'D:/HBuilderProjects/web4D/verify';
   await page.screenshot({ path: `${OUT}/gracia-offline-time.png` });
   const s2 = await page.evaluate(() => (document.body.innerText || '').slice(0, 400));
 
-  const external = reqs.filter(r => !r.url.startsWith('http://127.0.0.1:3003')
+  const external = reqs.filter(r => !r.url.startsWith('http://127.0.0.1:5180/gracia')
                                   && !r.url.startsWith('blob:') && !r.url.startsWith('data:'));
   const chunks = reqs.filter(r => r.url.includes('/chunks/') && r.url.includes('.bin'));
   const fails = reqs.filter(r => r.status === 404 || String(r.status).startsWith('FAIL'));

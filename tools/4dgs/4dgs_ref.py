@@ -31,12 +31,14 @@
 ----
     python tools/4dgs/4dgs_ref.py motionbin in.4dgs out.motion.bin
     python tools/4dgs/4dgs_ref.py dump in.4dgs --json out.json
-    python tools/4dgs/4dgs_ref.py verify in.4dgs
+    python tools/4dgs/4dgs_ref.py verify in.4dgs [--expect-brand <hex>]
+    python tools/4dgs/4dgs_ref.py brand in.4dgs [--json] [--expect <hex>]
 """
 
 from __future__ import annotations
 
 import json
+import re
 import struct
 import sys
 import zlib
@@ -76,6 +78,18 @@ FLAG_QUANTIZED_POS = 1 << 3  # 保留
 FLAG_HAS_INDEX = 1 << 4
 FLAG_HAS_SPZ_BLOB = 1 << 5
 FLAG_HAS_COLOR_AMP = 1 << 6
+FLAG_HAS_BRAND = 1 << 7
+
+#: 品牌指纹（128 bit，小写十六进制）。规范 §5.3 只允许这一种书写形式。
+BRAND_ID = "d642a93e514ebf10b22d8d920cbc934d"
+BRAND_PRODUCT = "web4D/4DGS"
+BRAND_SPEC = "4dgs-v0.1"
+BRAND_MAX_BYTES = 512
+
+#: 「可忽略 section」白名单：读取端必须**跳过**而不是报错。
+#: 这是闭集 —— 不在集合里的未知 fourcc 仍然硬拒（R5）。
+#: 语义 section 与可忽略 section 的区别见规范 §5。
+IGNORABLE_FOURCC = frozenset({"BRND"})
 
 #: section 规格表 —— fourcc -> (名称, numpy dtype 字符串, 每点元素数 或 None 表示非逐点)
 #: 逐点 section 的 shape 一定是 (N, k)；非逐点 section 是原始字节。
@@ -94,6 +108,7 @@ SECTION_SPEC: dict[str, tuple[str, str, int | None]] = {
     "CAMT": ("camera", None, None),    # UTF-8 JSON
     "CHNK": ("chunks", "<u4", None),   # (n,4) [t_start_q, t_end_q, point_start, point_count]
     "SPZ4": ("spz", None, None),       # 完整 SPZ v4 blob（互操作透传）
+    "BRND": ("brand", None, None),     # 品牌水印 JSON（可忽略 section，见 §5.3）
 }
 
 #: 反向索引：语义名 -> fourcc
@@ -225,6 +240,14 @@ class Container:
     header: Header
     sections: dict[str, Any] = field(default_factory=dict)  # fourcc -> ndarray | bytes
     toc: list[TocEntry] = field(default_factory=list)
+    #: 解析出的品牌载荷（无 `BRND` 时 None）。见规范 §5.3。
+    brand: dict[str, Any] | None = None
+    #: 载荷存在但形式非法时的原因（`brand` 此时为 None）
+    brand_error: str = ""
+    #: `bind` 与实算是否一致。**失配不抛异常**，只报告（§5.3.3）。
+    brand_binding_ok: bool = True
+    #: 文件里实际算出的 bind，便于排查（`brand` 缺失时为空串）
+    brand_bind_actual: str = ""
 
 
 # ---------------------------------------------------------------------------
@@ -234,6 +257,86 @@ class Container:
 
 def _align_up(n: int, align: int) -> int:
     return (n + align - 1) // align * align
+
+
+# ---------------------------------------------------------------------------
+# 品牌水印（§5.3）
+# ---------------------------------------------------------------------------
+
+_BRAND_RE = re.compile(r"^[0-9a-f]{32}$")
+_ASSET_RE = re.compile(r"^[0-9a-z_-]{1,64}$")
+_BIND_RE = re.compile(r"^[0-9a-f]{8}$")
+
+
+def content_bind(toc: list[TocEntry] | list[tuple[str, int]]) -> str:
+    """按 §5.3.2 计算内容绑定值。
+
+    入参可以是 `TocEntry` 列表，也可以是 `(fourcc, crc32)` 元组列表。
+    `BRND` 自己**必须排除**，否则变成自引用。
+    """
+    buf = bytearray()
+    for e in toc:
+        fourcc = e.fourcc if isinstance(e, TocEntry) else e[0]
+        crc = e.crc32 if isinstance(e, TocEntry) else e[1]
+        if fourcc in IGNORABLE_FOURCC:
+            continue
+        buf += fourcc.encode("ascii")
+        buf += struct.pack("<I", crc & 0xFFFFFFFF)
+    return f"{zlib.crc32(bytes(buf)) & 0xFFFFFFFF:08x}"
+
+
+def make_brand_payload(
+    *,
+    brand: str = BRAND_ID,
+    product: str = BRAND_PRODUCT,
+    spec: str = BRAND_SPEC,
+    bind: str,
+    asset: str | None = None,
+) -> bytes:
+    """生成 §5.3.1 的载荷字节。键序固定 + 无空白 ⇒ 确定性（R4）。"""
+    if not _BRAND_RE.match(brand):
+        raise FourDGSFormatError(f"brand 必须是 32 位小写十六进制，实际 {brand!r}")
+    if not _BIND_RE.match(bind):
+        raise FourDGSFormatError(f"bind 必须是 8 位小写十六进制，实际 {bind!r}")
+    if asset is not None and not _ASSET_RE.match(asset):
+        raise FourDGSFormatError(f"asset 非法：{asset!r}（允许 [0-9a-z_-]{{1,64}}）")
+    # 手写而非 json.dumps：键序在规范里是固定的，用 sort_keys 会让「加字段」改变字节序，
+    # 而 dict 顺序又依赖构造顺序 —— 手写下来最不可能被将来的人改坏。
+    body = (
+        '{"brand":"%s","product":"%s","spec":"%s","bind":"%s"%s}'
+        % (brand, product, spec, bind, f',"asset":"{asset}"' if asset else "")
+    )
+    raw = body.encode("utf-8")
+    if len(raw) > BRAND_MAX_BYTES:
+        raise FourDGSFormatError(f"品牌载荷 {len(raw)} B 超过上限 {BRAND_MAX_BYTES} B")
+    return raw
+
+
+def parse_brand_payload(raw: bytes) -> tuple[dict[str, Any] | None, str]:
+    """解析并严格校验品牌载荷。返回 (payload, error)；error 非空表示形式非法。"""
+    if len(raw) > BRAND_MAX_BYTES:
+        return None, f"载荷 {len(raw)} B 超过上限 {BRAND_MAX_BYTES} B"
+    try:
+        obj = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        return None, f"载荷不是合法 UTF-8 JSON：{e}"
+    if not isinstance(obj, dict):
+        return None, "载荷必须是 JSON 对象"
+    for k in ("brand", "product", "spec", "bind"):
+        if not isinstance(obj.get(k), str) or not obj[k]:
+            return None, f"缺少必需字符串键 {k!r}"
+    if not _BRAND_RE.match(obj["brand"]):
+        return None, (
+            f"brand 形式非法：{obj['brand']!r}（规范 §5.3.1 只接受 32 位小写十六进制；"
+            f"大写/连字符会让溯源比对静默漏数）"
+        )
+    if not _BIND_RE.match(obj["bind"]):
+        return None, f"bind 形式非法：{obj['bind']!r}"
+    if obj.get("asset") is not None and not (
+        isinstance(obj["asset"], str) and _ASSET_RE.match(obj["asset"])
+    ):
+        return None, f"asset 形式非法：{obj.get('asset')!r}"
+    return obj, ""
 
 
 def _encode_section(fourcc: str, value: Any, num_points: int) -> tuple[int, bytes, bytes]:
@@ -276,12 +379,29 @@ def encode(
     start_time: float = 0.0,
     duration: float = 0.0,
     align_log2: int = DEFAULT_ALIGN_LOG2,
+    brand: str | None = BRAND_ID,
+    brand_asset: str | None = None,
+    brand_payload: bytes | None = None,
 ) -> bytes:
     """把 {fourcc: array|bytes} 打包成 .4dgs 字节串。
 
     num_points 缺省时从 POS0 推断。
+
+    `brand`：品牌指纹，默认写入（`None` 表示不加 `BRND`）。水印必须与内容绑定，
+    所以这里分两趟：先把其余 section 编码出来拿到各自的 crc32，算出 `bind`，
+    再把 `BRND` 插进规范位置。顺序由 `SECTION_SPEC` 的次序决定，与是否加水印无关。
+
+    `brand_payload`：**底层逃生口，只给验收脚本构造畸形载荷用**。给定时原样写入，
+    不再计算 `bind`，因此 bind 可能失配。生产路径一律走 `brand=`。
     """
     sections = dict(sections)
+    if brand_payload is not None and brand is None:
+        raise FourDGSFormatError("brand_payload 与 brand=None 冲突（有载荷就必须置 HAS_BRAND）")
+    if (brand is not None or brand_payload is not None) and "BRND" in sections:
+        raise FourDGSFormatError(
+            "BRND 由 brand= / brand_payload= 参数生成（需要先知道其它 section 的 crc32），"
+            "不能在 sections 里直接传入"
+        )
     unknown = [cc for cc in sections if cc not in SECTION_SPEC]
     if unknown:
         raise FourDGSFormatError(f"未知 section：{unknown}（规范外 section 必须先在 SECTION_SPEC 登记）")
@@ -317,14 +437,39 @@ def encode(
         flags |= FLAG_HAS_SPZ_BLOB
     if "SHAM" in sections:
         flags |= FLAG_HAS_COLOR_AMP
+    if brand is not None or brand_payload is not None:
+        flags |= FLAG_HAS_BRAND
 
     # 固定规范顺序写出，保证同一输入 → 同一字节串（可重现构建）
     order = [cc for cc in SECTION_SPEC if cc in sections]
-    encoded: list[tuple[TocEntry, bytes]] = []
-    cursor = HEADER_SIZE + TOC_ENTRY_SIZE * len(order)
-    align = 1 << align_log2
+
+    # --- 第一趟：编码非 BRND section，收集 (fourcc, crc32) ---
+    prepared: list[tuple[str, int, bytes, bytes]] = []  # (fourcc, codec, raw, stored)
     for fourcc in order:
         codec, raw, stored = _encode_section(fourcc, sections[fourcc], num_points)
+        prepared.append((fourcc, codec, raw, stored))
+    crc_of = {cc: zlib.crc32(st) & 0xFFFFFFFF for cc, _c, _r, st in prepared}
+
+    # --- 第二趟：算 bind，编码 BRND，插回规范位置 ---
+    if brand_payload is not None:
+        payload = brand_payload
+    elif brand is not None:
+        bind = content_bind([(cc, crc_of[cc]) for cc, _c, _r, _s in prepared])
+        payload = make_brand_payload(brand=brand, bind=bind, asset=brand_asset)
+    else:
+        payload = None
+    if payload is not None:
+        codec, raw, stored = _encode_section("BRND", payload, num_points)
+        prepared.append(("BRND", codec, raw, stored))
+
+    # --- 第三趟：按规范顺序排定偏移（BRND 在 SECTION_SPEC 里的位置决定它的次序）---
+    rank = {cc: i for i, cc in enumerate(SECTION_SPEC)}
+    prepared.sort(key=lambda t: rank[t[0]])
+
+    encoded: list[tuple[TocEntry, bytes]] = []
+    cursor = HEADER_SIZE + TOC_ENTRY_SIZE * len(prepared)
+    align = 1 << align_log2
+    for fourcc, codec, raw, stored in prepared:
         cursor = _align_up(cursor, align)
         encoded.append(
             (
@@ -350,7 +495,7 @@ def encode(
         align_log2=align_log2,
         start_time=float(start_time),
         duration=float(duration),
-        section_count=len(order),
+        section_count=len(prepared),
         toc_offset=HEADER_SIZE,
     )
 
@@ -446,7 +591,30 @@ def decode(data: bytes, *, verify_crc: bool = True) -> Container:
     if "SH0C" not in sections:
         raise FourDGSFormatError("缺少必需 section：SH0C")
 
-    return Container(header=header, sections=sections, toc=toc)
+    # 品牌水印：形式非法 / 绑定失配 / flag 不一致都**不抛异常**，只报告（规范 §5.3.3）。
+    # 硬拒会变成拒绝服务手段：任何人塞一个坏 BRND 就能让文件无法播放。
+    brand_obj: dict[str, Any] | None = None
+    brand_err = ""
+    bind_actual = ""
+    bind_ok = True
+    if "BRND" in sections:
+        brand_obj, brand_err = parse_brand_payload(sections["BRND"])
+        bind_actual = content_bind(toc)
+        bind_ok = brand_obj is not None and brand_obj.get("bind") == bind_actual
+        if not (header.flags & FLAG_HAS_BRAND):
+            brand_err = brand_err or "存在 BRND 但 header.flags 未置 FLAG_HAS_BRAND"
+    elif header.flags & FLAG_HAS_BRAND:
+        brand_err = "flags 声明 HAS_BRAND 但缺少 BRND section"
+
+    return Container(
+        header=header,
+        sections=sections,
+        toc=toc,
+        brand=brand_obj,
+        brand_error=brand_err,
+        brand_binding_ok=bind_ok,
+        brand_bind_actual=bind_actual,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -649,6 +817,10 @@ def _cmd_pack(args: list[str]) -> int:
     p.add_argument("--camera-json", default=None, help="额外 camera tracks JSON 文件")
     p.add_argument("--static-only", action="store_true",
                    help="不写时间通道（产出 3D 降级容器，供只有静态属性的来源使用）")
+    p.add_argument("--brand", default=BRAND_ID,
+                   help=f"品牌指纹（32 位小写十六进制，默认 {BRAND_ID}）")
+    p.add_argument("--no-brand", action="store_true", help="不写 BRND section")
+    p.add_argument("--brand-asset", default=None, help="可选的资产 id（确定性，勿用时间戳）")
     a = p.parse_args(args)
 
     sections, ctx = sections_from_pipeline(a.onnx, a.motion)
@@ -667,10 +839,15 @@ def _cmd_pack(args: list[str]) -> int:
         sh_degree=ctx["sh_degree"],
         start_time=ctx["start_time"],
         duration=ctx["duration"],
+        brand=None if a.no_brand else a.brand,
+        brand_asset=a.brand_asset,
     )
     with open(a.out, "wb") as f:
         f.write(blob)
-    print(f"[pack] {a.out}  {len(blob)/1e6:.2f} MB · {ctx['num_points']} 点 · sh_degree={ctx['sh_degree']}")
+    c = decode(blob)
+    mark = "无水印" if c.brand is None else f"brand={c.brand['brand'][:8]}… bind={c.brand['bind']}"
+    print(f"[pack] {a.out}  {len(blob)/1e6:.2f} MB · {ctx['num_points']} 点 · "
+          f"sh_degree={ctx['sh_degree']} · {mark}")
     return 0
 
 
@@ -733,6 +910,8 @@ def _cmd_verify(args: list[str]) -> int:
 
     p = argparse.ArgumentParser(prog="4dgs_ref.py verify")
     p.add_argument("inp")
+    p.add_argument("--expect-brand", default=None,
+                   help="同时断言品牌指纹（不符则退出码 1）")
     a = p.parse_args(args)
     with open(a.inp, "rb") as f:
         data = f.read()
@@ -742,7 +921,62 @@ def _cmd_verify(args: list[str]) -> int:
     for e in c.toc:
         print(f"   {e.fourcc}  codec={e.codec}  raw={e.raw_size/1e6:.2f}MB  stored={e.stored_size/1e6:.2f}MB"
               f"  @{e.data_offset}  crc={e.crc32:#010x}")
-    return 0
+
+    rc = 0
+    if c.brand is not None:
+        ok = "✔" if c.brand_binding_ok else "✘"
+        print(f"   BRND  brand={c.brand['brand']}  product={c.brand['product']}  "
+              f"bind={c.brand['bind']} {ok}")
+        if not c.brand_binding_ok:
+            print(f"   [WARN] 水印绑定失配：文件内 bind={c.brand['bind']}，实算 {c.brand_bind_actual}"
+                  f"（内容被改动或水印是从别的文件搬来的）")
+            rc = 1
+        if c.brand_error:
+            print(f"   [WARN] {c.brand_error}")
+            rc = 1
+        if a.expect_brand and c.brand["brand"] != a.expect_brand:
+            print(f"   [FAIL] 品牌指纹不符：期望 {a.expect_brand}，实际 {c.brand['brand']}")
+            rc = 1
+    else:
+        print(f"   BRND  无水印{('（' + c.brand_error + '）') if c.brand_error else ''}")
+        if a.expect_brand:
+            print(f"   [FAIL] 期望品牌 {a.expect_brand}，但文件无水印")
+            rc = 1
+    return rc
+
+
+def _cmd_brand(args: list[str]) -> int:
+    """打印 / 校验品牌水印，供外部脚本做溯源比对。"""
+    import argparse
+
+    p = argparse.ArgumentParser(prog="4dgs_ref.py brand")
+    p.add_argument("inp")
+    p.add_argument("--expect", default=None, help="断言品牌指纹，不符则退出码 1")
+    p.add_argument("--json", action="store_true", help="输出 JSON（给流水线用）")
+    a = p.parse_args(args)
+    with open(a.inp, "rb") as f:
+        c = decode(f.read())
+    info = {
+        "file": a.inp,
+        "brand": c.brand["brand"] if c.brand else None,
+        "product": c.brand["product"] if c.brand else None,
+        "spec": c.brand["spec"] if c.brand else None,
+        "asset": c.brand.get("asset") if c.brand else None,
+        "bind": c.brand["bind"] if c.brand else None,
+        "bind_actual": c.brand_bind_actual,
+        "binding_ok": c.brand_binding_ok,
+        "error": c.brand_error,
+    }
+    if a.json:
+        print(json.dumps(info, ensure_ascii=False, indent=2))
+    else:
+        print(f"{a.inp}: brand={info['brand']} bind={info['bind']} "
+              f"binding_ok={info['binding_ok']}" + (f" error={info['error']}" if info["error"] else ""))
+    if a.expect is not None:
+        if info["brand"] != a.expect:
+            print(f"[FAIL] 品牌不符：期望 {a.expect}，实际 {info['brand']}", file=sys.stderr)
+            return 1
+    return 0 if (info["binding_ok"] and info["brand"] is not None) else 1
 
 
 def main(argv: list[str]) -> int:
@@ -756,6 +990,7 @@ def main(argv: list[str]) -> int:
         "motionbin": _cmd_motionbin,
         "dump": _cmd_dump,
         "verify": _cmd_verify,
+        "brand": _cmd_brand,
     }
     if cmd not in table:
         print(f"未知子命令：{cmd}（可用：{', '.join(table)}）", file=sys.stderr)

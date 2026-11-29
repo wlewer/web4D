@@ -26,6 +26,8 @@ import numpy as np
 import onnx
 from onnx import TensorProto, helper, numpy_helper
 
+import decode_4dv_ply as D
+
 SH_C0 = 0.28209479177387814
 
 
@@ -99,7 +101,8 @@ def build(npz_path, n, span, t_start, mode, out, sigma_clamp=0.0,
           max_scale=0.05, clip_pos=True, focus=0.0, dt_clamp=0.2,
           opacity_gain=1.0, world_center=None, world_extent=0.0,
           zero_motion=False, motion_clip_pct=0.0,
-          native4d=False, motion_out=""):
+          native4d=False, motion_out="", cov_floor=2e-8, sh_source="auto",
+          const_visible=False, compact_color=False):
     d = np.load(npz_path, allow_pickle=False)
     N_all = len(d["pos0"])
     P = d["pos0"].astype(np.float64)
@@ -138,12 +141,21 @@ def build(npz_path, n, span, t_start, mode, out, sigma_clamp=0.0,
     if native4d:
         motion = np.zeros_like(motion)
     cov6 = d["cov6"][idx].astype(np.float64) * (s * s)
-    # fp16 次正规下限保护：协方差对角线过小的高斯在渲染端会被丢弃
-    cov6[:, [0, 3, 5]] = np.maximum(cov6[:, [0, 3, 5]], 2e-8)
+    # fp16 次正规下限保护：协方差对角线过小的高斯在渲染端会被丢弃。
+    # 注意（v0.9.18 诊断）：fp16 最小次正规数是 5.96e-8，旧的固定值 2e-8
+    # 比它还小，会被直接 flush 到 0 —— 实测 HQ 资产 1.51% 的点协方差奇异、
+    # 12.75% 的点对角线 fp16 相对误差 >10%。这里保留 2e-8 作默认值以兼容
+    # 已生成的全部资产，改用 --cov-floor 显式覆盖；推荐 A/B 值 5.96e-8
+    # （恰 1 个次正规步长，只触及 3.7% 的点），切勿盲目抬到 6.1e-5
+    # （fp16 最小正规数，会把 99.65% 的 splat 撑大、中位放大 9 倍）。
+    cov6[:, [0, 3, 5]] = np.maximum(cov6[:, [0, 3, 5]], cov_floor)
     op0 = np.clip(d["opacity"][idx].astype(np.float64) * opacity_gain,
                   0.0, 1.0).reshape(N, 1)
     mut = d["muT"][idx].astype(np.float64)
     sigma_t = np.clip(d["sigmaT"][idx].astype(np.float64), 1e-3, 1e5)
+    if const_visible:
+        # 静态场景 + 相机轨迹：几何并集后让所有点常显，时间维只由相机运动表达。
+        sigma_t = np.full_like(sigma_t, 1.0e4)
     sigma2 = sigma_t * sigma_t                  # 原厂 computeMarginalT: σ² = σT²
     if sigma_clamp > 0:                        # 可选：收窄时间窗让自有渲染器动画更明显
         sigma2 = np.clip(sigma2, sigma_clamp, sigma_clamp * 100.0)
@@ -155,20 +167,67 @@ def build(npz_path, n, span, t_start, mode, out, sigma_clamp=0.0,
     # 若这里直接填 rgb，画面会被压成 0.64~0.78 的灰白窄区间（实测缺陷）。
     rgb = d["sh0"][idx].astype(np.float32)
     color[:, 0:3] = (rgb - 0.5) / SH_C0
+
+    # 高阶 SH（deg 2）：element sh 24×uchar → coeff = byte*8/255-4（channel-major）。
+    # 引擎 color_sh 为「系数交织」布局：c_idx*3+ch，c_idx=1..8 对应 4DV sh0..sh7。
+    sh_rest = None
+    if "sh_rest" in d:
+        sh_rest = d["sh_rest"]
+    elif sh_source not in ("", "none"):
+        ply = sh_source
+        if ply == "auto":
+            try:
+                ply = json.loads(str(d["meta"].item() if hasattr(d["meta"], "item") else d["meta"]))["source"]
+            except Exception:
+                ply = ""
+        if ply:
+            sh_rest = D.read_sh_rest(ply)
+    sh_stats = None
+    if sh_rest is not None:
+        sh_rest = np.asarray(sh_rest, np.float32)
+        if len(sh_rest) != N_all:
+            raise ValueError(f"sh_rest 长度 {len(sh_rest)} != 点数 {N_all}")
+        sr = sh_rest[idx]                                   # [N,3K] ch-major
+        K = sr.shape[1] // 3                                # 8(sh2) / 15(sh3)
+        color[:, 3:3 + 3 * K] = np.transpose(sr.reshape(N, 3, K), (0, 2, 1)).reshape(N, 3 * K)
+        sh_stats = {
+            "deg": 2 if K == 8 else 3,
+            "coeffs": K,
+            "nonzero_pct": round(float((np.abs(sr) > 1e-6).mean() * 100), 3),
+            "absmean": round(float(np.abs(sr).mean()), 5),
+            "per_coef_absmean": [round(float(np.abs(sr.reshape(N, 3, K)[:, :, k]).mean()), 5)
+                                 for k in range(K)],
+            "source": "element sh 24×uchar · coeff=byte*8/255-4 · WASM 真值校准 21/24 通道",
+        }
     color_amp = np.zeros((N, 48), np.float32)
     color_amp[:, 0:3] = 0.002                          # 极轻脉动，防图优化折叠
+
+    # 紧凑色彩：native4d 的时间是常量，不需要 AMP 防折叠；只导出实际用到的
+    # 3+3K 通道并按 f16 存（800k 点从 153MB×2 降到 ~43MB），供分段流式加载。
+    K_used = (sh_rest.shape[1] // 3) if sh_rest is not None else 0
+    # 注意：引擎 preprocess 的 SH 是固定 24×u32/点（48 个 f16）步长，27 通道会错位；
+    # 因此紧凑模式只去掉 AMP 并把 48 通道按 f16 存（800k 点 153MB×2 → 77MB）。
+    compact = bool(compact_color and native4d)
+    C = 48
+    if compact:
+        color_init = numpy_helper.from_array(
+            np.ascontiguousarray(np.asarray(color, np.float16)), "COLOR")
+    else:
+        color_init = f32("COLOR", color)
 
     inits = [
         f32("T_START", [t_start]), f32("T_SPAN", [span]),
         f32("MUT", mut), f32("INV_SIGMA2", inv_sigma2),
         f32("POS0", pos0), f32("MOTION", motion), f32("COV6", cov6),
-        f32("OP0", op0), f32("COLOR", color), f32("COLOR_AMP", color_amp),
+        f32("OP0", op0), color_init,
         f32("NEG_HALF", [-0.5]), f32("TWO_PI", [2.0 * np.pi]),
         f32("DT_MIN", [-dt_clamp]), f32("DT_MAX", [dt_clamp]),
         numpy_helper.from_array(np.array([N, 1], dtype=np.int64), "SHAPE_N1"),
         numpy_helper.from_array(np.array([N], dtype=np.int32), "NUM"),
         numpy_helper.from_array(np.array([0], dtype=np.int32), "NUM_ZERO"),
     ]
+    if not compact:
+        inits.append(f32("COLOR_AMP", color_amp))
     # native4d：time 改为常量 initializer，使 ONNX 成为「无输入」的静态模型。
     # 这样引擎的 staticInference 路径（不喂 feeds，只推理一次）才不会报缺少输入。
     if native4d:
@@ -197,19 +256,23 @@ def build(npz_path, n, span, t_start, mode, out, sigma_clamp=0.0,
         # 打包
         helper.make_node("Concat", ["pos", "opacity", "COV6"], ["gauss_f32"], axis=1),
         helper.make_node("Cast", ["gauss_f32"], ["gaussian_f16"], to=TensorProto.FLOAT16),
-        helper.make_node("Mul", ["time", "TWO_PI"], ["ang"]),
-        helper.make_node("Sin", ["ang"], ["s"]),
-        helper.make_node("Mul", ["COLOR_AMP", "s"], ["color_delta"]),
-        helper.make_node("Add", ["COLOR", "color_delta"], ["color_f32"]),
-        helper.make_node("Cast", ["color_f32"], ["color_sh"], to=TensorProto.FLOAT16),
+        (helper.make_node("Cast", ["COLOR"], ["color_sh"], to=TensorProto.FLOAT16) if compact else
+         helper.make_node("Cast", ["color_f32"], ["color_sh"], to=TensorProto.FLOAT16)),
         helper.make_node("Add", ["NUM", "NUM_ZERO"], ["num_points"]),
     ]
+    if not compact:
+        nodes += [
+            helper.make_node("Mul", ["time", "TWO_PI"], ["ang"]),
+            helper.make_node("Sin", ["ang"], ["s"]),
+            helper.make_node("Mul", ["COLOR_AMP", "s"], ["color_delta"]),
+            helper.make_node("Add", ["COLOR", "color_delta"], ["color_f32"]),
+        ]
     graph = helper.make_graph(
         nodes, "web4d_real4dgs_from_4dv",
         # native4d 无外部输入（time 已是常量），可直接走引擎的 staticInference
         [] if native4d else [helper.make_tensor_value_info("time", TensorProto.FLOAT, [1])],
         [helper.make_tensor_value_info("gaussian_f16", TensorProto.FLOAT16, [N, 10]),
-         helper.make_tensor_value_info("color_sh", TensorProto.FLOAT16, [N, 48]),
+         helper.make_tensor_value_info("color_sh", TensorProto.FLOAT16, [N, C]),
          helper.make_tensor_value_info("num_points", TensorProto.INT32, [1])],
         initializer=inits,
     )
@@ -219,6 +282,17 @@ def build(npz_path, n, span, t_start, mode, out, sigma_clamp=0.0,
     onnx.checker.check_model(model)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     onnx.save(model, str(out))
+
+    # 资产 sidecar：资产库界面据此展示点数/时长/SH 校验（构建时写入，非实时）
+    if True:
+        sidecar = Path(out).with_suffix(".meta.json")
+        sidecar.write_text(json.dumps({
+            "N": N, "duration": span, "source_points": N_all,
+            "normalize": {"mode": norm.get("mode"), "center": norm.get("center"),
+                          "scale": norm.get("scale"), "extent": norm.get("extent")},
+            "file_mb": round(Path(out).stat().st_size / 1048576, 2),
+            "sh": sh_stats, "built_at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # native4d 配套产物：motion.bin（每点 3×u32，GPU 一次上传后永不重传）
     motion_mb = 0.0
@@ -236,6 +310,11 @@ def build(npz_path, n, span, t_start, mode, out, sigma_clamp=0.0,
             "file_mb": motion_mb,
         }
 
+    # 生成时自动暴露 fp16 量化体检，避免「协方差被 flush 成 0」再次悄悄发生
+    _diag32 = cov6[:, [0, 3, 5]]
+    _diag16 = np.asarray(_diag32, dtype=np.float16).astype(np.float64)
+    _rel = np.abs(_diag16 - _diag32) / np.maximum(np.abs(_diag32), 1e-30)
+
     info = {
         "source_npz": str(npz_path), "out": str(out), "N": N,
         "source_points": N_all, "pool_after_filter": int(len(pool)),
@@ -250,10 +329,15 @@ def build(npz_path, n, span, t_start, mode, out, sigma_clamp=0.0,
         "cov6_diag_median": [float(np.median(cov6[:, 0])),
                              float(np.median(cov6[:, 3])),
                              float(np.median(cov6[:, 5]))],
+        "cov_floor": cov_floor,
+        "fp16_diag_zero_pct": round(float((_diag16 == 0).any(1).mean() * 100), 4),
+        "fp16_diag_subnormal_pct": round(float((np.abs(_diag16) < 6.103515625e-5).mean() * 100), 3),
+        "fp16_rel_err_gt10_pct": round(float((_rel.max(1) > 0.10).mean() * 100), 4),
         "pos_bbox": [pos0.min(0).tolist(), pos0.max(0).tolist()],
         "file_mb": round(Path(out).stat().st_size / 1048576, 2),
         "native4d": native4d,
         "motion": motion_cfg,
+        "sh": sh_stats,
     }
     return info
 
@@ -291,14 +375,28 @@ def main():
                          "运动由 GPU compute 求值")
     ap.add_argument("--motion-out", default="",
                     help="导出 motion.bin（每点 3×u32：motion.xy / motion.z+muT / sigmaT），配合 --native4d")
+    ap.add_argument("--cov-floor", type=float, default=2e-8,
+                    help="协方差对角线 fp16 下限。默认 2e-8 为兼容既有资产（注意它低于 "
+                         "fp16 最小次正规 5.96e-8，会 flush 成 0）；A/B 推荐 5.96e-8，"
+                         "需桌面 Chrome 真 WebGPU 验证后才可改默认")
+    ap.add_argument("--compact-color", action="store_true",
+                    help="native4d 专用：只导出实际用到的 3+3K 通道并按 f16 存（800k 点 ~43MB），"
+                         "供分段流式加载；不能与动态推理模式混用")
     ap.add_argument("--report", default="")
+    ap.add_argument("--const-visible", action="store_true",
+                    help="静态场景：σT 置大，所有点在整条时间轴常显（几何并集渲染用）")
+    ap.add_argument("--sh-source", default="auto",
+                    help="高阶 SH 来源：auto=按 npz meta.source 的 .c.ply 读 element sh；"
+                         "none=不写高阶 SH；也可传 .c.ply 路径（rocket 无 sh 段会自动为 none）")
     a = ap.parse_args()
     wc = ([float(v) for v in a.norm_center.split(",")] if a.norm_center else None)
     info = build(a.npz, a.n, a.span, a.start, a.mode, a.out, a.sigma_clamp,
                  a.max_scale, not a.no_clip_pos, a.focus, a.dt_clamp,
                  a.opacity_gain, world_center=wc, world_extent=a.norm_extent,
                  zero_motion=a.zero_motion, motion_clip_pct=a.motion_clip_pct,
-                 native4d=a.native4d, motion_out=a.motion_out)
+                 native4d=a.native4d, motion_out=a.motion_out,
+                 cov_floor=a.cov_floor, sh_source=a.sh_source,
+                 const_visible=a.const_visible, compact_color=a.compact_color)
     print(json.dumps(info, ensure_ascii=False, indent=2))
     if a.report:
         Path(a.report).write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -33,7 +33,7 @@ const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const VIEWER = path.join(ROOT, '4dgs-viewer');
-const BASE = 'http://127.0.0.1:3001';
+const BASE = 'http://127.0.0.1:5180/engine';
 const ARGS = process.argv.slice(2);
 const HEADED = ARGS.includes('--headed');
 
@@ -83,7 +83,7 @@ async function ensureServer() {
 }
 
 /** 组装示例页 URL */
-function demoUrl({ viewer, timeout = 8000, asset = '/models/web4d-4dgs.onnx', duration = 11, auto = 0, extra = {} }) {
+function demoUrl({ viewer, timeout = 8000, asset = '/engine/models/web4d-4dgs.onnx', duration = 11, auto = 0, extra = {} }) {
   const q = new URLSearchParams({
     auto: String(auto),
     viewer,
@@ -165,7 +165,7 @@ async function main() {
     section('[1] 正常链路（假播放器，ready 先于 hello）');
     {
       const { page, errors } = await newPage();
-      await page.goto(demoUrl({ viewer: '/embed-mock.html' }), { waitUntil: 'load' });
+      await page.goto(demoUrl({ viewer: '/engine/embed-mock.html' }), { waitUntil: 'load' });
       await page.waitForFunction(() => !!window.__demo, { timeout: 15000 });
       const r = await bootDemo(page, {});
       check('1.1 create() 直接拿到 ready 的实例', r.ok === true, r.ok ? '' : `${r.code} ${r.message}`);
@@ -176,8 +176,13 @@ async function main() {
         check('1.4 资产信息完整（backend/duration）',
           i.asset && i.asset.backend === 'native4d' && i.asset.duration === 11);
         check('1.5 状态机 = ready', i.state === 'ready', i.state);
+        // 替身刻意上报一个「不是真品牌」的指纹：如果 SDK 把 brand 写死成常量，
+        // 这里就会读到真品牌而变红。这条是 E6b（协议层透传）的运行时对偶。
+        const brand = await page.evaluate(() => window.__demo.player.getBrand());
+        check('1.6 brand 原样来自播放器（不是 SDK 写死的常量）',
+          brand === '000000000000000000000000000000aa', String(brand));
       }
-      check('1.6 页面无 JS 错误', errors.length === 0, errors.join(' | '));
+      check('1.7 页面无 JS 错误', errors.length === 0, errors.join(' | '));
       await page.close();
     }
 
@@ -185,7 +190,7 @@ async function main() {
     section('[2] 时序倒置（capabilities 先于 ready）');
     {
       const { page } = await newPage();
-      await page.goto(demoUrl({ viewer: '/embed-mock.html?eager=0&readyDelay=500' }), { waitUntil: 'load' });
+      await page.goto(demoUrl({ viewer: '/engine/embed-mock.html?eager=0&readyDelay=500' }), { waitUntil: 'load' });
       await page.waitForFunction(() => !!window.__demo, { timeout: 15000 });
       const r = await bootDemo(page, {});
       check('2.1 另一条时序同样能 ready（不是只测到一条路径）', r.ok === true && r.info.state === 'ready',
@@ -197,7 +202,7 @@ async function main() {
     section('[3] 命令语义（回执 / 帧流 / 时钟让位）');
     {
       const { page } = await newPage();
-      await page.goto(demoUrl({ viewer: '/embed-mock.html' }), { waitUntil: 'load' });
+      await page.goto(demoUrl({ viewer: '/engine/embed-mock.html' }), { waitUntil: 'load' });
       await page.waitForFunction(() => !!window.__demo, { timeout: 15000 });
       await bootDemo(page, {});
 
@@ -241,7 +246,7 @@ async function main() {
     section('[4] 阴性对照 A：播放器不回执 → 命令必须超时，不能永远挂着');
     {
       const { page } = await newPage();
-      await page.goto(demoUrl({ viewer: '/embed-mock.html?mode=noack', timeout: 6000 }), { waitUntil: 'load' });
+      await page.goto(demoUrl({ viewer: '/engine/embed-mock.html?mode=noack', timeout: 6000 }), { waitUntil: 'load' });
       await page.waitForFunction(() => !!window.__demo, { timeout: 15000 });
       const boot = await bootDemo(page, {});
       check('4.1 不 ack 也能连上（ready/capabilities 是单向事件，不依赖回执）', boot.ok === true);
@@ -259,7 +264,7 @@ async function main() {
     section('[5] 阴性对照 B：协议版本 +1 → 必须 E_VERSION，不许宽容解析');
     {
       const { page } = await newPage();
-      await page.goto(demoUrl({ viewer: '/embed-mock.html?mode=v2', timeout: 6000 }), { waitUntil: 'load' });
+      await page.goto(demoUrl({ viewer: '/engine/embed-mock.html?mode=v2', timeout: 6000 }), { waitUntil: 'load' });
       await page.waitForFunction(() => !!window.__demo, { timeout: 15000 });
       const r = await bootDemo(page, {});
       check('5.1 create() 以 E_VERSION reject', r.ok === false && r.code === 'E_VERSION',
@@ -271,7 +276,7 @@ async function main() {
     section('[6] 阴性对照 C：播放器不回应 hello → create() 必须超时（不许假 ready）');
     {
       const { page } = await newPage();
-      await page.goto(demoUrl({ viewer: '/embed-mock.html?mode=nohello', timeout: 1500 }), { waitUntil: 'load' });
+      await page.goto(demoUrl({ viewer: '/engine/embed-mock.html?mode=nohello', timeout: 1500 }), { waitUntil: 'load' });
       await page.waitForFunction(() => !!window.__demo, { timeout: 15000 });
       const r = await bootDemo(page, {});
       check('6.1 create() 以 E_TIMEOUT reject', r.ok === false && r.code === 'E_TIMEOUT',
@@ -283,7 +288,7 @@ async function main() {
     section('[7] 阴性对照 D：播放器报 E_NO_WEBGPU → 宿主必须拿到这个码，而不是笼统的"加载失败"');
     {
       const { page } = await newPage();
-      await page.goto(demoUrl({ viewer: '/embed-mock.html?mode=nowebgpu&eager=0', timeout: 4000 }), { waitUntil: 'load' });
+      await page.goto(demoUrl({ viewer: '/engine/embed-mock.html?mode=nowebgpu&eager=0', timeout: 4000 }), { waitUntil: 'load' });
       await page.waitForFunction(() => !!window.__demo, { timeout: 15000 });
       const r = await bootDemo(page, {});
       check('7.1 create() 以 E_NO_WEBGPU reject', r.ok === false && r.code === 'E_NO_WEBGPU',
@@ -302,7 +307,7 @@ async function main() {
       const probe = async (hostOrigin) => page.evaluate(async (ho) => {
         const f = document.createElement('iframe');
         f.style.cssText = 'width:320px;height:200px';
-        f.src = '/?embed=1&model=proc' + (ho ? `&hostOrigin=${encodeURIComponent(ho)}` : '');
+        f.src = '/engine/?embed=1&model=proc' + (ho ? `&hostOrigin=${encodeURIComponent(ho)}` : '');
         document.body.appendChild(f);
         const got = [];
         const onMsg = (e) => { if (e.data && e.data.__web4d === 'viewer') got.push(e.data.type); };
@@ -334,7 +339,7 @@ async function main() {
     section('[9] 真播放器 + ?asset= 注入（不依赖 GPU 也能得出确定结论）');
     {
       const { page } = await newPage();
-      const url = demoUrl({ viewer: '/', timeout: 30000, asset: '/models/web4d-4dgs.onnx', duration: 8 });
+      const url = demoUrl({ viewer: '/engine/', timeout: 30000, asset: '/engine/models/web4d-4dgs.onnx', duration: 8 });
       await page.goto(url, { waitUntil: 'load' });
       await page.waitForFunction(() => !!window.__demo, { timeout: 15000 });
       const r = await bootDemo(page, {});
@@ -342,9 +347,17 @@ async function main() {
         check('9.1 真播放器 ready（有 GPU 的环境）', r.info.state === 'ready', r.info.state);
         check('9.2 点数 > 0', r.info.pointCount > 0, String(r.info.pointCount));
         check('9.3 加载的资产 URL 就是宿主注入的那个（?asset= 生效，没退回内置表）',
-          String(r.info.asset && r.info.asset.main).includes('/models/web4d-4dgs.onnx'),
+          String(r.info.asset && r.info.asset.main).includes('/engine/models/web4d-4dgs.onnx'),
           String(r.info.asset && r.info.asset.main));
         check('9.4 时长来自 ?duration=（8s）', r.info.asset.duration === 8, String(r.info.asset.duration));
+        // 品牌指纹从源码里读，不在这里复制一份常量：复制就等于「改源码忘了改判据」也照样绿
+        const brandSrc = fs.readFileSync(path.join(VIEWER, 'src', 'embed', 'protocol.ts'), 'utf8');
+        const wantBrand = (/export const BRAND_ID = '([0-9a-f]{32})'/.exec(brandSrc) || [])[1];
+        const gotBrand = await page.evaluate(() => window.__demo.player.getBrand());
+        check('9.5 真播放器上报的品牌指纹 == 源码里的 BRAND_ID',
+          !!wantBrand && gotBrand === wantBrand, `${gotBrand} vs ${wantBrand}`);
+        check('9.6 真播放器品牌 ≠ 替身品牌（确认这是真播放器，不是又连回替身）',
+          gotBrand && gotBrand !== '000000000000000000000000000000aa');
         await page.screenshot({ path: path.join(ROOT, 'verify', 'embed-real-ready.png') });
         console.log('      （有 GPU，走 ready 分支）');
       } else {
@@ -359,14 +372,14 @@ async function main() {
     section('[10] <web4d-player> 元素（Shadow DOM 隔离 + 降级层）');
     {
       const { page } = await newPage();
-      await page.goto(demoUrl({ viewer: '/embed-mock.html', auto: 0 }), { waitUntil: 'load' });
+      await page.goto(demoUrl({ viewer: '/engine/embed-mock.html', auto: 0 }), { waitUntil: 'load' });
       await page.waitForFunction(() => !!window.__demo, { timeout: 15000 });
 
       const el = await page.evaluate(async () => {
         const e = document.createElement('web4d-player');
-        e.setAttribute('src', '/models/web4d-4dgs.onnx');
+        e.setAttribute('src', '/engine/models/web4d-4dgs.onnx');
         e.setAttribute('duration', '11');
-        e.setAttribute('viewer-url', '/embed-mock.html');
+        e.setAttribute('viewer-url', '/engine/embed-mock.html');
         e.setAttribute('controls', '');
         e.style.cssText = 'position:fixed;left:0;top:0;width:420px;height:240px;z-index:9999';
         document.body.appendChild(e);
@@ -412,9 +425,9 @@ async function main() {
       const bad = await page.evaluate(async () => {
         document.querySelectorAll('web4d-player').forEach((n) => n.remove());
         const e = document.createElement('web4d-player');
-        e.setAttribute('src', '/models/web4d-4dgs.onnx');
+        e.setAttribute('src', '/engine/models/web4d-4dgs.onnx');
         e.setAttribute('duration', '11');
-        e.setAttribute('viewer-url', '/embed-mock.html?mode=nowebgpu&eager=0');
+        e.setAttribute('viewer-url', '/engine/embed-mock.html?mode=nowebgpu&eager=0');
         e.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:200px;z-index:9999';
         document.body.appendChild(e);
         return new Promise((resolve) => {

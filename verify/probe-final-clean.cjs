@@ -2,11 +2,11 @@
 const { chromium } = require('C:/Users/boston/.workbuddy/binaries/node/workspace/node_modules/playwright');
 
 const TARGETS = [
-  { name: '4DV', url: 'http://127.0.0.1:3002/viewer/wedding?nowheel&lang=en&showdemo=4dv',
+  { name: '4DV', url: 'http://127.0.0.1:5180/dv/viewer/wedding?nowheel&lang=en&showdemo=4dv',
     interact: true },
-  { name: 'Gracia', url: 'http://127.0.0.1:3003/', interact: false },
-  { name: '自有渲染器(真实资产)', url: 'http://127.0.0.1:3001/?model=real', interact: false },
-  { name: '自有渲染器(严格时间窗)', url: 'http://127.0.0.1:3001/?model=strict', interact: false },
+  { name: 'Gracia', url: 'http://127.0.0.1:5180/gracia/', interact: false },
+  { name: '自有渲染器(真实资产)', url: 'http://127.0.0.1:5180/engine/?model=real', interact: false },
+  { name: '自有渲染器(严格时间窗)', url: 'http://127.0.0.1:5180/engine/?model=strict', interact: false },
 ];
 
 (async () => {

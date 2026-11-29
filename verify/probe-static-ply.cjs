@@ -1,0 +1,20 @@
+const { chromium } = require('playwright');
+const path = 'D:/HBuilderProjects/web4D/4dgs-viewer/public/models/compliant/gaussian/wedding-static-100k.ply';
+(async () => {
+  const browser = await chromium.launch({ headless: false, channel: 'chrome', args: ['--enable-unsafe-webgpu','--ignore-gpu-blocklist'] });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const logs = [];
+  page.on('console', (m) => { const t=m.text(); if (/PLY|ply|load|Gaussian|format|error/i.test(t)) logs.push(t.slice(0,160)); });
+  page.on('pageerror', (e) => logs.push('PAGEERR ' + String(e).slice(0,160)));
+  await page.goto('http://127.0.0.1:5180/engine/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForTimeout(12000);
+  const inputs = await page.evaluate(() => [...document.querySelectorAll('input[type=file]')].map((i,k)=>({k, accept:i.accept})));
+  console.log('inputs', JSON.stringify(inputs));
+  const fi = page.locator('input[type=file]').first();
+  if (await fi.count()) await fi.setInputFiles(path).catch(e => logs.push('set-err '+e.message));
+  await page.waitForTimeout(15000);
+  const info = await page.evaluate(() => ({ pts: document.getElementById('pointCount')?.textContent, name: document.getElementById('assetName')?.textContent, sh: document.getElementById('shDeg')?.textContent }));
+  await page.screenshot({ path: 'verify/static-ply.png' });
+  console.log(JSON.stringify({ info, logs: logs.slice(-8) }, null, 2));
+  await browser.close();
+})();

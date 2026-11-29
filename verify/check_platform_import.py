@@ -329,7 +329,7 @@ def main() -> int:
         # 只统计「真实有窄时间窗」的点（σT∈[0.01,0.5]），恒活跃点不算分
         valid = (sg > 0.01) & (sg < 0.5)
         print(f"  参与统计 {valid.sum()} / {len(sel)} 点（σT∈[0.01,0.5]）· 时长 {D_r}s")
-        print("    K   帧间隔    可见帧数中位  单帧可见占比   σt 相对误差中位   motion 误差中位")
+        print("    K   帧间隔    可见帧数中位  单帧可见占比   σt 相对误差中位   motion 误差中位  不可辨识占比")
         for K in (16, 32, 64, 128, 256):
             tk = np.linspace(0.0, D_r, K)
             dt = tk[None, :] - mu[:, None]
@@ -339,19 +339,25 @@ def main() -> int:
             fit = seq.fit_kinematics(pos_rc, alpha_rc, tk, duration=D_r)
             got_sg = fit["sigma_t"][valid]
             want_sg = sg[valid]
-            # 只比「确实解出来了」的点（σT>0），解成 0 视为失败并单独体现在单帧占比里
+            # 「解出来了」≠「解对了」。只在中位数上比相对误差会**幸存者偏差**：
+            # 大量点被解成 σt=0（只出现在一帧里，二阶矩退化），它们被 ok 掩码排除，
+            # 剩下的少数点误差自然好看，于是「明显不可辨识」反而判绿。
+            # 所以主判据用「不可辨识占比」＝解成 0 或相对误差 >50% 的点占比，
+            # 中位误差只作为辅助显示。
             ok = got_sg > 0
             e_sg = (float(np.median(np.abs(got_sg[ok] - want_sg[ok]) / want_sg[ok]))
                     if ok.any() else float("inf"))
             e_mo = rel_err(fit["motion"][valid], mo[valid])
             nvis = fit["stats"]["visible_frames_median"]
             single = fit["stats"]["points_single_frame"] / len(sel)
+            bad = (got_sg <= 0) | (np.abs(got_sg - want_sg) / want_sg > 0.5)
+            frac_bad = float(bad.mean()) if bad.size else 1.0
             print(f"  {K:4d}  {D_r/K:6.3f}s  {nvis:10.1f}  {single:11.1%}"
-                  f"  {e_sg:15.1%}  {e_mo:13.2%}")
+                  f"  {e_sg:15.1%}  {e_mo:13.2%}  {frac_bad:12.1%}")
             if K == 16:
-                check("K=16（帧间隔 0.73s ≫ σT=0.045s）时必须暴露不可辨识",
-                      single > 0.3 or e_sg > 0.5,
-                      f"单帧占比 {single:.1%} · σt 误差 {e_sg:.0%}")
+                check("K=16（帧间隔 ≫ σT）时必须暴露不可辨识",
+                      frac_bad > 0.3,
+                      f"不可辨识占比 {frac_bad:.1%}（含解成 σt=0 的 {single:.1%}）· 幸存点误差 {e_sg:.0%}")
             if K == 256:
                 check("K=256（帧间隔≈σT）时 σt 误差 <10%", e_sg < 0.10, f"{e_sg:.1%}")
         print("  结论：逐帧序列拟合要求 帧间隔 ≲ σT（约 K ≥ 4×duration/σT）；"
