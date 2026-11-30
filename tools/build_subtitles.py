@@ -53,7 +53,9 @@ def main() -> int:
     ap.add_argument("--model", default="small")
     ap.add_argument("--lang", default="auto", help="auto/en/zh")
     ap.add_argument("--source", default="", help="4dv|gracia（仅标注来源）")
-    ap.add_argument("--translations", help="JSON：源语言整句 → 目标语言")
+    ap.add_argument("--translations", help="JSON：源语言整句 → 目标语言（优先于 MT）")
+    ap.add_argument("--mt", choices=["none", "argos"], default="none",
+                    help="离线机器翻译：argos（需先安装 en↔zh 包；输出仍需校对）")
     ap.add_argument("--music", type=float, help="无对白音乐：给定时长秒数，直接生成音乐提示")
     ap.add_argument("--max-dur", type=float, default=6.0)
     a = ap.parse_args()
@@ -96,17 +98,52 @@ def main() -> int:
     trans = {}
     if a.translations:
         trans = json.loads(Path(a.translations).read_text(encoding="utf-8"))
+    mt = None
+    if a.mt == "argos":
+        # 直接对短 cue 调 Argos 的底层翻译，绕过它默认的 Stanza/MiniSBD 句子切分
+        # （那一步要联网下载模型，本机 HF 直连会卡住；字幕本身已按句切好）。
+        try:
+            import ctranslate2
+            from argostranslate import package as argos_pkg
+            from argostranslate.translate import apply_packaged_translation
+            from argostranslate.sbd import ISentenceBoundaryDetectionModel
+            target = "zh" if src_lang != "zh" else "en"
+            pkgs = argos_pkg.get_installed_packages()
+            pkg = next((x for x in pkgs if x.from_code == src_lang and x.to_code == target), None)
+            if pkg is None:
+                print(f"[subs] 缺少 Argos 包 {src_lang}->{target}；安装："
+                      "python -c \"import argostranslate.package as p; p.update_package_index(); "
+                      "p.install_from_path(next(x for x in p.get_available_packages() "
+                      f"if (x.from_code,x.to_code)==('{src_lang}','{target}')).download())\"")
+                return 2
+            translator = ctranslate2.Translator(str(pkg.package_path / "model"), device="cpu", compute_type="int8")
+
+            class _OneSentence(ISentenceBoundaryDetectionModel):
+                def split_sentences(self, text):
+                    return [text]
+
+            sent = _OneSentence()
+
+            def _mt(text: str) -> str:
+                return apply_packaged_translation(pkg, text, translator, sent, 1)[0].value
+
+            mt = _mt
+        except Exception as e:  # noqa: BLE001
+            print(f"[subs] Argos 不可用：{e}")
+            return 2
     missing = 0
     for c in cues:
         src = c.get(src_key, "")
         if src in trans:
             c[dst_key] = trans[src]
+        elif mt is not None:
+            c[dst_key] = mt(src)
         else:
             c[dst_key] = ""
             missing += 1
 
     data = {"schema": 1, "id": a.id, "source": a.source or "-", "lang": src_lang,
-            "music": False, "cues": cues}
+            "music": False, "mt": a.mt if a.mt != "none" else None, "cues": cues}
     path = out_dir / f"{a.id}.zh-en.json"
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"[subs] {len(cues)} cues -> {path}  （待翻译 {missing} 条）")
