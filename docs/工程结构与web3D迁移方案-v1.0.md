@@ -71,7 +71,7 @@ web4D/
 | 层 | web3D 现状 | 4D 接入动作 |
 |---|---|---|
 | 静态挂载 | `backend/app/main.py:748` `/app` → `backend/static`（已存在 `static/web4d/`） | 把 `dist-bundle` 放到 `backend/static/web4d-<version>/`，viewer 路径 `/app/web4d-<version>/index.html` |
-| 引擎注册 | `src/web-frontend/src/showcase/engine/EngineManager.ts:44` `KNOWN_ENGINES`、`:60` `FALLBACK_CHAIN`；适配器接口 `src/showcase/types/showcase.ts:29` | 新增 `Web4DEngineAdapter.ts`（实现 `EngineAdapter`），扩展 `EngineType` 联合类型并在工厂注册 |
+| 引擎注册 | `src/web-frontend/src/showcase/engine/EngineManager.ts:40` `KNOWN_ENGINES`、`:64` `FALLBACK_CHAIN`；适配器接口 `src/showcase/types/showcase.ts:29` | 新增 `Web4DEngineAdapter.ts`（实现 `EngineAdapter`），扩展 `EngineType` 联合类型并在工厂注册 |
 | 路由/菜单 | 后端驱动 `App.tsx` catch-all；菜单 `admin/core/menu/registry.ts`；lab 入口 `labs/registry.ts:41` | 加 `page_component` + `render_engines` 行；不要改 `App.tsx` 硬路由 |
 | 引擎表 | `backend/app/models/render_engine.py`（engine_key/version/commit/viewer_path） | seed 一行 `web4d` + `vX.Y.Z` + 提交号；`render_config_snapshots` 提供回滚 |
 | API | `backend/app/main.py:419-553` 统一 `include_router`，前缀 `/api/v1/...` | 新增 `backend/app/api/v1/web4d.py`（资产清单/构建任务，可选），模型 `app/models/web4d.py` 并加入 `models/__init__.py` |
