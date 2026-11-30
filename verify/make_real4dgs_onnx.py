@@ -256,16 +256,21 @@ def build(npz_path, n, span, t_start, mode, out, sigma_clamp=0.0,
         # 打包
         helper.make_node("Concat", ["pos", "opacity", "COV6"], ["gauss_f32"], axis=1),
         helper.make_node("Cast", ["gauss_f32"], ["gaussian_f16"], to=TensorProto.FLOAT16),
-        (helper.make_node("Cast", ["COLOR"], ["color_sh"], to=TensorProto.FLOAT16) if compact else
-         helper.make_node("Cast", ["color_f32"], ["color_sh"], to=TensorProto.FLOAT16)),
         helper.make_node("Add", ["NUM", "NUM_ZERO"], ["num_points"]),
     ]
-    if not compact:
-        nodes += [
+    # 拓扑序铁律：color_f32 必须先生成再 Cast。旧写法把 Cast(["color_f32"]) 放进主
+    # nodes、生成节点放到 nodes += 之后 → onnx.checker 报「not topologically sorted」
+    # （compact 路径直接 Cast COLOR 故一直正常，非 compact 路径坏）。按紧凑模式分两支
+    # 在同一处构造完整有序序列，两支都过 checker。
+    if compact:
+        nodes.insert(-1, helper.make_node("Cast", ["COLOR"], ["color_sh"], to=TensorProto.FLOAT16))
+    else:
+        nodes[-1:-1] = [
             helper.make_node("Mul", ["time", "TWO_PI"], ["ang"]),
             helper.make_node("Sin", ["ang"], ["s"]),
             helper.make_node("Mul", ["COLOR_AMP", "s"], ["color_delta"]),
             helper.make_node("Add", ["COLOR", "color_delta"], ["color_f32"]),
+            helper.make_node("Cast", ["color_f32"], ["color_sh"], to=TensorProto.FLOAT16),
         ]
     graph = helper.make_graph(
         nodes, "web4d_real4dgs_from_4dv",
