@@ -559,6 +559,22 @@ SEED_MODULES: list[dict] = [
                     "验收：新 ONNX pos_bbox ±1.000、34s 轴 |pos|max 恒 1.000、离线投影塔体竖直完整"
                 ),
             },
+            {
+                "version": "v0.1.4",
+                "summary": "Player 布局降噪：页签分组短名 + 工具条三组标签 + 模式显隐，纯视觉零逻辑改动",
+                "tech_notes": (
+                    "用户嫌 /player 页签乱。分析确认 Player 是宿主驱动(每帧 postToGs frame)、作品墙是 iframe 自治，"
+                    "两者共用底层 iframe 但调用方式不同，Player 作为自研引擎协议调试台仍有用。"
+                    "布局改动仅在 Player.tsx JSX 视觉层：TAB_SHORT 缩短长名(title 留完整说明)、"
+                    "页签按 slice(0,3)/slice(3) 分内部调试源/真实采集源两组带竖线、"
+                    "工具条拆素材源/引擎/播放三组带 groupLabel、引擎组仅 gs 模式出现且独立窗口归位、"
+                    "播放组在 isVendorEmbed 隐藏(与底部控制条一致)；"
+                    "素材源组必须常驻否则加载生成素材页签 disabled 依赖 selAsset 会断链。"
+                    "未删页签(原厂 /viewer/<case> 入口仍在 Player，需先补 catalog 才能单独 PR 删)。"
+                    "验收 check_player_layout.py 18/18(含 4 条阴性对照)、probe_player_layout.cjs 9/9、"
+                    "截图 out/player-layout/*.png、全量回归全绿。"
+                ),
+            },
         ],
     },
     {

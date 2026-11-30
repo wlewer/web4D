@@ -71,6 +71,14 @@ const RENDER_SOURCES: RenderSource[] = [
   },
 ];
 const GS_ENABLED = RENDER_SOURCES.some((s) => s.key === "gs");
+// 页签短名：仅用于按钮显示，完整说明仍在 s.title（悬停可见）。
+// 避免 "Gracia 时装（2024旧版·mint v6·私有编码）" 一个页签占掉整行 1/4。
+const TAB_SHORT: Partial<Record<RenderMode, string>> = {
+  "gracia-fashion": "Gracia 时装",
+  "dv-rocket": "4DV 火箭",
+  "dv-wedding": "4DV 婚礼",
+  "gs": "自研 4DGS",
+};
 
 // 4DGS 渲染源：:5180 同源 /engine 子路径，?embed=1 隐藏自身 UI 并交给宿主驱动。
 // GS_ORIGIN 来自 @/lib/endpoints（= 当前控制台 origin），同源后 postMessage 校验更严格。
@@ -1087,32 +1095,43 @@ export default function Player() {
     }
   };
 
+  // 纯布局辅助：页签按钮短名显示、工具条组标签。不参与任何 state/effect/协议。
+  const tabButton = (s: RenderSource) => (
+    <button
+      key={s.key}
+      onClick={() =>
+        s.action === "loadAsset" ? void loadGenerated() : setMode(s.key)
+      }
+      disabled={s.action === "loadAsset" && (!selAsset || loading)}
+      className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[12px] leading-none transition-colors disabled:opacity-40 ${
+        activeMode === s.key
+          ? "bg-primary/15 font-medium text-primary shadow-glow"
+          : "text-mist-200 hover:bg-white/5 hover:text-mist-100"
+      }`}
+      title={s.title ?? s.label}
+    >
+      {TAB_SHORT[s.key] ?? s.label}
+    </button>
+  );
+  const groupLabel = (text: string) => (
+    <span className="shrink-0 select-none pr-0.5 text-[10px] uppercase tracking-wider text-mist-200/45">
+      {text}
+    </span>
+  );
+
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2.5">
-      {/* 渲染源页签置顶：去掉标题与说明占位，纵向空间全部让给播放器 */}
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      {/* 渲染源页签：按「内部调试源 / 真实采集源」两组排布，中间竖线分隔；
+          长名用 TAB_SHORT 缩写，完整说明保留在 title。 */}
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <div className="glass flex flex-wrap items-center gap-1 rounded-xl p-1">
-          {RENDER_SOURCES.map((s) => (
-            <button
-              key={s.key}
-              onClick={() =>
-                s.action === "loadAsset" ? void loadGenerated() : setMode(s.key)
-              }
-              disabled={s.action === "loadAsset" && (!selAsset || loading)}
-              className={`rounded-lg px-3 py-1.5 text-[13px] leading-none transition-colors disabled:opacity-40 ${
-                activeMode === s.key
-                  ? "bg-primary/15 font-medium text-primary shadow-glow"
-                  : "text-mist-200 hover:bg-white/5 hover:text-mist-100"
-              }`}
-              title={s.title}
-            >
-              {s.label}
-            </button>
-          ))}
+        <div className="glass flex flex-wrap items-center gap-0.5 rounded-xl p-1">
+          {RENDER_SOURCES.slice(0, 3).map(tabButton)}
+          <span className="mx-1 h-4 w-px shrink-0 bg-white/15" aria-hidden />
+          {RENDER_SOURCES.slice(3).map(tabButton)}
         </div>
         {GS_ENABLED && activeMode === "gs" && (
           <span
-            className={`flex items-center gap-1.5 text-[11px] ${
+            className={`ml-auto flex items-center gap-1.5 text-[11px] ${
               gsStatus === "error" ? "text-red-400" : "text-mist-200"
             }`}
           >
@@ -1134,11 +1153,12 @@ export default function Player() {
         )}
       </div>
 
-      {/* 工具条：左侧「数据源」组 + 右侧「播放控制」组，统一 h-8，
+      {/* 工具条：素材源 / 引擎 / 播放 三组，每组带淡色标签；统一 h-8，
           窄屏整体换行也不挤压画面。分组只是视觉容器，不改变任何交互。 */}
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {/* 数据源组：三个下拉套同一层浅底，避免"两个长得一样的灰框"分不清谁是谁 */}
-        <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] p-1">
+        {/* 素材源组常驻：「加载生成素材」页签的 disabled 依赖 selAsset，隐藏会导致该页签永远不可点 */}
+        <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-2 py-1">
+          {groupLabel("素材源")}
           <Select
             value={selProject}
             onChange={(e) => {
@@ -1176,41 +1196,56 @@ export default function Player() {
             ))}
           </Select>
 
-          {GS_ENABLED && activeMode === "gs" && (
-            <>
-              <Select
-                value={gsModel}
-                onChange={(e) => setGsModel(e.target.value)}
-                icon={<IconLayers />}
-                title="切换 4DGS 资产"
-                aria-label="4DGS 资产"
-              >
-                {GS_MODELS.map((m) => (
-                  <option key={m.key} value={m.key}>{m.label}</option>
-                ))}
-                {libAssets.length > 0 && (
-                  <optgroup label="本地资产库（下载并转码）">
-                    {libAssets.map((a) => (
-                      <option key={`lib:${a.slug}`} value={`lib:${a.slug}`}>
-                        {`${a.case} · ${a.meta?.N?.toLocaleString?.() ?? "?"} 点 · ${a.meta?.sh ? `deg${a.meta.sh.deg} SH` : "DC（源无高阶 SH）"} · ${a.duration ? a.duration.toFixed(1) : "?"}s`}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </Select>
-              <button
-                onClick={() => postToGs({ type: "resetView" })}
-                className="h-8 shrink-0 rounded-lg border border-white/10 px-2.5 text-xs text-mist-200 transition-colors hover:bg-white/5 hover:text-mist-100"
-                title="把 4DGS 相机复位"
-              >
-                重置视角
-              </button>
-            </>
-          )}
         </div>
 
-        {/* 播放控制组 */}
-        <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.025] p-1">
+        {/* 引擎组：仅自研 4DGS 引擎模式出现，资产切换/复位/独立窗口集中一处 */}
+        {GS_ENABLED && activeMode === "gs" && (
+          <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/[0.04] px-2 py-1">
+            {groupLabel("引擎")}
+            <Select
+              value={gsModel}
+              onChange={(e) => setGsModel(e.target.value)}
+              icon={<IconLayers />}
+              title="切换 4DGS 资产"
+              aria-label="4DGS 资产"
+            >
+              {GS_MODELS.map((m) => (
+                <option key={m.key} value={m.key}>{m.label}</option>
+              ))}
+              {libAssets.length > 0 && (
+                <optgroup label="本地资产库（下载并转码）">
+                  {libAssets.map((a) => (
+                    <option key={`lib:${a.slug}`} value={`lib:${a.slug}`}>
+                      {`${a.case} · ${a.meta?.N?.toLocaleString?.() ?? "?"} 点 · ${a.meta?.sh ? `deg${a.meta.sh.deg} SH` : "DC（源无高阶 SH）"} · ${a.duration ? a.duration.toFixed(1) : "?"}s`}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </Select>
+            <button
+              onClick={() => postToGs({ type: "resetView" })}
+              className="h-8 shrink-0 rounded-lg border border-white/10 px-2.5 text-xs text-mist-200 transition-colors hover:bg-white/5 hover:text-mist-100"
+              title="把 4DGS 相机复位"
+            >
+              重置视角
+            </button>
+            {/* 独立窗口：兜底入口，归位到引擎组，避免常驻占满整行 */}
+            <a
+              href={gsStandaloneUrl(gsModel, libAssets)}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-8 shrink-0 items-center rounded-lg border border-primary/40 px-2.5 text-xs text-primary transition-colors hover:bg-primary/10"
+              title="在独立窗口打开当前 4DGS 资产"
+            >
+              独立窗口 ↗
+            </a>
+          </div>
+        )}
+
+        {/* 播放控制组：原厂播放器内嵌时自带控制，此处隐藏（与底部控制条一致） */}
+        {!isVendorEmbed && (
+        <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-2 py-1">
+          {groupLabel("播放")}
           <button
             onClick={() => setPlaying((p) => !p)}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-primary to-primary-blue px-3 text-xs font-semibold text-ink-900 transition-shadow hover:shadow-glow"
@@ -1238,19 +1273,8 @@ export default function Player() {
             自动环绕
           </label>
         </div>
-
-        {loadErr && <span className="text-[11px] text-red-400">{loadErr}</span>}
-
-        {/* 独立窗口：兜底入口，不再是主渲染路径 */}
-        <a
-          href={gsStandaloneUrl(gsModel, libAssets)}
-          target="_blank"
-          rel="noreferrer"
-          className="ml-auto flex h-8 items-center rounded-lg border border-primary/40 px-2.5 text-xs text-primary transition-colors hover:bg-primary/10"
-          title="在独立窗口打开当前 4DGS 资产"
-        >
-          自研引擎独立窗口 ↗
-        </a>
+        )}
+        {loadErr && <span className="ml-auto text-[11px] text-red-400">{loadErr}</span>}
       </div>
 
       {/* 播放器面板：吃掉剩余全部高度；画面区与底部时间轴条分离，画面不被遮挡 */}
