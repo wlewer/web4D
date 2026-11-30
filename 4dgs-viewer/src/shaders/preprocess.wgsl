@@ -459,12 +459,10 @@ fn normal_view_dependent(Sigma_world: mat3x3<f32>, cam_world: vec3<f32>, x_world
 @compute @workgroup_size(256,1,1)
 fn preprocess(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) wgs: vec3<u32>) {
     let idx = gid.x;
-    // Use dynamic point count from ONNX instead of full gaussian array length
+    // 动态点数：缓冲按最大 N 分配，实际段落更小。越界线程必须退出 ——
+    // 否则会读到上一段/未初始化的协方差与位置，投影成白色针状杂点（分段换模时最明显）。
     if idx >= uModel.num_points  {
-   //     return;
-    }
-    if idx > 500000  {
-       // return;
+        return;
     }
     let focal = camera.focal;
     let viewport = camera.viewport;
