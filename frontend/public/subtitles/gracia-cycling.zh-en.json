@@ -1,0 +1,75 @@
+{
+ "schema": 1,
+ "id": "gracia-cycling",
+ "source": "gracia",
+ "lang": "en",
+ "music": false,
+ "cues": [
+  {
+   "start": 0.0,
+   "end": 2.1,
+   "zh": "把碟片对准卡钳内部，",
+   "en": "Line up the rotor inside the caliper,"
+  },
+  {
+   "start": 3.2,
+   "end": 4.4,
+   "zh": "会有点难对准。",
+   "en": "it's a little bit fiddly."
+  },
+  {
+   "start": 6.2,
+   "end": 9.4,
+   "zh": "如果有点紧，就把车架稍微拉开一点。",
+   "en": "Pull out the frame a tiny bit if it is a little tight."
+  },
+  {
+   "start": 14.4,
+   "end": 17.0,
+   "zh": "一旦对准、位置满意，",
+   "en": "Once it's lined up and you're happy with it in the frame,"
+  },
+  {
+   "start": 17.2,
+   "end": 18.2,
+   "zh": "你应该能一眼看穿，",
+   "en": "you'll be able to see all the way through,"
+  },
+  {
+   "start": 18.6,
+   "end": 20.1,
+   "zh": "从轴心穿过去抓住它，但要稳住，",
+   "en": "grab it through the axle but keep it safe,"
+  },
+  {
+   "start": 22.6,
+   "end": 25.5,
+   "zh": "然后把它拧回去。",
+   "en": "and then wind it back in."
+  },
+  {
+   "start": 25.5,
+   "end": 27.2,
+   "zh": "装回去应该很轻松——如果很费劲，",
+   "en": "It should be easy to put back in — if it's hard,"
+  },
+  {
+   "start": 27.5,
+   "end": 30.3,
+   "zh": "说明螺纹拧歪了，那可不行。",
+   "en": "you're cross-threading it, which is not good."
+  },
+  {
+   "start": 30.9,
+   "end": 33.6,
+   "zh": "一路拧到底，就大功告成。",
+   "en": "Wind it all the way back in, and there you go."
+  },
+  {
+   "start": 33.6,
+   "end": 35.9,
+   "zh": "就差一点——装好它。",
+   "en": "You're nearly there — so fit it."
+  }
+ ]
+}

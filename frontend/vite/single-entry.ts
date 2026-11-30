@@ -444,6 +444,14 @@ function handleGracia(req: Req, res: Res, u: URL, ctx: HostContext): void {
     });
     return void res.end(req.method === "HEAD" ? undefined : body);
   }
+  // 双语字幕：/gracia/subtitles/* → 宿主 frontend/public/subtitles/*（只读别名）。
+  // Gracia 的 HTML 会被 prefixRootPaths 把根路径改写进 /gracia，相对引用天然落到这里。
+  if (p.startsWith("/subtitles/")) {
+    const f = safeJoin(path.join(ctx.graciaRoot, "..", "..", "frontend", "public"), p);
+    if (f && fs.existsSync(f) && fs.statSync(f).isFile()) {
+      return sendFile(req, res, ctx, f, ctx.mounts.gracia, false);
+    }
+  }
   if (p === "/favicon.ico") {
     res.writeHead(204);
     return void res.end();

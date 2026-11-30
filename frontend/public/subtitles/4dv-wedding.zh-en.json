@@ -1,0 +1,21 @@
+{
+ "schema": 1,
+ "id": "4dv-wedding",
+ "source": "4dv",
+ "lang": "zh",
+ "music": false,
+ "cues": [
+  {
+   "start": 6.7,
+   "end": 9.8,
+   "zh": "所以现在，也让我们回忆一下。",
+   "en": "So now, let us look back for a moment."
+  },
+  {
+   "start": 9.8,
+   "end": 10.94,
+   "zh": "你们请看一会儿。",
+   "en": "Please take a look."
+  }
+ ]
+}

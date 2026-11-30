@@ -1,0 +1,195 @@
+{
+ "schema": 1,
+ "id": "4dv-timtalk",
+ "source": "4dv",
+ "lang": "zh",
+ "music": false,
+ "cues": [
+  {
+   "start": 0.0,
+   "end": 1.38,
+   "zh": "从照片到视频",
+   "en": "From photos to video,"
+  },
+  {
+   "start": 1.38,
+   "end": 2.96,
+   "zh": "再到采集三维场景",
+   "en": "then to capturing 3D scenes."
+  },
+  {
+   "start": 2.96,
+   "end": 4.78,
+   "zh": "那确实技术一直在进步",
+   "en": "Technology really keeps advancing."
+  },
+  {
+   "start": 4.78,
+   "end": 6.24,
+   "zh": "那有没有一种方案",
+   "en": "So is there a solution"
+  },
+  {
+   "start": 6.24,
+   "end": 8.74,
+   "zh": "能够让我们记录完整的时间和空间",
+   "en": "that lets us record complete time and space,"
+  },
+  {
+   "start": 8.74,
+   "end": 11.52,
+   "zh": "轻松获得像游戏一样自由探索的体验",
+   "en": "and freely explore it like a game,"
+  },
+  {
+   "start": 11.52,
+   "end": 14.54,
+   "zh": "并且保留真实世界的真实感",
+   "en": "while keeping the realism of the real world,"
+  },
+  {
+   "start": 14.54,
+   "end": 16.56,
+   "zh": "不会去随意编造东西",
+   "en": "without making things up."
+  },
+  {
+   "start": 16.56,
+   "end": 17.68,
+   "zh": "那答案是在今天",
+   "en": "And the answer is here today."
+  },
+  {
+   "start": 18.22,
+   "end": 19.2,
+   "zh": "这是肯定的",
+   "en": "That's for sure."
+  },
+  {
+   "start": 19.2,
+   "end": 19.48,
+   "zh": "你看",
+   "en": "Look."
+  },
+  {
+   "start": 20.5,
+   "end": 21.8,
+   "zh": "你能够注意到吗",
+   "en": "Can you notice?"
+  },
+  {
+   "start": 22.36,
+   "end": 22.98,
+   "zh": "这个方案",
+   "en": "This solution"
+  },
+  {
+   "start": 22.98,
+   "end": 24.54,
+   "zh": "我们可以从任意一个视角",
+   "en": "lets us, from any viewpoint"
+  },
+  {
+   "start": 25.0,
+   "end": 25.86,
+   "zh": "任意一个时点",
+   "en": "at any moment,"
+  },
+  {
+   "start": 25.86,
+   "end": 27.12,
+   "zh": "来观察我",
+   "en": "observe me."
+  },
+  {
+   "start": 27.12,
+   "end": 28.04,
+   "zh": "不管是",
+   "en": "No matter"
+  },
+  {
+   "start": 28.04,
+   "end": 28.72,
+   "zh": "缩放",
+   "en": "zooming"
+  },
+  {
+   "start": 29.26,
+   "end": 30.0,
+   "zh": "再放大",
+   "en": "in further"
+  },
+  {
+   "start": 30.46,
+   "end": 31.34,
+   "zh": "还是缩小",
+   "en": "or out"
+  },
+  {
+   "start": 31.34,
+   "end": 32.42,
+   "zh": "再缩小",
+   "en": "further out,"
+  },
+  {
+   "start": 32.42,
+   "end": 34.48,
+   "zh": "这套技术都已经到来了",
+   "en": "this technology has arrived."
+  },
+  {
+   "start": 34.48,
+   "end": 35.76,
+   "zh": "后期我们在任何一个时点",
+   "en": "Later, at any moment"
+  },
+  {
+   "start": 35.76,
+   "end": 36.72,
+   "zh": "任何一个角度",
+   "en": "and from any angle,"
+  },
+  {
+   "start": 36.72,
+   "end": 38.16,
+   "zh": "你能够重新观察",
+   "en": "you can re-observe"
+  },
+  {
+   "start": 38.16,
+   "end": 39.34,
+   "zh": "当时的这个场景",
+   "en": "the scene"
+  },
+  {
+   "start": 39.34,
+   "end": 40.24,
+   "zh": "和这个现象",
+   "en": "and phenomenon as it was."
+  },
+  {
+   "start": 40.24,
+   "end": 41.76,
+   "zh": "这是不是超级酷",
+   "en": "Isn't that super cool?"
+  },
+  {
+   "start": 41.76,
+   "end": 43.74,
+   "zh": "能让这样体验成真的技术",
+   "en": "The technology that makes this possible"
+  },
+  {
+   "start": 44.24,
+   "end": 45.8,
+   "zh": "叫做四维高斯",
+   "en": "is called 4D Gaussian,"
+  },
+  {
+   "start": 45.8,
+   "end": 46.88,
+   "zh": "和以前的高斯不一样",
+   "en": "different from previous Gaussians."
+  }
+ ]
+}

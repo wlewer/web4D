@@ -1,0 +1,14 @@
+{
+ "schema": 1,
+ "id": "gracia-fashion",
+ "source": "gracia",
+ "lang": "-",
+ "music": true,
+ "cues": [
+  {
+   "start": 0.0,
+   "end": 60.7,
+   "music": true
+  }
+ ]
+}

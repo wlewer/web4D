@@ -63,6 +63,7 @@ const assetUrl = (p: string): string =>
 // 分段流式的时间轴纯函数（边界/回绕/浮点误差有 verify/check_sequence_timeline.mjs 单测）
 import { segmentIndexAt, prefetchAt, localTimeAt, nextIndex, type SeqSeg } from './sequence/timeline';
 import { f32_to_f16 } from './utils/half';
+import { SubtitleOverlay } from './ui/subtitles';
 
 // 两套可切换资产：程序化合成（验证用）/ 4DV 真实重建资产（解码后转码）
 // duration：该资产真实时间轴秒数（对齐原厂 settings.json 的 animTracks.duration）。
@@ -82,6 +83,8 @@ const ASSETS: Record<string, {
   motion?: string;
   /** 官方原声（4DV demo 自带 wav）。引擎按时间轴同步 seek/播放/暂停 */
   audio?: string;
+  /** 双语字幕（离线预生成 JSON，与音频时钟对齐） */
+  subs?: string;
   /** 分段流式清单（全片播放） */
   seq?: string;
   /** 单段窗口秒数：seq 清单不可用时回退到该窗口循环（绝不能按全片时长播单段） */
@@ -120,6 +123,7 @@ const ASSETS: Record<string, {
     sh: 'deg2 · 8 系数 · 非零 100% · WASM 真值校准 21/24 通道',
     cam: [0.021, -0.145, 2.155],
     audio: '/dv/4dgs/demo/wedding/wedding.wav',
+    subs: '/subtitles/4dv-wedding.zh-en.json',
     duration: 8, windowDur: 5, autoOrbit: false,
   },
   // 全量档：不做 80 万降采样，直接 169 万点（源 178.9 万经 p1..p99 裁剪）。
@@ -132,6 +136,7 @@ const ASSETS: Record<string, {
     sh: 'deg2 · 8 系数 · 非零 100% · WASM 真值校准 21/24 通道',
     cam: [0.021, -0.145, 2.155],
     audio: '/dv/4dgs/demo/wedding/wedding.wav',
+    subs: '/subtitles/4dv-wedding.zh-en.json',
     duration: 11, autoOrbit: false,
   },
   rocket: {
@@ -142,6 +147,7 @@ const ASSETS: Record<string, {
     source: '4DV .c.ply 解码转码 · 原厂取景 center(0,40,0)/视野 112 单位 · 仅本机验证',
     cam: [0, 0, 2.143],
     audio: '/dv/4dgs/demo/rocket/rocket_35s_audio.wav',
+    subs: '/subtitles/4dv-rocket.zh-en.json',
     // 唯一需要 autoOrbit 的内置资产：--zero-motion，原始就是「静态塔 + 相机环绕」，
     // 环绕是资产内容本身，不是叠加的装饰运动。
     duration: 34, autoOrbit: true,
@@ -171,6 +177,7 @@ const ASSETS: Record<string, {
     source: '4DV .c.ply 高清 200w+sh2 解码 · 单段窗口裁剪 + GPU 时间门控 · 仅本机验证',
     sh: 'deg2 · 8 系数 · 非零 100% · WASM 真值校准 21/24 通道',
     audio: '/dv/4dgs/demo/tim_talking/tim_talking_audio.wav',
+    subs: '/subtitles/4dv-timtalk.zh-en.json',
     duration: 45.7, windowDur: 5, autoOrbit: false,
   },
   // 新补案例：new_jazz（30s，高清 200w+sh2）。补下→解码→转码全链路走通。
@@ -184,6 +191,7 @@ const ASSETS: Record<string, {
     sh: 'deg2 · 8 系数 · 非零 100% · WASM 真值校准 21/24 通道',
     cam: [-0.149, -0.132, 1.907],
     audio: '/dv/4dgs/demo/new_jazz/new_jazz_audio.wav',
+    subs: '/subtitles/4dv-newjazz.zh-en.json',
     duration: 30, windowDur: 5, autoOrbit: false,
   },
   // ---- 原生 4D（GPU compute 求值，不逐帧推理）----
@@ -225,10 +233,17 @@ interface ResolvedAsset {
   sh?: string;
   cam?: [number, number, number];
   audio?: string;
+  subs?: string;
   /** 分段流式清单：存在时按窗口预取/换段，播完整片（首段仍由 url/motion 直接加载） */
   seq?: string;
   /** 单段窗口秒数：seq 清单不可用时回退到该窗口循环（绝不能按全片时长播单段） */
   windowDur?: number;
+}
+
+/** 宿主注入资产按 name 推导字幕：dance_color → /subtitles/4dv-dancecolor.zh-en.json */
+function deriveSubs(name: string | null): string | undefined {
+  const norm = (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return norm ? `/subtitles/4dv-${norm}.zh-en.json` : undefined;
 }
 
 function resolveAsset(): ResolvedAsset {
@@ -264,6 +279,7 @@ function resolveAsset(): ResolvedAsset {
       cam,
       sh: q.get('sh') || undefined,
       audio: q.get('audio') || undefined,
+      subs: q.get('subs') || deriveSubs(q.get('name')),
       seq: q.get('seq') || undefined,
       windowDur: Number(q.get('window')) > 0 ? Number(q.get('window')) : undefined,
     };
@@ -302,6 +318,12 @@ const audioEl = AUDIO_URL ? new Audio(AUDIO_URL) : null;
 if (audioEl) { audioEl.loop = true; audioEl.preload = 'auto'; }
 // 自证/探针句柄：音频状态可被宿主与验证脚本读取（不是 UI 假标签）
 (globalThis as { __web4dAudio?: HTMLAudioElement | null }).__web4dAudio = audioEl;
+// 双语字幕：优先 ?subs=，否则用资产登记的离线字幕；只有真的挂到音频才显示，避免画面/字幕错轴。
+const SUBS_URL = (new URLSearchParams(location.search).get('subs') || ASSET.subs || '').trim();
+const subtitleOverlay = SUBS_URL && audioEl
+  ? new SubtitleOverlay(SUBS_URL, () => (Number.isFinite(audioEl.currentTime) ? audioEl.currentTime : null))
+  : null;
+void subtitleOverlay?.load();
 let soundBtn: HTMLButtonElement | null = null;
 function audioTarget(): number {
   // 时间轴以「播放器时长」为准：分段资产只播本段（如 5s），音频若按整条 wav

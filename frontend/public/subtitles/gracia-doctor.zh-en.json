@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "id": "gracia-doctor",
+ "source": "gracia",
+ "lang": "en",
+ "music": false,
+ "cues": [
+  {
+   "start": 0.0,
+   "end": 3.1,
+   "zh": "接下来我们再做几个特殊动作——请你……",
+   "en": "So now we've got a few more special movements — if you can just…"
+  },
+  {
+   "start": 3.1,
+   "end": 7.7,
+   "zh": "请把手臂这样伸出来，然后抵住我的手臂发力。",
+   "en": "I'd like you to hold your arm out like that, then press against my arm."
+  },
+  {
+   "start": 8.3,
+   "end": 12.6,
+   "zh": "对，有点疼。这边也有点疼——那你能否……",
+   "en": "Yes, it's a bit painful. It's painful here too — so if you can do…"
+  },
+  {
+   "start": 12.6,
+   "end": 17.1,
+   "zh": "在另一侧也做同样的动作。对，这一侧比另一侧更有力。",
+   "en": "the same on the other side. Yeah, it's stronger than the other side."
+  },
+  {
+   "start": 17.1,
+   "end": 21.6,
+   "zh": "那你这样试试，能把手臂完全伸出去吗……",
+   "en": "So if I get you to do this, can you extend your arm all the way out…"
+  },
+  {
+   "start": 21.6,
+   "end": 26.4,
+   "zh": "再收回来，然后向我的手伸展，并抵住我的手发力。",
+   "en": "and then back in, then extend against my hand and press against my hand."
+  },
+  {
+   "start": 26.4,
+   "end": 32.7,
+   "zh": "很好。现在把一只手放到身后，你能把它从背后抬起来吗？",
+   "en": "Very good. Now put one arm behind you — can you lift it off your back?"
+  },
+  {
+   "start": 32.7,
+   "end": 36.3,
+   "zh": "对，然后抵住我的手——很好。我换另一只手。",
+   "en": "Yeah, then against my hand — very good. I'll swap to the other arm."
+  },
+  {
+   "start": 36.9,
+   "end": 39.3,
+   "zh": "现在……很好。",
+   "en": "And now… very good."
+  }
+ ]
+}

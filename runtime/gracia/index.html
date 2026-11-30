@@ -121,6 +121,19 @@
         .vb-time { font-size: 10px; min-width: 50px; }
         .bar-panel { width: calc(100% - 20px); }
     }
+    /* bilingual subtitles (offline sidecar, synced to player.currentTime) */
+    #subsOv { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 9;
+        max-width: min(76vw, 980px); padding: 9px 15px 7px; border-radius: 12px; text-align: center;
+        background: rgba(8,9,13,.72); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.10);
+        color: #f5f7ff; line-height: 1.35; pointer-events: none; box-shadow: 0 10px 30px #0006; }
+    #subsOv[hidden] { display: none !important; }
+    #subsOv .sz { font-size: 20px; font-weight: 600; text-shadow: 0 2px 8px #000b; }
+    #subsOv .se { font-size: 14px; color: #c8cee0; margin-top: 3px; text-shadow: 0 1px 6px #000b; }
+    #subsOv.music .sz { font-size: 14px; font-weight: 500; color: #dfe5f5; }
+    #subsMode { position: fixed; right: 132px; bottom: 56px; z-index: 10; display: none; pointer-events: auto;
+        font: 12px/1.4 inherit; color: #c9d0e4; background: rgba(18,20,28,.92);
+        border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+    @media (max-width: 720px) { #subsMode { right: 12px; bottom: 48px; } #subsOv { bottom: 70px; max-width: 88vw; } #subsOv .sz { font-size: 16px; } #subsOv .se { font-size: 12px; } }
     @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 </head>
@@ -153,7 +166,12 @@
             <div class="panel bar-panel" id="barWrap"></div>
         </div>
     </div>
-    
+
+    <div id="subsOv" hidden aria-live="polite">
+        <div class="sz"></div><div class="se"></div>
+    </div>
+    <button type="button" id="subsMode">双语</button>
+
     <script type="module">
     import * as pc from 'playcanvas';
     import { ShadowCatcher } from 'shadow-catcher';
@@ -528,6 +546,14 @@
     const STREAMING_BASE = `${MARKET}/api/v1/streaming/content`;
     const DEMO_TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NzMyMjg4OTcsImV4cCI6MTg5NDM2MTY0MH0.U9kEeoph8JFV9zZ9ht7F7NAFpaLRIKRuMyFAYR9xqsw';
 
+    // 离线字幕：demo label → /subtitles/<key>.zh-en.json（ASR 生成的稳定文件名，不用流 UUID）
+    const DEMO_SUBS = {
+        '784c5fd3-810f-43bd-8495-5d2ce08998e2': 'gracia-singer',
+        '70e1cf71-2293-4e5e-a0c2-82247087388f': 'gracia-doctor',
+        '9f83632d-5c70-4213-94be-f851c4868751': 'gracia-cycling',
+        'ff1425ae-9432-45fb-b6d2-97b8138efd34': 'gracia-fashion',
+    };
+
     const sources = [];
 
     async function loadSources() {
@@ -550,6 +576,7 @@
                         locked: false,
                         resetPositionOnStart: true,
                         autoSwitchToNext: false,
+                        subs: DEMO_SUBS[d.streamingId] ? `subtitles/${DEMO_SUBS[d.streamingId]}.zh-en.json` : undefined,
                     };
                 }));
             })(),
@@ -584,6 +611,7 @@
 
     function openSource(src, noAutoPlay = false) {
         if (!splats) return;
+        setSubs(src.subs || '');
 
         // 商店整包 mint：fetch→Blob→File 后走原生 file 路径（SDK 的 sceneOpenLocal）
         if (src.mintFile) {
@@ -699,6 +727,64 @@
         };
     }
 
+    /* ── Bilingual subtitles ─────────────────────── */
+
+    const SUB_ORDER = ['both', 'zh', 'en', 'off'];
+    const SUB_LABEL = { both: '双语', zh: '中', en: 'EN', off: '关' };
+    let subMode = localStorage.getItem('web4d.subtitles.mode') || 'both';
+    if (!SUB_ORDER.includes(subMode)) subMode = 'both';
+    let subCues = [], subActive = -2, subUrl = '';
+    const subRoot = $('subsOv'), subZh = subRoot.querySelector('.sz'), subEn = subRoot.querySelector('.se');
+    $('subsMode').textContent = SUB_LABEL[subMode];
+    $('subsMode').onclick = (e) => {
+        e.stopPropagation();
+        subMode = SUB_ORDER[(SUB_ORDER.indexOf(subMode) + 1) % SUB_ORDER.length];
+        localStorage.setItem('web4d.subtitles.mode', subMode);
+        $('subsMode').textContent = SUB_LABEL[subMode];
+        subActive = -2; tickSubs();
+    };
+
+    function setSubs(url) {
+        if (!url) { subCues = []; subUrl = ''; subActive = -2; subRoot.hidden = true; $('subsMode').style.display = 'none'; return; }
+        // 单入口会改写 HTML 里的根路径；这里用「无前导斜杠 + origin」解析，确保落在宿主 /subtitles/
+        try { url = new URL(url, location.origin + '/').href; } catch { /* keep */ }
+        if (url === subUrl && subCues.length) return;
+        subUrl = url; subCues = []; subActive = -2; subRoot.hidden = true;
+        fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+            if (!d || !Array.isArray(d.cues)) return;
+            subCues = d.cues.filter(c => Number.isFinite(c.start) && Number.isFinite(c.end))
+                .sort((a, b) => a.start - b.start);
+            subActive = -2;
+            $('subsMode').style.display = subCues.length ? 'inline-block' : 'none';
+        }).catch(() => { /* 字幕缺失不影响播放 */ });
+    }
+
+    function findCue(t) {
+        let lo = 0, hi = subCues.length - 1, ans = -1;
+        while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            if (subCues[mid].start <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+        }
+        if (ans < 0) return -1;
+        return t <= subCues[ans].end + 0.02 ? ans : -1;
+    }
+
+    function tickSubs() {
+        if (!splats) return;
+        const t = splats.player.currentTime;
+        const idx = Number.isFinite(t) ? findCue(t) : -1;
+        if (idx === subActive) return;
+        subActive = idx;
+        if (subMode === 'off' || idx < 0) { subRoot.hidden = true; return; }
+        const c = subCues[idx];
+        subRoot.hidden = false;
+        subRoot.classList.toggle('music', !!c.music);
+        subZh.textContent = c.music ? '♪ 音乐（无对白）' : (subMode === 'en' ? '' : (c.zh || ''));
+        subEn.textContent = c.music ? '♪ Music (no dialogue)' : (subMode === 'zh' ? '' : (c.en || ''));
+        subZh.style.display = subZh.textContent ? '' : 'none';
+        subEn.style.display = subEn.textContent ? '' : 'none';
+    }
+
     /* ── Player bar ──────────────────────────────── */
 
     function mountBar(container) {
@@ -739,7 +825,7 @@
     /* ── Render-loop tick for playback bar ────────── */
 
     let tickBar;
-    app.on('update', () => { tickBar?.(); });
+    app.on('update', () => { tickBar?.(); tickSubs(); });
 
     /* ── Bootstrap ───────────────────────────────── */
 

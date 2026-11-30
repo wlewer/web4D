@@ -1,0 +1,3 @@
+# 离线字幕链（CPU 可跑）；与 .venv 对齐版本
+faster-whisper==1.2.1
+av==13.1.0

@@ -1,0 +1,14 @@
+{
+ "schema": 1,
+ "id": "4dv-dancecolor",
+ "source": "4dv",
+ "lang": "-",
+ "music": true,
+ "cues": [
+  {
+   "start": 0.0,
+   "end": 73.3,
+   "music": true
+  }
+ ]
+}
