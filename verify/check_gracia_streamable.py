@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SELECTOR = ROOT / "verify/select_gracia_needed.py"
 PROBE = ROOT / "verify/probe_streamable_buttons.cjs"
-REGISTRY = ROOT / "gracia-local/mint-assets.json"
+REGISTRY = ROOT / "runtime/gracia/mint-assets.json"
 CAND = ROOT / "verify/out/gracia-store/pick-three/report.json"
 
 results: list[tuple[str, bool, str]] = []

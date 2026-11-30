@@ -34,7 +34,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 ## 三、部署内容（白名单，非全量）
 
-`4dgs-viewer/dist` 全量 837MB（public 含 533MB 大模型），部署只挑核心：
+`engine/dist` 全量 837MB（public 含 533MB 大模型），部署只挑核心：
 
 | 内容 | 路径 | 体积 | 说明 |
 |---|---|---|---|
@@ -48,7 +48,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ## 四、构建与更新流程（web4D 侧）
 
 ```bash
-cd 4dgs-viewer
+cd engine
 # ① 子路径构建（--base 让构建资产引用带前缀；JS 内模型 URL 由 assetUrl() 感知 BASE_URL 自动跟随）
 MSYS_NO_PATHCONV=1 TMP="D:\\HBuilderProjects\\web4D\\.tmp-esbuild" \
   TEMP="D:\\HBuilderProjects\\web4D\\.tmp-esbuild" \
@@ -70,4 +70,4 @@ MSYS_NO_PATHCONV=1 TMP="D:\\HBuilderProjects\\web4D\\.tmp-esbuild" \
 ## 六、web3D 侧未来集成（形态 C 预留）
 
 - 菜单接入：web3D 后台菜单数据驱动（nav_menus + componentRegistry），加一条「4D 引擎」指向 `/app/web4d/` 即可，零代码。
-- 深度集成（相机同步/缩略图）：用 `4dgs-viewer/dist-sdk/web4d-sdk.esm.js`（协议 v1）+ `Web4DEngineAdapter`，见规范文档 §3 形态 C。
+- 深度集成（相机同步/缩略图）：用 `engine/dist-sdk/web4d-sdk.esm.js`（协议 v1）+ `Web4DEngineAdapter`，见规范文档 §3 形态 C。

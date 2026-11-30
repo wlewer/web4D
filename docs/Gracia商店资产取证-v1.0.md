@@ -48,7 +48,7 @@ GET https://market.gracia.ai/api/v1/streaming/content/bad37769-...
 
 ### 1.3 合规替代：5 个公开 demo 老格式流
 
-`gracia-local/demos.all.json` 的 5 个 streamingId（Singer=Amy May 音乐演出 / Juggler / Doctor / Cycling / Fashion）用公开 `X-VIEW-TOKEN` 可访问：
+`runtime/gracia/demos.all.json` 的 5 个 streamingId（Singer=Amy May 音乐演出 / Juggler / Doctor / Cycling / Fashion）用公开 `X-VIEW-TOKEN` 可访问：
 
 - metadata 200、header 200、`/chunks?indexes=N` 200；
 - 分片头 `SANT\x01`，Range 206，每片 10~12 MB；

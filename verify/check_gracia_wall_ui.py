@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PLAYER = ROOT / "gracia-local/index.html"
+PLAYER = ROOT / "runtime/gracia/index.html"
 WALL = ROOT / "frontend/src/pages/Wall.tsx"
 CSS = ROOT / "frontend/src/index.css"
 CATALOG = ROOT / "backend/app/api/v1/asset_catalog.py"

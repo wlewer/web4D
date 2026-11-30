@@ -17,7 +17,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-BOOT = ROOT / "4dgs-viewer" / "src" / "web4d-boot.ts"
+BOOT = ROOT / "engine" / "src" / "web4d-boot.ts"
 
 FAILURES = []
 

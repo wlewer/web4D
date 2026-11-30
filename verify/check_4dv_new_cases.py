@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path("D:/HBuilderProjects/web4D")
-LOCAL = ROOT / "4dv-local"
+LOCAL = ROOT / "runtime/4dv"
 MANIFEST = LOCAL / "api/v1/viewer-4dv.json"
 VENV_PY = ROOT / ".venv/Scripts/python.exe"
 DECODER = ROOT / "verify/decode_4dv_ply.py"
@@ -98,7 +98,7 @@ def main() -> int:
         else:
             ratios[name] = float((np.linalg.norm(d["motion"].astype(np.float64), axis=1) > 1e-3).mean())
 
-    rocket = np.load(ROOT / "verify/rocket-full.npz", allow_pickle=False)
+    rocket = np.load(ROOT / "verify/out/local-cache/rocket-full.npz", allow_pickle=False)
     rocket_ratio = float((np.linalg.norm(rocket["motion"].astype(np.float64), axis=1) > 1e-3).mean())
     dynamic_ok = (ratios["cat"] > 0.5 and ratios["timtalk"] > 0.5 and rocket_ratio < 0.5)
     check("N4", "真逐点运动：cat/timetalk motion 非零 > 50%（火箭阴性对照 < 50%）",

@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const path = 'D:/HBuilderProjects/web4D/4dgs-viewer/public/models/compliant/gaussian/wedding-static-100k.ply';
+const path = 'D:/HBuilderProjects/web4D/engine/public/models/compliant/gaussian/wedding-static-100k.ply';
 (async () => {
   const browser = await chromium.launch({ headless: false, channel: 'chrome', args: ['--enable-unsafe-webgpu','--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

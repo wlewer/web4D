@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path("D:/HBuilderProjects/web4D")
-VIEWER = ROOT / "4dgs-viewer"
+VIEWER = ROOT / "engine"
 COMPLIANT = ROOT / "models/3DGS/compliant"
 OUT = ROOT / "verify/out/audit/asset-lab-static-report.json"
 

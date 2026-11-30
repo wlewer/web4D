@@ -7,7 +7,7 @@
 ## 快速启动
 
 ```bash
-cd D:/HBuilderProjects/web4D/4dgs-viewer
+cd D:/HBuilderProjects/web4D/engine
 npm install          # 首次约 1 分钟；postinstall 会把 ORT wasm 复制到 src/ort/
 npm run dev           # http://127.0.0.1:3001/
 ```
@@ -15,7 +15,7 @@ npm run dev           # http://127.0.0.1:3001/
 浏览器要求：Chrome / Edge 113+，WebGPU 与 `shader-f16` 可用（`chrome://gpu` 查看）。
 
 > 生产构建（可选）：本机 Windows 临时目录有权限限制，`vite build` 需把 TMP 指向项目内目录：
-> `mkdir -p .tmp && TMP='D:\HBuilderProjects\web4D\4dgs-viewer\.tmp' TEMP='D:\HBuilderProjects\web4D\4dgs-viewer\.tmp' npx vite build`。
+> `mkdir -p .tmp && TMP='D:\HBuilderProjects\web4D\engine\.tmp' TEMP='D:\HBuilderProjects\web4D\engine\.tmp' npx vite build`。
 > 日常使用只需 `npm run dev`，已实测通过。
 
 打开页面后：
@@ -139,7 +139,7 @@ python tools/make_4dgs_onnx.py --out public/models/web4d-4dgs.onnx --n 24000 --v
 ## 目录
 
 ```
-4dgs-viewer/
+engine/
 ├── index.html                 # 中文播放器 UI + device 共享 shim
 ├── src/
 │   ├── main.ts                # Visionary App 入口（原样）
@@ -164,4 +164,4 @@ python tools/make_4dgs_onnx.py --out public/models/web4d-4dgs.onnx --n 24000 --v
 渲染核心来自 Visionary-Laboratory/visionary，**Apache-2.0**。
 `web4d-4dgs.onnx` 由本项目自行生成，无第三方数据。
 `real4dgs-wedding*.onnx` 源自 4DV.ai 公开 demo 资产，**版权归原厂，仅本机技术验证**，
-已由仓库 `.gitignore` 与 `4dv-local/.gitignore` 双重排除，不得提交公开仓库或商用。
+已由仓库 `.gitignore` 与 `runtime/4dv/.gitignore` 双重排除，不得提交公开仓库或商用。

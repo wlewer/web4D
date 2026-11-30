@@ -11,8 +11,8 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 
 const URL_ = 'http://127.0.0.1:5180/dv/viewer/wedding?nowheel&lang=en&showdemo=4dv&autostart=1';
-const JS_PATH = 'D:/HBuilderProjects/web4D/4dv-local/viewer/js/Be5bLcal.js';
-const MANIFEST = 'D:/HBuilderProjects/web4D/4dv-local/api/v1/viewer-4dv.json';
+const JS_PATH = 'D:/HBuilderProjects/web4D/runtime/4dv/viewer/js/Be5bLcal.js';
+const MANIFEST = 'D:/HBuilderProjects/web4D/runtime/4dv/api/v1/viewer-4dv.json';
 const OUT = 'D:/HBuilderProjects/web4D/verify/4dv-sh-truth-wedding.json';
 
 const ANCHOR = 'async function Gc(e, x, { numSplats: t, is4D: a, shBands: n, elements: r }, s, o, i, c, A, d, l) {';

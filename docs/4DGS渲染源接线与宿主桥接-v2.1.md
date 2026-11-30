@@ -43,7 +43,7 @@ v2.1 的结论里写「4DV / Gracia 故意不注册为渲染源，只保留独�
 
 - **区别**：自研 `gs` 走宿主 `(view,time)` 协议（双向 postMessage）；三个原厂源只挂 `iframe`、
   宿主 `rAF` 顶部 `return` 跳过自身绘制、双轴控件条件隐藏，把画面与交互**完全交给原厂播放器**。
-- **真实效果保证**：4DV 默认显示 2D 预览层，`4dv-local/serve.cjs` 在 `?autostart=1` 时注入
+- **真实效果保证**：4DV 默认显示 2D 预览层，`runtime/4dv/serve.cjs` 在 `?autostart=1` 时注入
   `AUTO_SCRIPT` 轮询自动点击 `Interact` 进入真 3DGS，已实测火箭在 ~7s 进入 3DGS 模式（渲染 splat 场景）。
 - **自研引擎定位**：标题标注「4DV 婚礼转码实验，画质弱于原厂」，明确其为实验性技术演示，不与真实资产混淆。
 - **验证**：`verify/probe-player-vendor.cjs` 四源按钮齐全 + iframe 挂载 + 外部请求 = 0；
@@ -53,7 +53,7 @@ v2.1 的结论里写「4DV / Gracia 故意不注册为渲染源，只保留独�
 
 ## 1. 能力矩阵（四套渲染实现横向比对，本轮更新）
 
-| 能力 | 程序化 / 视频矩阵 / 帧矩阵 | 4dgs-viewer 独立窗口 | 4DGS 内嵌渲染源（gs） | 4DV / Gracia 原厂镜像（v2.2 起内嵌） |
+| 能力 | 程序化 / 视频矩阵 / 帧矩阵 | engine 独立窗口 | 4DGS 内嵌渲染源（gs） | 4DV / Gracia 原厂镜像（v2.2 起内嵌） |
 |---|---|---|---|---|
 | 绘制位置 | Player 主画布（Three.js CanvasTexture） | 独立标签页 | **Player 主画布（iframe :3001）** | **Player 主画布（iframe :3002/:3003）** |
 | 视角轴 | 离散 V 路视图 `viewBlend` 交叉淡入 | 原生 orbit 6DoF | 宿主 orbit yaw + 原生 6DoF | 原厂相机（宿主不接管） |
@@ -139,13 +139,13 @@ if (isVendorEmbed) return;
 
 - `key={activeMode}` 让切换三个原厂源时 iframe 整体重载，互不串状态。
 - `isVendorEmbed` 在组件级与 rAF 闭包内各取一份，避免闭包捕获旧值导致半接线。
-- `autostart=1`（仅 4DV 用）：`4dv-local/serve.cjs` 在 `</head>` 注入 `AUTO_SCRIPT`，
+- `autostart=1`（仅 4DV 用）：`runtime/4dv/serve.cjs` 在 `</head>` 注入 `AUTO_SCRIPT`，
   每 400ms 轮询点击文本含 `interact` 的可见按钮（最多 80 次），自动进入真 3DGS，
   绕过原厂默认 2D 预览层。注入不改原厂文件，无参时不注入（验证：带参 grep `tryClick`=2，无参=0）。
 
 ---
 
-## 3. 宿主 ↔ 渲染器协议（`4dgs-viewer/src/web4d-boot.ts:42-180`）
+## 3. 宿主 ↔ 渲染器协议（`engine/src/web4d-boot.ts:42-180`）
 
 命名空间 `__web4d`，`embed=1` 时生效；入站必须 `e.source === window.parent`，
 出站宿主侧只接受 `e.origin === GS_ORIGIN` 且 `e.source === iframe.contentWindow`。
@@ -163,7 +163,7 @@ if (isVendorEmbed) return;
 并重算 `rotationQ`，所以写入的位置会被保留，同时保留用户的俯仰角与缩放半径。
 `setView` 仅在宿主视角变化 > `1e-4` 时接管（`:163`），宿主静止时把控制权留给 iframe 内原生拖拽。
 
-**嵌入态 UI**（`4dgs-viewer/index.html:84-88`）：`body.embed` 隐藏 top-bar / side-panel /
+**嵌入态 UI**（`engine/index.html:84-88`）：`body.embed` 隐藏 top-bar / side-panel /
 toggle 按钮，只留画布与加载、错误反馈；`setPlaying(false)` 禁用本地时间循环，避免双时钟打架。
 
 ---
@@ -225,7 +225,7 @@ otherSourcesOK = true                                  ← 其余三种源无回
 
 ```
 frontend: npm run build（tsc -b + vite build）        ✓
-4dgs-viewer: vite build                               ✓
+engine: vite build                               ✓
 backend: python -m py_compile modules.py              ✓
 node --check × 4 个探针                                ✓
 probe-final-clean.cjs（4 个播放器）consoleErrors=0 404=0  ✓
@@ -269,7 +269,7 @@ NEGATIVE_PASS = true            ← 改回旧写法确实变红
 - **P2（本轮新发现，非本轮引入）** `:8000` 上运行的是**另一个项目**的后端，
   本前端 `/api/v1/projects`、`/api/v1/generation/tasks` 返回 404（AxiosError）。
   播放器本身有 `.catch()` 兜底不影响渲染；本项目后端需单独启动并让 Vite 代理指向它。
-- P2（v2.0 遗留）`gracia-local/serve.cjs` 变长 `/chunks` 的索引对齐探针、公共契约常量抽取、
+- P2（v2.0 遗留）`runtime/gracia/serve.cjs` 变长 `/chunks` 的索引对齐探针、公共契约常量抽取、
   CloudGPU 跑 FreeTimeGS 自产可商用资产。
 
 ---
@@ -279,9 +279,9 @@ NEGATIVE_PASS = true            ← 改回旧写法确实变红
 ```bash
 # 服务（三件套，或双击 start-4dgs.bat）
 cd D:/HBuilderProjects/web4D
-node 4dgs-viewer/node_modules/vite/bin/vite.js --host 127.0.0.1 --port 3001
-node 4dv-local/serve.cjs            # :3002
-node gracia-local/serve.cjs         # :3003
+node engine/node_modules/vite/bin/vite.js --host 127.0.0.1 --port 3001
+node runtime/4dv/serve.cjs            # :3002
+node runtime/gracia/serve.cjs         # :3003
 # 主前端（本轮为避免与另项目 :5173 冲突，用 :5180；端口随意，postMessage 只认 iframe 的 :3001）
 node frontend/node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5180 --strictPort
 # 打开 http://127.0.0.1:5180/player → 点「4DGS 高斯渲染」
@@ -304,8 +304,8 @@ node verify/probe-negative-control.cjs     # v2.2：移除 dv-rocket 后按钮/i
 ## 8. 合规边界
 
 - `real4dgs-wedding*.onnx` 由 4DV.ai 公开 demo 资产转码而来，版权归 4DV.ai，
-  **仅本机技术验证**；`4dgs-viewer/.gitignore` 已排除 `public/models/real4dgs-*.onnx`。
-- `4dv-local/` / `gracia-local/` 为第三方前端与资产镜像，不得商用 / 再分发 / 提交公开仓库。
+  **仅本机技术验证**；`engine/.gitignore` 已排除 `public/models/real4dgs-*.onnx`。
+- `runtime/4dv/` / `runtime/gracia/` 为第三方前端与资产镜像，不得商用 / 再分发 / 提交公开仓库。
 - 未修改任何 vendor 源码；原厂 JS 改写保留 `.orig`；Playwright hook 只在浏览器 session 注入。
 - 本轮改动前的三个核心文件已备份到 `verify/*.pre-*.bak`（本项目当前无 git 仓库，
   用文件级备份代替 PR 回滚点）。
@@ -355,7 +355,7 @@ onnxruntime 真跑：可见点随 t 变化 66k→86k→65k（真 4D 门控）、
 
 ### 9.4 Gracia 时装：格式不兼容，无法转 ONNX（诚实结论）
 
-`gracia-local/stream/*/metadata.json` 明确：`fileType={type:"mint",version:6}`、
+`runtime/gracia/stream/*/metadata.json` 明确：`fileType={type:"mint",version:6}`、
 `renderer={type:"rigel",version:4}`，分片头 `SANT\x01`。这是 Gracia 的
 **神经体渲染体积视频**（AI 推理解码），**不是高斯**。它与自研高斯引擎范式不同，
 无法像 4DV `.c.ply` 那样直接解码成 `[N,10]+[N,48]` ONNX。要本地真渲染时装，
@@ -393,7 +393,7 @@ onnxruntime 真跑：可见点随 t 变化 66k→86k→65k（真 4D 门控）、
 |---|---|---|
 | 一片蓝色糊面 | 归一化用**全场景 bbox 8858 单位**，火箭塔（~74 单位）被压成 1/80；同时 `span=81/start=-50` 让 `dt` 达 84s，`motion` 离群点把 splat 甩出 62 个引擎单位 | 旧 ONNX `pos_bbox` = ±5.3（应 ±1.0） |
 | 像倒立 | 同上：主体被压成画面边缘一团，用户误判为朝向错 | — |
-| 只有一秒钟 | `CYCLE_SECONDS = 4`，而原厂 `settings.json` 里 rocket `animTracks.duration = 34`（60fps，相机 X −251→+250） | `4dv-local/4dgs/demo/rocket/rocket_18_nosh_settings.json` |
+| 只有一秒钟 | `CYCLE_SECONDS = 4`，而原厂 `settings.json` 里 rocket `animTracks.duration = 34`（60fps，相机 X −251→+250） | `runtime/4dv/4dgs/demo/rocket/rocket_18_nosh_settings.json` |
 
 **关键发现**：`settings.json` 是元数据金矿——相机 `position/target/fov`、`duration`、`startTime` 全在里面，
 官方取景可以直接拿来做归一化，不用猜。
@@ -455,7 +455,7 @@ opencvCorrection.premultiply(matrix);        // 最终 model = diag(1,-1,-1) × 
 
 ### 11.4 修法（两条路径都覆盖，不改 vendor 源码）
 
-`4dgs-viewer/src/web4d-boot.ts` · `fixModel()`
+`engine/src/web4d-boot.ts` · `fixModel()`
 
 | 路径 | 做法 | 为什么 |
 |---|---|---|

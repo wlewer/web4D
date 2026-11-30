@@ -1,4 +1,4 @@
-"""把 4DV 真实 .c.ply 解码结果转成自有渲染器（4dgs-viewer / Visionary）的
+"""把 4DV 真实 .c.ply 解码结果转成自有渲染器（engine / Visionary）的
 「Gaussian Generator」ONNX 契约 —— 实现跨引擎互通，不再依赖原厂播放器。
 
 契约（与 vendors/Visionary/src/ONNX/onnx_gpu_io.ts 对齐）：

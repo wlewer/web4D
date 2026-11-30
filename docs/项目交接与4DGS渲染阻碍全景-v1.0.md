@@ -1,7 +1,7 @@
 # web4D 项目交接与 4DGS 渲染阻碍全景（v1.0）
 
 > **给下一个 agent 的接手文档**。目标：读完这一份就能熟悉项目、知道主线开源是谁、当前卡在哪、下一步怎么走。
-> 取证时间：2026-11-18 10:24 · 版本 `4dgs-viewer/package.json` v0.9.36 · 端口 :5180(PID 2188) + :8001(PID 17556)
+> 取证时间：2026-11-18 10:24 · 版本 `engine/package.json` v0.9.36 · 端口 :5180(PID 2188) + :8001(PID 17556)
 > 原则：本文只写**已取证事实**；判断与推测明确标注。所有"唯一真源"指向具体文件，冲突时以真源为准。
 
 ---
@@ -38,15 +38,15 @@
 
 ### 2.1 主线 = Visionary（Apache-2.0）
 
-**唯一真源**：`4dgs-viewer/src/UPSTREAM.md`
+**唯一真源**：`engine/src/UPSTREAM.md`
 
 | 项 | 值 |
 |---|---|
 | 上游 | `https://github.com/Visionary-Laboratory/visionary`（534★，Apache-2.0） |
 | 锚定 commit | `76a2b93`（2026-10-15） |
 | 本地参考 | `vendors/Visionary/`（**只读，不参与构建**） |
-| 导入方式 | **源码拷贝** `vendors/Visionary/src` → `4dgs-viewer/src`，不是 npm 依赖（上游未发包 + 我们要改时间维度） |
-| 代码占比 | `4dgs-viewer/src` 99% 来自 Visionary |
+| 导入方式 | **源码拷贝** `vendors/Visionary/src` → `engine/src`，不是 npm 依赖（上游未发包 + 我们要改时间维度） |
+| 代码占比 | `engine/src` 99% 来自 Visionary |
 | 契约 | `gaussian_f16[N,10]` + `color_sh[N,48]` + `num_points`，WebGPU + ONNX Runtime Web |
 
 **我们改了什么**（17 条差异全部**附加式**，未改写上游既有逻辑）：
@@ -69,7 +69,7 @@
 | 4DGT | **CC BY-NC** | Meta 前馈式参考，**禁商用，禁止拷贝** |
 | Instant4D | 未声明许可 | 分钟级单目训练参考，仅学习 |
 
-提交前自检：`grep -rn "freetime\|FreeTimeGsVanilla\|4DGT" 4dgs-viewer/src frontend/src` 必须为空。
+提交前自检：`grep -rn "freetime\|FreeTimeGsVanilla\|4DGT" engine/src frontend/src` 必须为空。
 
 **行业标准现状**：4DGS **没有官方标准格式**；我们用 Visionary ONNX 契约作事实标准。网格侧 glTF 2.0 / Khronos 是唯一有正式规范背书的一层，是资产库对齐基准。
 
@@ -96,7 +96,7 @@
 
 ### 3.2 资产缺口
 
-- **4DV 官方 12 案例，只 4 个完整**（wedding/rocket/cat/timtalk，标清+高清都齐）。**8 个未下**：new_jazz / corgi / dance_color / dance / jazz / ysjf-sjg / shiku_dtwd / timtalk_t1。补下命令：`4dv-local/tools/fetch_demo_cases.py --cases new_jazz dance dance_color --quality hq`（Range 分片 + `.part` 续传）。
+- **4DV 官方 12 案例，只 4 个完整**（wedding/rocket/cat/timtalk，标清+高清都齐）。**8 个未下**：new_jazz / corgi / dance_color / dance / jazz / ysjf-sjg / shiku_dtwd / timtalk_t1。补下命令：`runtime/4dv/tools/fetch_demo_cases.py --cases new_jazz dance dance_color --quality hq`（Range 分片 + `.part` 续传）。
 - **Gracia 5 个公开 demo** 全下（2.49GB / 215 chunk），但 `mint v6 / rigel v4` 老格式，**解不出 pos/motion/σT，不能进自研引擎**。唯一真源 `docs/Gracia商店资产取证-v1.0.md`。
 - **静态 3DGS**：只有 8 点合成样本，无真实采集案例。
 - **GLB 15 个**（Khronos CC0/CC-BY），只在 `/engine/assets-lab.html` 的 Three.js WebGL 渲染，**不进主画布**。
@@ -109,7 +109,7 @@
 ### P0-A · 高阶球谐全 0 → 0 阶漫反射（画质"平"的根因）
 
 **已取证，可修但需格式逆向**：
-- 引擎契约 `color_sh[N,48]` 支持 3 阶 SH（`4dgs-viewer/src/point_cloud/dynamic_point_cloud.ts:32-38`、`src/shaders/preprocess.wgsl` 有 SH_C1/C2 计算）。
+- 引擎契约 `color_sh[N,48]` 支持 3 阶 SH（`engine/src/point_cloud/dynamic_point_cloud.ts:32-38`、`src/shaders/preprocess.wgsl` 有 SH_C1/C2 计算）。
 - 但 `verify/make_real4dgs_onnx.py:158-163`：`color = np.zeros((N,48))`，**只填 DC 前 3 项**，高阶 3~47 全 0。
 - 结果：只有视角无关的漫反射，没有高光/视角相关色变 → 画面必然"不真实"。
 - 根因在数据源：4DV `.c.ply` 的 `readColor()` 只解 DC。高清档虽含 `element sh`（24×uchar/点）但**量化布局契约未逆向**——`verify/4dv-wgsl-extract.txt` 无 `f_rest`/sh_rest 说明。
@@ -184,8 +184,8 @@ NODE_PATH=/d/HBuilderProjects/web3D/node_modules node verify/probe_assets_lab.cj
 node verify/check_embed_protocol.mjs                                   # 56/56 协议
 .venv/Scripts/python.exe verify/check_orbit_stability.py               # 19/19 镜头
 .venv/Scripts/python.exe verify/check_single_entry.py                  # 单入口
-bash 4dgs-viewer/scripts/diff-upstream.sh                              # 上游护栏（未录 0 条）
-cd 4dgs-viewer && npx tsc --noEmit -p tsconfig.json
+bash engine/scripts/diff-upstream.sh                              # 上游护栏（未录 0 条）
+cd engine && npx tsc --noEmit -p tsconfig.json
 cd frontend && npx tsc --noEmit -p tsconfig.json
 ```
 
@@ -219,7 +219,7 @@ cd frontend && npx tsc --noEmit -p tsconfig.json
 | 交接与本阻碍全景 | **本文** `docs/项目交接与4DGS渲染阻碍全景-v1.0.md` |
 | 体验提升清单 | `docs/体验提升清单-v1.0.md` |
 | 开源库台账 | `vendors/SOURCES.md` |
-| 引擎上游改动台账 | `4dgs-viewer/src/UPSTREAM.md` |
+| 引擎上游改动台账 | `engine/src/UPSTREAM.md` |
 | 4DV 高清转码 | `docs/4DV高清档升级记录-v1.0.md` |
 | Gracia 边界 | `docs/Gracia技术演进澄清-v1.0.md`、`docs/Gracia商店资产取证-v1.0.md` |
 | 渲染器技术路线 | `docs/4DGS渲染器技术路线与标准方案-v1.0.md`、`docs/4DGS渲染源接线与宿主桥接-v2.1.md` |
@@ -475,7 +475,7 @@ timetalk 800k/8–29FPS、rocket 426k/40FPS；HUD 全部 `SH: deg3（48ch）`、
 **真资产在 GitHub README 的 Google Drive 资产包**（Neural Avatar + 4DGS，22 个 ONNX）：
 - 目录可列（DOM `data-id` 解析出 ID）；**单文件下载受 Drive 反滥用**：`gaussians4d.onnx` 404；
   其余 Range 可下但限速 ~130KB/s，需 `-C -` 续传。
-- 已下载并接入：`mutant / hellwarrior / trex`（D-NeRF 场景）→ `4dgs-viewer/public/models/visionary/`。
+- 已下载并接入：`mutant / hellwarrior / trex`（D-NeRF 场景）→ `engine/public/models/visionary/`。
   契约与自研引擎**完全一致**：`time[1] → gaussian_f16[4,000,000,10] + color_sh[4,000,000,48]`。
 - 实测：WebGPU 真渲染（活跃点 3.8–6.8 万/时刻，FPS 3–9，400 万缓冲逐帧 ONNX 推理）。
   海报为本机真机截图；作品墙新增「Visionary · Mutant/Hellwarrior/T-Rex」3 卡（30 卡总数）。
@@ -486,7 +486,7 @@ timetalk 800k/8–29FPS、rocket 426k/40FPS；HUD 全部 `SH: deg3（48ch）`、
 
 - 已接入 5 个官方 4DGS ONNX：`mutant / hellwarrior / trex / hook / standup`（D-NeRF 场景，
   `time → gaussian_f16[4M,10]+color_sh[4M,48]`），WebGPU 实测活跃点 2.6–6.8 万/时刻、FPS 7–9。
-- **作品墙改为数据驱动**：`4dgs-viewer/public/models/visionary/assets.json` 登记素材；
+- **作品墙改为数据驱动**：`engine/public/models/visionary/assets.json` 登记素材；
   墙启动时 `loadVisionaryAssets()` 拉取并生成卡片（清单空时回退到 3 张内置）。
   新增素材流程：放 `<slug>.onnx` + 拍 `<slug>.png` 海报 + 在 JSON 登记（或跑 `verify/ingest_visionary.py`）。
 - Neural Avatar（`0xxx_xx` 系列，3D 动态骨骼高斯）同包可下：`0007_07` 单文件 >150MB，
@@ -501,7 +501,7 @@ timetalk 800k/8–29FPS、rocket 426k/40FPS；HUD 全部 `SH: deg3（48ch）`、
 | avatar-0007_07 | **Neural Avatar（3D 动态骨骼高斯）** | 输入名 `time_emb`（引擎按"名字含 time"自动喂）；输出 17,436 点 | FPS 11 |
 
 **接入机制（以后加素材只改数据）**
-- 素材清单：`4dgs-viewer/public/models/visionary/assets.json`（slug/label/kind/duration/points/fix）；
+- 素材清单：`engine/public/models/visionary/assets.json`（slug/label/kind/duration/points/fix）；
   作品墙启动时拉取并生成卡片；`fix` 可按资产覆盖坐标校正（Avatar 实测需 `fix=none`，4DGS 默认 auto）。
 - 一键接入：`python verify/ingest_visionary.py --slug … --src … --label … --kind avatar|4dgs`；
   海报：`node verify/probe-vis-poster.cjs <slug>`（本机真机截图）。

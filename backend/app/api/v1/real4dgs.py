@@ -1,7 +1,7 @@
 """真实 4DGS 资产库 API：列清单 / 补下高清档 / 转码为引擎 ONNX / 任务状态。
 
 设计约束（与项目红线一致）：
-- 只操作本机镜像目录（4dv-local / 4dgs-viewer/public/models），不碰 web3D。
+- 只操作本机镜像目录（runtime/4dv / engine/public/models），不碰 web3D。
 - case 必须来自官方清单 viewer-4dv.json 的白名单，杜绝任意路径/命令注入。
 - 下载走官方公开 CDN（4DV 公开 demo），转码走项目内脚本；子进程以 argv 数组启动，不经 shell。
 - 任务状态仅存内存（重启即失）：这是开发期工具，不是生产队列。
@@ -26,7 +26,7 @@ from pydantic import BaseModel
 router = APIRouter(tags=["real4dgs"])
 
 _PROJECT = Path(__file__).resolve().parents[4]
-_DV = _PROJECT / "4dv-local"
+_DV = _PROJECT / "runtime/4dv"
 _DEMO = _DV / "4dgs" / "demo"
 _MANIFEST = _DV / "api" / "v1" / "viewer-4dv.json"
 _MODELS = _PROJECT / "models"
@@ -326,7 +326,7 @@ def fetch_case(body: FetchBody) -> dict:
     _claim_case(body.case, "下载")
     job = _new_job("fetch", body.case)
     argv = [
-        str(_PY), "4dv-local/tools/fetch_demo_cases.py",
+        str(_PY), "runtime/4dv/tools/fetch_demo_cases.py",
         "--cases", body.case, "--quality", body.quality,
         "--workers", "4", "--conns", "12", "--include-audio",
     ]

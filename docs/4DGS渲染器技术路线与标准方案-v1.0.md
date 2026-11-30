@@ -242,7 +242,7 @@ cov:         array<u32,3>    // 12 B = 6 × f16
 
 | 风险 | 影响 | 应对 |
 |---|---|---|
-| FreeTimeGS 是 AGPL-3.0 | 拷代码进产品会强传染 | **只读论文与格式语义，不 vendor 代码**；我们在 `vendors/` 里只保留克隆供参阅，`4dgs-viewer/src` 保持零引用（当前已如此） |
+| FreeTimeGS 是 AGPL-3.0 | 拷代码进产品会强传染 | **只读论文与格式语义，不 vendor 代码**；我们在 `vendors/` 里只保留克隆供参阅，`engine/src` 保持零引用（当前已如此） |
 | 4DGT 是 CC BY-NC 4.0 | 禁商用 | 同样只作参考，绝不引用 |
 | Visionary 上游演进 | 我们的改动被覆盖 | 走独立 motion buffer（方案 B）+ 维护 `UPSTREAM.md` 记录上游 commit `76a2b93` 与逐文件改动 |
 | 时间窗表达力 | `sigmaT` 门控无法表达强非线性形变（如人脸表情） | 明确边界：本方案目标是「体积视频」（位移+生灭），形变类需求走变形场或逐帧序列，不硬扛 |
@@ -252,7 +252,7 @@ cov:         array<u32,3>    // 12 B = 6 × f16
 
 ## 10. 立即可做的三件事
 
-1. **建合规底座**：`vendors/NOTICE`（逐仓库列许可证，标红 AGPL/NC）+ `4dgs-viewer/src/UPSTREAM.md`（记录上游 commit 与改动清单）。这是 Apache-2.0 的义务，也是将来升级/剥离的依据。
+1. **建合规底座**：`vendors/NOTICE`（逐仓库列许可证，标红 AGPL/NC）+ `engine/src/UPSTREAM.md`（记录上游 commit 与改动清单）。这是 Apache-2.0 的义务，也是将来升级/剥离的依据。
 2. **P0 基线取证**：在带 GPU 的桌面 Chrome 上实测 `session.run` 耗时与 seek 延迟，把「架构错配」从判断变成数字。
 3. **P1 原型**：拿火箭资产（motion 已清零，最干净）先跑通「独立 motion buffer + shader 求值」的最小闭环，用离线投影做像素级对齐验收。
 
@@ -353,7 +353,7 @@ motion.bin 每点 3×u32 = 12 B
 ### 12.2 P4 容器格式：`.4dgs` v0.1
 
 规范正文：`spec/4dgs-container-v0.1.md`
-参考实现：`tools/4dgs/4dgs_ref.py`（Python）+ `4dgs-viewer/src/io/4dgs_container.ts`（TypeScript）
+参考实现：`tools/4dgs/4dgs_ref.py`（Python）+ `engine/src/io/4dgs_container.ts`（TypeScript）
 
 | 决策 | 内容 | 理由 |
 |---|---|---|

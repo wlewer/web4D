@@ -4,13 +4,35 @@
 
 > 本仓库只提交**源码 / 配置 / 文档 / 脚本**。模型权重、视频、点云等大资产不入库（单文件常超 100MB），clone 后用命令重建，见「从仓库重建可运行环境」。
 
+## 仓库结构（2026-11-30 统一）
+
+```
+engine/      4DGS 引擎（WebGPU + ONNX Runtime）+ 嵌入 SDK；交付物 = dist-bundle/
+frontend/    控制台（React + Vite，单入口 :5180，开发宿主，不迁移）
+backend/     开发期 FastAPI（资产目录/构建链）
+gpu-worker/  视频→多视角 GPU worker
+models/      统一模型根（3DGS/、4DGS/，gitignored）
+runtime/     本机运行时（4dv/、gracia/、gpu-jobs/，gitignored）
+tools/       维护型 CLI；verify/ 门禁与取证；docs/ 规范；spec/ 容器格式
+scripts/     构建发布（build-engine-bundle.mjs）
+```
+
+引擎打包（给 web3D 用，不含 12GB 模型）：
+
+```bash
+node scripts/build-engine-bundle.mjs
+# → engine/dist-bundle/ 54.3MiB，manifest.json 记录版本/commit/协议/sha256
+```
+
+详见 [`docs/工程结构与web3D迁移方案-v1.0.md`](docs/工程结构与web3D迁移方案-v1.0.md) 与 [`models/README.md`](models/README.md)。
+
 ---
 
 ## 一、两条主线
 
-### 1. 4DGS 渲染器（当前主攻，`4dgs-viewer/`）
+### 1. 4DGS 渲染器（当前主攻，`engine/`）
 
-- **渲染内核**：基于开源 Visionary（Apache-2.0）的 WebGPU + onnxruntime-web 管线，逐文件改动与上游 commit 见 [`4dgs-viewer/src/UPSTREAM.md`](4dgs-viewer/src/UPSTREAM.md)。
+- **渲染内核**：基于开源 Visionary（Apache-2.0）的 WebGPU + onnxruntime-web 管线，逐文件改动与上游 commit 见 [`engine/src/UPSTREAM.md`](engine/src/UPSTREAM.md)。
 - **自研部分**：资产接入层（4DV 私有 `.c.ply` 解码 → ONNX 契约）+ **原生 4D 的 GPU compute 时间求值**。
 - **原生 4D 的意义**：不再是「每帧重跑一次 ONNX 推理」，而是把 `motion/muT/sigmaT` 一次性上传，shader 里算 `pos(t)=pos0+motion·(t−muT)`、门控 `w(t)=exp(−0.5(t−muT)²/σT²)`。
   - 每帧成本：**一个 16 字节 uniform**（原方案 46.4 MB/帧）
@@ -32,10 +54,10 @@ CPU 模式本机实测（i7-1360P / 无 NVIDIA GPU）：6 视角 48 帧约 4.2 �
 
 ```powershell
 # 1) 依赖（两个前端各装一次）
-cd 4dgs-viewer; npm install   # postinstall 会把 onnxruntime 的 wasm 拷到 src/ort/
+cd engine; npm install   # postinstall 会把 onnxruntime 的 wasm 拷到 src/ort/
 cd ../frontend;  npm install
 
-# 2) 模型资产（不入库，需本地生成，见下一节）
+# 2) 模型资产（不入库：`models/` 与 `runtime/` 均为本机数据，见各自 README）
 
 # 3) 一键起 2 个服务（单窗口，两行都"就绪"才算起来）
 cd ..
@@ -56,12 +78,11 @@ start-4dgs.bat
 
 | 地址（都在 5180 下） | 作用 |
 |---|---|
-| http://127.0.0.1:5180/ | **唯一对外入口**：总览 / 采集棚 / 管线看板 / 播放器 / 技术台账 |
-| http://127.0.0.1:5180/services | 「入口与服务」页：各挂载点在线状态与内部实现说明 |
+| http://127.0.0.1:5180/ | **唯一对外入口**：作品墙 / 播放器 / 真实 4DGS 资产库 / 资料页 / 技术台账 |
 | http://127.0.0.1:5180/engine/ | 自研 WebGPU 4DGS 引擎，`?model=<key>` 切资产（原 :3001） |
 | http://127.0.0.1:5180/engine/assets-lab.html | 本地合规资产实验室：15 个 GLB 的海报网格 + 实时预览 + 当前模型徽标 + 动画 + 拍照 + 引擎与标准页签（独立 WebGL 画布，不占主画布） |
 | http://127.0.0.1:5180/dv/ | 4DV 原厂播放器镜像（原 :3002） |
-| http://127.0.0.1:5180/gracia/ | Gracia 原厂神经体渲染镜像（原 :3003） |
+| http://127.0.0.1:5180/gracia/ | Gracia 原厂播放器镜像（私有高斯编码，原 :3003） |
 | http://127.0.0.1:5180/api/v1/… | 经 5180 代理访问内部 `:8001`（web4D 自有后端，**绝不指 web3D 的 8000**） |
 
 > 物理监听只有 **5180 + 8001** 两个端口，且都绑定 127.0.0.1；浏览器永远只访问 5180。
@@ -150,7 +171,7 @@ player.play();                 // 时间权威在宿主，可与页面其它内�
 资产由宿主注入（`?asset=&motion=&duration=`），所以同一个播放器部署能给任意系统用：
 
 ```powershell
-npm --prefix 4dgs-viewer run build:sdk   # → 4dgs-viewer/dist-sdk/web4d-player.js
+npm --prefix engine run build:sdk   # → engine/dist-sdk/web4d-player.js
 ```
 
 | 档位 | 形态 | 适合 |
@@ -202,7 +223,7 @@ cd backend
 ..\.venv\Scripts\python.exe scripts\download_depth_model.py
 ```
 
-模型资产（需要自备 4DV `.c.ply` 源，放进 `4dv-local/4dgs/demo/`）：
+模型资产（需要自备 4DV `.c.ply` 源，放进 `runtime/4dv/4dgs/demo/`）：
 
 ```powershell
 # .c.ply → npz（解码私有格式）
@@ -211,20 +232,20 @@ cd backend
 # npz → ONNX 静态基准 + motion.bin 运动学（原生 4D）
 .venv\Scripts\python.exe verify\make_real4dgs_onnx.py `
   --npz verify\real4dgs-wedding-full.npz `
-  --out 4dgs-viewer\public\models\native4d-wedding.onnx `
-  --motion-out 4dgs-viewer\public\models\native4d-wedding.motion.bin `
+  --out engine\public\models\native4d-wedding.onnx `
+  --motion-out engine\public\models\native4d-wedding.motion.bin `
   --native4d --n 400000 --span 11 --sigma-clamp 0.02 --opacity-gain 1.6 --dt-clamp 4
 
 # 无 GPU 时离线验证朝向/完整性
 .venv\Scripts\python.exe verify\render_onnx_preview.py `
-  --onnx 4dgs-viewer\public\models\native4d-wedding.onnx --out verify\check.png
+  --onnx engine\public\models\native4d-wedding.onnx --out verify\check.png
 ```
 
 ---
 
 ## 四、开源合规边界
 
-完整台账见 [`vendors/NOTICE`](vendors/NOTICE)，上游跟踪见 [`4dgs-viewer/src/UPSTREAM.md`](4dgs-viewer/src/UPSTREAM.md)。
+完整台账见 [`vendors/NOTICE`](vendors/NOTICE)，上游跟踪见 [`engine/src/UPSTREAM.md`](engine/src/UPSTREAM.md)。
 
 | 依赖 | 许可 | 能否进产品 |
 |---|---|---|
@@ -237,7 +258,7 @@ cd backend
 `vendors/` 下的第三方仓库**不随本仓库分发**，需要时自行 clone。检查脚本：
 
 ```powershell
-cd 4dgs-viewer
+cd engine
 node scripts/check-upstream.mjs   # 上游落后多少 commit / 我们改了哪些文件 / AGPL 红线自检
 ```
 
@@ -245,17 +266,8 @@ node scripts/check-upstream.mjs   # 上游落后多少 commit / 我们改了哪�
 
 ## 五、仓库结构
 
-```text
-4dgs-viewer/    4DGS 渲染引擎（Visionary 内核 + 自研资产接入 / 原生 4D 求值）
-spec/           格式规范（.4dgs 容器 v0.1）
-tools/4dgs/     容器编解码器 + 跨平台导入器 + TSOG v1 分发导出器
-frontend/       React + Vite 宿主前端（播放器、项目管理）
-backend/        FastAPI + SQLAlchemy + CPU/GPU 适配器
-gpu-worker/     4DAnyone / GPU 任务服务
-verify/         资产解码、ONNX 烘焙、离线投影验证、坐标/矩阵自检脚本
-docs/           技术方案、格式研究、渲染源接线文档
-vendors/        第三方仓库（不入库；仅 NOTICE 台账入库）
-```
+与文首「仓库结构」一致；本轮已把运行时数据收进 `runtime/`、模型收进 `models/`、
+引擎目录改名 `engine/`。第三方参照克隆仍放 `vendors/`（不入库，仅 NOTICE 台账入库）。
 
 关键文档：
 
@@ -273,19 +285,19 @@ vendors/        第三方仓库（不入库；仅 NOTICE 台账入库）
 cd frontend && npm run typecheck
 
 # 引擎类型 + 坐标/矩阵自检
-cd ..\4dgs-viewer && npx tsc --noEmit
+cd ..\engine && npx tsc --noEmit
 cd .. && node verify\check-rotation-math.mjs
 
 # 原生 4D 求值正确性（CPU 复现 GPU 公式，含阴性对照）
 .venv\Scripts\python.exe verify\check_native4d.py `
-  --onnx 4dgs-viewer\public\models\native4d-wedding.onnx `
-  --motion 4dgs-viewer\public\models\native4d-wedding.motion.bin `
+  --onnx engine\public\models\native4d-wedding.onnx `
+  --motion engine\public\models\native4d-wedding.motion.bin `
   --duration 11 --times 0,2,4,6,8,11
 
 # .4dgs 容器：打包 + 13 项判据 + 7 项阴性对照
 .venv\Scripts\python.exe verify\check_4dgs_container.py `
-  --onnx 4dgs-viewer\public\models\native4d-wedding.onnx `
-  --motion 4dgs-viewer\public\models\native4d-wedding.motion.bin
+  --onnx engine\public\models\native4d-wedding.onnx `
+  --motion engine\public\models\native4d-wedding.motion.bin
 
 # .4dgs 容器：Python ↔ TypeScript 双实现对照（依赖上一步的摘要）
 node verify\check_4dgs_ts.mjs
@@ -338,7 +350,7 @@ node verify\check_embed_runtime.mjs
 ## 七、边界与已知限制
 
 - **4DGS 格式无统一国际标准，但已有社区规范文本**：3DGS 已有 `.ply`/`.spz`/`.sog`/`KHR_gaussian_splatting`；4DGS 无 ISO/MPEG 级标准，各家私有容器互不兼容。但 **TSOG v1**（OpsiClear-4DGS 独立维护，Apache-2.0，2026-10-12 发布 1.0.0，带 MUST 条款）已在用**与本文档相同的时间模型**（`pos+velocity·(t−center)`、`alpha·exp(−0.5(dt/σ)²)`），只是编码为无损 WebP + codebook 量化（有损分发）。因此本仓库的 `.4dgs` v0.1（`spec/`）定位为**母版/authoring 格式**，TSOG 为**分发格式**，且 `tsog_export.py` 已能把母版输出成通过官方校验器的 `.tsog`。不自称标准——标准要靠被采用。
-- **`.4dgs` 尚未接通渲染器**：TS 解码器（`4dgs-viewer/src/io/4dgs_container.ts`）已能读通，但引擎仍走「ONNX 静态基准 + motion.bin」两件套；改为单文件 `.4dgs` 需给 `PointCloud` 加外部属性缓冲入口，属核心路径改动。
+- **`.4dgs` 尚未接通渲染器**：TS 解码器（`engine/src/io/4dgs_container.ts`）已能读通，但引擎仍走「ONNX 静态基准 + motion.bin」两件套；改为单文件 `.4dgs` 需给 `PointCloud` 加外部属性缓冲入口，属核心路径改动。
 - **当前支持的资产来源**：4DV `.c.ply`（真实）。Gracia `.mint` 是神经体渲染（rigel v4），**无法转成高斯**，只能 iframe 内嵌原厂播放器。
 - **无骨骼动画**：4DGS 是显式高斯基元，没有网格/骨骼/蒙皮，three.js `SkinnedMesh`、Mixamo 无法驱动它。动态语义来自逐点运动 + 时间门控。
 - **坐标系因来源而异**：不同资产可能是 Y-up / Y-down / OpenCV 系，需用朝向工具校正。

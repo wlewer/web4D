@@ -16,13 +16,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DV = ROOT / "4dv-local"
+DV = ROOT / "runtime/4dv"
 MANIFEST = DV / "api" / "v1" / "viewer-4dv.json"
 MODELS = ROOT / "models"
 MASTERS = MODELS / "4DGS" / "masters"
 SEQ = MODELS / "4DGS" / "sequences"
 VIS_DIR = MODELS / "4DGS" / "visionary"
-BOOT = ROOT / "4dgs-viewer" / "src" / "web4d-boot.ts"
+BOOT = ROOT / "engine" / "src" / "web4d-boot.ts"
 PLAYER = ROOT / "frontend" / "src" / "pages" / "Player.tsx"
 
 
@@ -153,7 +153,7 @@ def main() -> int:
                 fails.append(f"[deep] {onnx_path.name}: sidecar.N={meta.get('N')} != ONNX {n_out}")
 
     gracia_n = 0
-    gf = ROOT / "gracia-local" / "demos.json"
+    gf = ROOT / "runtime/gracia" / "demos.json"
     if gf.exists():
         try:
             gracia_n = len(json.loads(gf.read_text(encoding="utf-8")))
@@ -168,7 +168,7 @@ def main() -> int:
             rows.append(f"  catalog: total={cnt.get('total')} engine={cnt.get('engine')} three={cnt.get('three')} "
                         f"4dgs={cnt.get('4dgs')} avatar={cnt.get('avatar')} mesh={cnt.get('mesh')}")
             mint_n = 0
-            mf = ROOT / "gracia-local" / "mint-assets.json"
+            mf = ROOT / "runtime/gracia" / "mint-assets.json"
             if mf.exists():
                 mint_n = len(json.loads(mf.read_text(encoding="utf-8")))
             expect = onnx_count + vis_count + gracia_n + mint_n + 15
@@ -184,7 +184,7 @@ def main() -> int:
                 if it.get("renderer") == "iframe":
                     if not str(it.get("url") or "").startswith("/gracia/"):
                         fails.append(f"[catalog] {it.get('id')}: iframe 项 url 不在 /gracia/")
-                    if it.get("poster") and not (ROOT / "gracia-local" / str(it["poster"]).replace("/gracia/", "")).exists():
+                    if it.get("poster") and not (ROOT / "runtime/gracia" / str(it["poster"]).replace("/gracia/", "")).exists():
                         fails.append(f"[catalog] {it.get('id')}: 海报文件缺失 {it.get('poster')}")
         except Exception as e:
             fails.append(f"[catalog] 接口不可用：{e}")

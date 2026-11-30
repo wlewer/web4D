@@ -1,5 +1,5 @@
 /**
- * 4dgs-viewer 宿主桥接（?embed=1）独立冒烟测试。
+ * engine 宿主桥接（?embed=1）独立冒烟测试。
  * 在独立页面里 window.parent === window，可直接用 window.postMessage 模拟宿主消息，
  * 验证：UI 隐藏 / 模型就绪 / frame 能改时间 / view 能改相机位置 / 无 console error。
  */

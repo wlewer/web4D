@@ -24,7 +24,7 @@
 # 完成：新增 29 · 已有 12 · 失败 0 · 新下载 2440.6 MiB
 ```
 
-下载器复用既有 Range 4MiB 分片 + `.part` 断点续传 + 长度校验（`4dv-local/tools/fetch_demo_cases.py`），2.44 GB 一次成功。
+下载器复用既有 Range 4MiB 分片 + `.part` 断点续传 + 长度校验（`runtime/4dv/tools/fetch_demo_cases.py`），2.44 GB 一次成功。
 
 ---
 

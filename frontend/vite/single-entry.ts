@@ -7,9 +7,9 @@
  * 不与同机 web3D 的 8000/5173 争端口，也不再要求用户记住任何其它端口。
  *
  * 三条挂载：
- *   /engine  -> 4dgs-viewer 源码，经 middlewareMode 子 Vite 实时编译（不监听端口）
- *   /dv      -> 4dv-local 静态目录，复刻 serve.cjs 的路由/Range/COOP-COEP/autostart
- *   /gracia  -> gracia-local 静态目录，复刻 serve.cjs 的 streaming 协议
+ *   /engine  -> engine 源码，经 middlewareMode 子 Vite 实时编译（不监听端口）
+ *   /dv      -> runtime/4dv 静态目录，复刻 serve.cjs 的路由/Range/COOP-COEP/autostart
+ *   /gracia  -> runtime/gracia 静态目录，复刻 serve.cjs 的 streaming 协议
  *
  * 关键机制：
  *   1. 子 Vite 设 base:'/engine/'，转换出的模块 import 天然带前缀（已实证），
@@ -47,15 +47,15 @@ type Mounts = Record<keyof typeof DEFAULT_MOUNTS, string>;
 /** 宿主可机器发现的能力清单（GET /web4d-manifest.json）。字段只增不删，消费方必须容忍未知字段。 */
 function buildManifest(mounts: Mounts, projectRoot: string): Record<string, unknown> {
   // 版本只从真源读取，不在本文件手写第二份：
-  //  - engine 版本 = 4dgs-viewer/package.json 的 version
-  //  - embed 协议版本 = 4dgs-viewer/src/embed/protocol.ts 的 PROTOCOL_VERSION（正则取值，避免跨包编译依赖）
+  //  - engine 版本 = engine/package.json 的 version
+  //  - embed 协议版本 = engine/src/embed/protocol.ts 的 PROTOCOL_VERSION（正则取值，避免跨包编译依赖）
   let engineVersion = "unknown";
   let protocolVersion: number | "unknown" = "unknown";
   try {
-    engineVersion = JSON.parse(fs.readFileSync(path.join(projectRoot, "4dgs-viewer", "package.json"), "utf8")).version;
+    engineVersion = JSON.parse(fs.readFileSync(path.join(projectRoot, "engine", "package.json"), "utf8")).version;
   } catch { /* 保持 unknown，宿主必须容忍 */ }
   try {
-    const m = fs.readFileSync(path.join(projectRoot, "4dgs-viewer", "src", "embed", "protocol.ts"), "utf8")
+    const m = fs.readFileSync(path.join(projectRoot, "engine", "src", "embed", "protocol.ts"), "utf8")
       .match(/PROTOCOL_VERSION\s*=\s*(\d+)/);
     if (m) protocolVersion = Number(m[1]);
   } catch { /* 保持 unknown */ }
@@ -133,7 +133,7 @@ const GRACIA_API_ALIASES = [
 /** 4DV 播放器会请求官网的 viewer 配置接口；本地镜像没有，返回合法空配置降级 */
 const DV_API_PREFIX = "/api/v1/viewer";
 
-// 与 4dv-local/serve.cjs 的 AUTO_SCRIPT 保持一致：自动点「Interact」进入真 3DGS
+// 与 runtime/4dv/serve.cjs 的 AUTO_SCRIPT 保持一致：自动点「Interact」进入真 3DGS
 /**
  * 子 Vite 在 middlewareMode 下仍会注入 HMR 客户端；它连不上 ws（hmr:false 没给端口），
  * 就每分钟 ping http://127.0.0.1:24678/engine/ 一次，Network 里满屏 net::ERR_CONNECTION_REFUSED。
@@ -531,11 +531,11 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
   const projectRoot = options.projectRoot ?? path.resolve(__dirname, "..", "..");
   const ctx: HostContext = {
     mounts,
-    engineRoot: path.join(projectRoot, "4dgs-viewer"),
-    dvRoot: path.join(projectRoot, "4dv-local"),
-    graciaRoot: path.join(projectRoot, "gracia-local"),
+    engineRoot: path.join(projectRoot, "engine"),
+    dvRoot: path.join(projectRoot, "runtime/4dv"),
+    graciaRoot: path.join(projectRoot, "runtime/gracia"),
     modelsRoot: path.join(projectRoot, "models"),
-    missingChunks: missingVendorChunks(path.join(projectRoot, "4dv-local")),
+    missingChunks: missingVendorChunks(path.join(projectRoot, "runtime/4dv")),
   };
 
   let engineVite: ViteDevServer | null = null;
@@ -558,7 +558,7 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
         configFile: false,
         base: mounts.engine + "/",
         appType: "custom",
-        // 不能禁用 watch：关掉后改了 4dgs-viewer 源码，子 Vite 仍下发旧编译结果
+        // 不能禁用 watch：关掉后改了 engine 源码，子 Vite 仍下发旧编译结果
         // （实测 main.ts 改了但页面还在请求 /models/compliant/... 导致 GLB 解析成 HTML）。
         // 忽略 public/models 下的几百 MB ONNX/GLB，避免 chokidar 无谓开销。
         server: {

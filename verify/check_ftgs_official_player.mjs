@@ -37,7 +37,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const VIEWER = path.join(ROOT, '4dgs-viewer');
+const VIEWER = path.join(ROOT, 'engine');
 const FTGS_PLAYER = path.join(ROOT, 'vendors', 'FreeTimeGS', 'player', 'src', 'ftgs.js');
 
 const args = process.argv.slice(2);
@@ -105,7 +105,7 @@ async function main() {
   const outDir = path.join(VIEWER, '.tmp-4dgs-official');
   fs.rmSync(outDir, { recursive: true, force: true });
   const tscJs = path.join(VIEWER, 'node_modules', 'typescript', 'bin', 'tsc');
-  if (!fs.existsSync(tscJs)) throw new Error(`找不到 tsc：${tscJs}（先在 4dgs-viewer 里 npm i）`);
+  if (!fs.existsSync(tscJs)) throw new Error(`找不到 tsc：${tscJs}（先在 engine 里 npm i）`);
   execFileSync(process.execPath, [
     tscJs, 'src/io/4dgs_container.ts',
     '--outDir', '.tmp-4dgs-official',

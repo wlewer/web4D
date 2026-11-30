@@ -1,7 +1,7 @@
 """把 Visionary 官方资产接入作品墙：拷 ONNX + 登记 assets.json（海报由探针另拍）。
 
 用法：
-  python verify/ingest_visionary.py --slug standup --src verify/tmp/visionary-assets/standup.onnx \
+  python verify/ingest_visionary.py --slug standup --src verify/out/tmp/visionary-assets/standup.onnx \
       --label "Standup（D-NeRF）" --kind 4dgs --duration 10 --points "400 万缓冲"
 之后拍海报：
   NODE_PATH=<playwright> node verify/probe-vis-poster.cjs standup

@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DV = ROOT / "4dv-local"
+DV = ROOT / "runtime/4dv"
 MANIFEST = DV / "api" / "v1" / "viewer-4dv.json"
 MODELS = ROOT / "models"
 SEQ = MODELS / "4DGS" / "sequences"
@@ -90,7 +90,7 @@ def main() -> int:
                          "motion": f"{slug(a.case)}/{name}.motion.bin"})
             continue
         # 官方清单里段路径有三种写法：绝对 /4dgs/...、相对 4dgs/...、只写 00.c.ply。
-        # 逐个候选解析（同后端 _source_ply 的兜底逻辑），否则 timtalk_t1 会解析成 4dv-local/00.c.ply。
+        # 逐个候选解析（同后端 _source_ply 的兜底逻辑），否则 timtalk_t1 会解析成 runtime/4dv/00.c.ply。
         rel = high.lstrip("/")
         cands = [DV / rel]
         if not rel.startswith("4dgs/"):

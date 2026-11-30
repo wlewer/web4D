@@ -1,6 +1,6 @@
 """地台显示/隐藏开关的静态判据（带阴性对照：改回旧写法必红）。
 
-判据来源：gracia-local/index.html 的三层 pedestal 由天空预设的 projected 标志
+判据来源：runtime/gracia/index.html 的三层 pedestal 由天空预设的 projected 标志
 隐式控制；部署现场断网时 HDR 拉不到 → 用户无法隐藏圆盘。本判据锁住新增的
 本地开关与「用户显式选择优先于天空预设」的状态机。
 
@@ -9,7 +9,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML = (ROOT / "gracia-local/index.html").read_text(encoding="utf-8")
+HTML = (ROOT / "runtime/gracia/index.html").read_text(encoding="utf-8")
 
 results: list[tuple[str, bool, str]] = []
 

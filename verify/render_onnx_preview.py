@@ -1,7 +1,7 @@
 """离线投影预览：不依赖 WebGPU，用自研引擎同款相机把 4DGS ONNX 画成 PNG。
 
 用途：沙箱无 GPU 时验证「资产是否完整、朝向是否正确、归一化是否合理」。
-相机参数与 4dgs-viewer 保持一致：
+相机参数与 engine 保持一致：
   eye=(0,1.2,4.2) target=(0,0,0) up=(0,1,0)
   水平 FOV 45°，aspect 16:9 → 垂直 FOV = 45/aspect（见 camera-manager.ts:43-56）
 

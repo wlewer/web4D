@@ -1,5 +1,5 @@
 /**
- * PoC：在宿主 Vite(5.x) 进程内，用 middlewareMode 挂载 4dgs-viewer 的源码，
+ * PoC：在宿主 Vite(5.x) 进程内，用 middlewareMode 挂载 engine 的源码，
  * 验证「不额外监听端口也能编译引擎 TS/WGSL」。
  * 仅做能力验证，不写任何产品文件。
  */
@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const ROOT = path.resolve(process.cwd(), '..', '4dgs-viewer');
+const ROOT = path.resolve(process.cwd(), '..', 'engine');
 console.log('engine root =', ROOT);
 
 const viteMod = await import(pathToFileURL(

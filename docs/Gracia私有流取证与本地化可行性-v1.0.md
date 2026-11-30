@@ -10,7 +10,7 @@
      GPUSort / StaticPreprocess / VideoPreprocess / RQPerFrameRotations / StaticPerSplat`；
    - 即：逐 splat 属性 + 每帧旋转/视频预处理 → **时间维由 GPU 解压/预处理** 的 4D 高斯流。
 3. **能否抓下来用自研引擎渲染？** **当前不能直接落地**，原因是**编解码层私有**，不是缺文件：
-   - 本地已完整下载 5 个流（`gracia-local/stream/`，2.5GB，含 chunks）；
+   - 本地已完整下载 5 个流（`runtime/gracia/stream/`，2.5GB，含 chunks）；
    - chunk 内没有 `ply/gzip/zstd/lz4/SPZ/SOG/ksplat` 等标准签名（逐字节扫描）；
    - WASM 无 CPU 解码导出（仅 `_main/_malloc/emwgpu*`），属性只在 **GPU 缓冲**里以
      **u16 量化 + 分页/环形缓冲** 存在，量化解压依赖原厂 per-chunk 表（在 WASM/私有头内）。

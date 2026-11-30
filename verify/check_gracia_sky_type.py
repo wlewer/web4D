@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML = (ROOT / "gracia-local/index.html").read_text(encoding="utf-8")
+HTML = (ROOT / "runtime/gracia/index.html").read_text(encoding="utf-8")
 
 results: list[tuple[str, bool, str]] = []
 

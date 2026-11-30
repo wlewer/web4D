@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
     await page.waitForTimeout(26000);
     await page.evaluate(() => { const s=document.getElementById('timeSlider'); if(s){ s.value='0.4'; s.dispatchEvent(new Event('input',{bubbles:true})); } });
     await page.waitForTimeout(3000);
-    await page.screenshot({ path: `4dgs-viewer/public/models/visionary/${name}.png` });
+    await page.screenshot({ path: `engine/public/models/visionary/${name}.png` });
     console.log('poster', name);
     await page.close();
   }

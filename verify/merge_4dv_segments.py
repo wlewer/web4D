@@ -31,7 +31,7 @@ def _vertex_count(path: str) -> int:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--glob", required=True, help="如 '4dv-local/4dgs/demo/rocket/80w+sh3/*.c.ply'")
+    ap.add_argument("--glob", required=True, help="如 'runtime/4dv/4dgs/demo/rocket/80w+sh3/*.c.ply'")
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-points", type=int, default=0, help=">0 时最终均匀采样到该点数")
     ap.add_argument("--time-option", default="",

@@ -3,7 +3,7 @@
 > 结论先行：**4DV.ai 的模型与采集数据未开源，但它的渲染范式在开源社区是完整的**。
 > 我们已在 web4D 项目里把开源渲染引擎 **Visionary** 本地跑通：WebGPU + ONNX Runtime，
 > 免训练、免 NVIDIA 独显，浏览器里可同时拖拽「时间轴」与「视角轴」看到 4D 高斯。
-> 入口：`4dgs-viewer/`，`npm run dev` → http://127.0.0.1:3001/
+> 入口：`engine/`，`npm run dev` → http://127.0.0.1:3001/
 
 ---
 
@@ -87,11 +87,11 @@ InfiniteStudio (SIGGRAPH 2025 RTL)    实时采集→重建→分发全链路，
 
 | 项 | 位置 |
 |---|---|
-| 独立渲染器（中文 UI，时间轴 + 播放 + 自由视角 + 资产信息） | `4dgs-viewer/` |
-| Visionary 渲染核心副本（Apache-2.0） | `4dgs-viewer/src/`（除 `web4d-boot.ts`） |
-| 4DGS ONNX 资产（免训练，24,000 基元，10.25 MB） | `4dgs-viewer/public/models/web4d-4dgs.onnx` |
-| 资产生成器（纯 `onnx` Python 包，无需 PyTorch/GPU） | `4dgs-viewer/tools/make_4dgs_onnx.py` |
-| 运行说明与踩坑清单 | `4dgs-viewer/README.md` |
+| 独立渲染器（中文 UI，时间轴 + 播放 + 自由视角 + 资产信息） | `engine/` |
+| Visionary 渲染核心副本（Apache-2.0） | `engine/src/`（除 `web4d-boot.ts`） |
+| 4DGS ONNX 资产（免训练，24,000 基元，10.25 MB） | `engine/public/models/web4d-4dgs.onnx` |
+| 资产生成器（纯 `onnx` Python 包，无需 PyTorch/GPU） | `engine/tools/make_4dgs_onnx.py` |
+| 运行说明与踩坑清单 | `engine/README.md` |
 | 浏览器实测截图 | `verify/4dgs-cam-*.png`、`verify/viewer-v1-*.png` |
 
 ### 渲染契约（Visionary 的 Gaussian Generator）
@@ -164,4 +164,4 @@ python onnx_template.py --ply path/to/point_cloud.ply --out gaussians4d.onnx
 - Visionary: https://github.com/Visionary-Laboratory/visionary · https://arxiv.org/abs/2512.08478 · https://visionary.openxlab.org.cn/
 - 4DGaussians: https://github.com/hustvl/4DGaussians
 - 4DV.ai 技术拆解：https://ruoqijin.com/blog/how-4dv-ai-works
-- 本地台账：`vendors/SOURCES.md`、`4dgs-viewer/README.md`
+- 本地台账：`vendors/SOURCES.md`、`engine/README.md`

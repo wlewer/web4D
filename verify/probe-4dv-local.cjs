@@ -41,13 +41,13 @@ const OUT = 'D:/HBuilderProjects/web4D/verify';
   } catch (e) { console.log('[warn] no canvas in 60s'); }
 
   await page.waitForTimeout(18000);
-  await page.screenshot({ path: `${OUT}/4dv-local-t0.png` });
+  await page.screenshot({ path: `${OUT}/runtime/4dv-t0.png` });
   console.log('[step] screenshot t0');
 
   // 尝试点击/键盘推进播放
   await page.mouse.click(720, 450);
   await page.waitForTimeout(6000);
-  await page.screenshot({ path: `${OUT}/4dv-local-t6.png` });
+  await page.screenshot({ path: `${OUT}/runtime/4dv-t6.png` });
 
   const state = await page.evaluate(() => ({
     title: document.title,
@@ -63,7 +63,7 @@ const OUT = 'D:/HBuilderProjects/web4D/verify';
   const wasm = reqs.filter(r => r.url.includes('.wasm'));
   const decodeLogs = logs.filter(l => /updateTexture|temporalTree|updateDataCycle|loadTimeline/.test(l));
 
-  fs.writeFileSync(`${OUT}/4dv-local-network.json`,
+  fs.writeFileSync(`${OUT}/runtime/4dv-network.json`,
     JSON.stringify({ state, reqs, logs, external, ply, wasm, decodeLogs }, null, 2));
 
   console.log('=== STATE ===\n' + JSON.stringify(state, null, 2));

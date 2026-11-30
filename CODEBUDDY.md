@@ -103,48 +103,48 @@ web4D/
 - 已落地：项目删除级联清理资产、任务、GenerationRun 与磁盘 uploads/outputs；新增根 `README.md` 快速启动与验证说明。
 
 ### 2026-11-15 · v0.5.0 本地 4DGS 渲染引擎（免训练 · 免独显）
-- 已落地：`4dgs-viewer/` 独立渲染器——基于开源 **Visionary**（上海 AI Lab 等，Apache-2.0）的 **WebGPU + ONNX Runtime Web** 高斯泼溅引擎；`npm install && npm run dev` → http://127.0.0.1:3001/。中文 UI：时间轴滑杆 / 播放暂停 / 速度 / 重置视角 / 资产信息 / 自有 .onnx 加载。
+- 已落地：`engine/` 独立渲染器——基于开源 **Visionary**（上海 AI Lab 等，Apache-2.0）的 **WebGPU + ONNX Runtime Web** 高斯泼溅引擎；`npm install && npm run dev` → http://127.0.0.1:3001/。中文 UI：时间轴滑杆 / 播放暂停 / 速度 / 重置视角 / 资产信息 / 自有 .onnx 加载。
 - 已落地：4DGS 资产契约（Gaussian Generator）——`time[1]` → `gaussian_f16[N,10]` + `color_sh[N,48]` + `num_points[1]`，输出直写 GPUBuffer 不回读 CPU，WebGPU 端并行排序 + Splatting；**视角由相机矩阵决定、时间由 ONNX 推理决定**，符合本项目「渲染源抽象」约定。
-- 已落地：免训练 4DGS ONNX 资产——`4dgs-viewer/tools/make_4dgs_onnx.py` 用纯 `onnx` 构图 `pos(t)=BASE+AMP_S·sin(2πt)+AMP_C·cos(2πt)`，24,000 个时空高斯基元、10.25 MB；**这是为验证引擎构造的程序化资产，不是视频重建的真实场景**，替换 .onnx 即可换真实模型。
+- 已落地：免训练 4DGS ONNX 资产——`engine/tools/make_4dgs_onnx.py` 用纯 `onnx` 构图 `pos(t)=BASE+AMP_S·sin(2πt)+AMP_C·cos(2πt)`，24,000 个时空高斯基元、10.25 MB；**这是为验证引擎构造的程序化资产，不是视频重建的真实场景**，替换 .onnx 即可换真实模型。
 - 已落地：`frontend/src/pages/Player.tsx` 增加「4DGS 渲染器 ↗」入口；`docs/4DGS渲染引擎与4DV.ai原理-v1.0.md` 记录 4DV.ai = FreeTimeGS 技术链路、开源替代清单与落地验证。
-- 关键坑（详见 `4dgs-viewer/README.md`）：ORT 与 App 各建 GPUDevice 触发 `adapter is consumed` → `index.html` 注入 `GPUAdapter.prototype.requestDevice` 缓存 shim，零改 vendor 源码；ORT wasm 由 postinstall 复制到 `src/ort/`；原仓库 `vitest@4` peer 冲突用精简 package.json 规避；Git Bash 会把 `/models/...` 参数转成本地路径，须传完整 http URL；高斯尺度过大导致糊屏、App 异步 bbox 定位导致相机贴脸，均已修。
+- 关键坑（详见 `engine/README.md`）：ORT 与 App 各建 GPUDevice 触发 `adapter is consumed` → `index.html` 注入 `GPUAdapter.prototype.requestDevice` 缓存 shim，零改 vendor 源码；ORT wasm 由 postinstall 复制到 `src/ort/`；原仓库 `vitest@4` peer 冲突用精简 package.json 规避；Git Bash 会把 `/models/...` 参数转成本地路径，须传完整 http URL；高斯尺度过大导致糊屏、App 异步 bbox 定位导致相机贴脸，均已修。
 - 本机实测：Chrome 157 + Intel Iris Xe 核显（无 NVIDIA 独显），`shader-f16` 支持，24,000 基元 **51–60 FPS**；t=0/0.25/0.5 结构明显旋转，拖拽视角得到不同投影，手动定格 t=0.500 生效。截图 `verify/4dgs-cam-*.png`、`verify/viewer-v1-*.png`。
 - 尚未验证：真实 4DGS 预训练 ONNX 资产（官方示例在 Google Drive，国内直连 502）、4DGS 训练产物导出、空间化音频。
 - 台账：新增 `gs-viewer-4dgs` 模块（v0.1.0 / v0.1.1 两条版本痕迹）。
 
 ### 2026-11-15 · v0.6.0 真实 4DGS 资产本地化（4DV.ai + Gracia）
-- 已落地：`4dv-local/`（:3002）——官方 viewer 前端 + 5 个 WASM + rocket(34s/7 段) / wedding(8s/2 段) 真实压缩 PLY 资产，191 MiB，**完全本地**。入口 `/viewer/rocket`、`/viewer/wedding`，需点 `Interact` 进入 3D 模式。
-- 已落地：`gracia-local/`（:3003）——官方 PlayCanvas SDK + Fashion 红裙人物 `.mint`（header + 16 chunks，25s），186 MiB，本地复刻 `/header` `/chunks` 流协议，**外部请求 = 0**。
+- 已落地：`runtime/4dv/`（:3002）——官方 viewer 前端 + 5 个 WASM + rocket(34s/7 段) / wedding(8s/2 段) 真实压缩 PLY 资产，191 MiB，**完全本地**。入口 `/viewer/rocket`、`/viewer/wedding`，需点 `Interact` 进入 3D 模式。
+- 已落地：`runtime/gracia/`（:3003）——官方 PlayCanvas SDK + Fashion 红裙人物 `.mint`（header + 16 chunks，25s），186 MiB，本地复刻 `/header` `/chunks` 流协议，**外部请求 = 0**。
 - 关键技术结论（运行时取证）：4DV 的 4D 不是浏览器跑 MLP，而是 `.c.ply` 里每 splat 六个 uint32（`packed_position/rotation/scale/color/**motion**/**time**`）+ `element chunk` 包围盒；5 秒一个时间窗由 `temporalTree_bg.wasm` 索引、`gsplatSorter_bg.wasm` 排序、PlayCanvas WebGPU 光栅化。Gracia 是 `header(base64 25928B) + 16×11MB chunks` 的私有流，SDK 另有 `openStatic()` / `local://` 支持本地整文件。
 - 已落地：`frontend/src/pages/Player.tsx` 增「4DV 真 4DGS ↗」「Gracia 人物 4DGS ↗」两个纯 UI 入口（零逻辑改动）；`docs/真实4DGS资产本地化-4DV与Gracia-v1.0.md` 记录原理、格式、协议、合规边界、P0/P1/P2 与含阴性对照的验收判据。
 - 实测：Chrome 157 + Intel Iris Xe 核显；4DV 拖拽后塔架/新人视角明显改变且 `videos: []`（排除 2D 预览），日志含 `updateTexture.motion` / `temporalTree.build window=25`；Gracia `0:14→0:20/0:25`、16 分片全 200、`EXTERNAL (0)` / `404 (0)`。截图 `verify/4dv-*.png`、`verify/gracia-offline-*.png`。
 - 边界：**这是「镜像原厂播放器 + 演示资产」，不是把引擎搬进项目**；下一步 P1 需解析 `packed_*` 接入自有渲染源。资产版权归 4DV.ai / Gracia，仅本机技术验证，`.gitignore` 已排除，不得商用或提交公开仓库。
-- 台账：新增 `4dv-local-mirror`、`gracia-local-mirror` 两个模块（各 v0.1.0）。
+- 台账：新增 `runtime/4dv-mirror`、`runtime/gracia-mirror` 两个模块（各 v0.1.0）。
 
 ### 2026-11-15 · v0.7.0 真实 4DGS 解码 + 跨引擎转码（通宵迭代）
 - **格式全解**：4DV `.c.ply` 每 256 splat 一个 28-float chunk AABB；6 个 packed uint32 位布局全部确定（`unpack111011` 11/10/11、`unpack8888`、smallest-three 四元数、`packed_time bits[11:21]=muT / [21:32]=log-σT`）。依据 `viewer/js/Be5bLcal.js @1935081` 原厂 WGSL 原文（抽取到 `verify/4dv-wgsl-extract.txt`）。
 - **真值校准**：`verify/probe-4dv-truth.cjs` 用 Playwright `page.route` 注入 hook 到 blob worker（不改磁盘文件），抓原厂 WASM 解码后 6 个数组；`verify/verify_decode_truth.py` 8 字段 median_rel_err ≤ 2.1e-4，**10/10 ALL GREEN**，含 2 条阴性对照（位段错位 0.34175、muT 位移改回 12 → 0.51407）。
-- **自有引擎出画面**：`decode_4dv_ply.py → .npz → make_real4dgs_onnx.py → 4dgs-viewer`；120,000 点 / **59–60 FPS** / 双人主体（肤色·白纱·头纱）可辨 / 零外部请求。四轮看图修复：SH DC 反算、过滤 cov>2.81 大 splat、IQR×4 主体聚焦、`Clip(dt,±0.2)` 防飞散。
-- **UI**：`4dgs-viewer` 增资产下拉三选一（程序化 / 真实观赏版 / 真实严格版）+ `?model=` 参数；`Player.tsx` 增「真实 4DGS ↗」纯 UI 入口。
+- **自有引擎出画面**：`decode_4dv_ply.py → .npz → make_real4dgs_onnx.py → engine`；120,000 点 / **59–60 FPS** / 双人主体（肤色·白纱·头纱）可辨 / 零外部请求。四轮看图修复：SH DC 反算、过滤 cov>2.81 大 splat、IQR×4 主体聚焦、`Clip(dt,±0.2)` 防飞散。
+- **UI**：`engine` 增资产下拉三选一（程序化 / 真实观赏版 / 真实严格版）+ `?model=` 参数；`Player.tsx` 增「真实 4DGS ↗」纯 UI 入口。
 - **审计**：能力矩阵见 `docs/4DGS真实资产转码与能力矩阵-v2.0.md` §1；发现并修掉 `probe-final-clean.cjs` 里 4DV `click:false` 的**假绿**（只测了 2D 预览层）；确认 `Player.tsx:11-14,585-603` 仍只是 `<a>` 链接、**未注册成渲染源**（P0，触碰核心路径，需独立 PR 回归）。
-- 台账：新增 `real4dgs-transcoder`（v0.1.0 / v0.1.1）。合规：真实资产版权归 4DV.ai，仅本机验证，`4dgs-viewer/.gitignore` 已排除 `real4dgs-*.onnx`。
+- 台账：新增 `real4dgs-transcoder`（v0.1.0 / v0.1.1）。合规：真实资产版权归 4DV.ai，仅本机验证，`engine/.gitignore` 已排除 `real4dgs-*.onnx`。
 
 ### 2026-11-15 · v0.8.0 4DGS 正式接线为 Player 渲染源（P0 关闭）
 - **v0.7.0 唯一遗留 P0 已关闭**：`Player.tsx` 四个 4DGS 入口原先只是 `<a target="_blank">`，主画布始终只由 `MATRIX_URLS` 驱动。本轮建立 `RENDER_SOURCES` 注册表（`:22`），新增 `gs` 模式；按钮由注册表生成，主画布切到内嵌 iframe（`:822-830`），**不再新开标签页**。
 - **双轴统一**：宿主时间轴 `GS_LOOP=4` 与渲染器 `CYCLE_SECONDS=4` 对齐，每帧 `postMessage` 下发归一化 `t` 与环视角 `view`（`:405-432`）；宿主 2.0s → iframe `t=0.500`，`view=0.25` → 相机 `[0,1.2,4.2]→[4.2,1.2,0.001]`（精确 90°）。`activeMode`（`:92`）让 JSX 与渲染循环共用同一个回落值，避免「按钮没了但画布还隐藏」的半接线。
-- **渲染器宿主桥接**：`4dgs-viewer/src/web4d-boot.ts` 增 `?embed=1` 模式，隐藏自身 UI、禁用本地时钟，处理 `frame / resetView / ping` 并回 `ready / error`；`index.html` 加 `body.embed` 样式。视角直接写 `cam.positionV`（避免每帧日志刷屏），宿主视角不变时不接管相机，保留 iframe 内原生 6DoF 拖拽。独立窗口模式零改动。
+- **渲染器宿主桥接**：`engine/src/web4d-boot.ts` 增 `?embed=1` 模式，隐藏自身 UI、禁用本地时钟，处理 `frame / resetView / ping` 并回 `ready / error`；`index.html` 加 `body.embed` 样式。视角直接写 `cam.positionV`（避免每帧日志刷屏），宿主视角不变时不接管相机，保留 iframe 内原生 6DoF 拖拽。独立窗口模式零改动。
 - **揪出 3 个假绿/假红**：① `ping` 在 ONNX 加载途中误报 `ready` → 加 `viewerReady` 闸门，只有模型加载完成才回 ready；② 探针直接写 `el.value` 未更新 React 受控 input 的 value tracker，`onChange` 根本没触发 → 改原型 setter；③ 相机位移被误判为视角驱动，实际来自模型加载完的 `applyCamera` → 基线改为加载完成后取，判据升级为必须绕到 90°。另修假红：`gl.readPixels` 恒 0（Three.js 未开 `preserveDrawingBuffer`），改截屏取真实像素。
 - **验收**：`verify/probe-player-gs.cjs` 9/9 全绿（四种源齐全 / 无新标签页 / iframe 嵌主画布 / 无提前 ready / 120000 点真渲染 / 时间驱动 / 视角驱动 / 自动环绕 `0.25→0.42` / 新增 console error·404·外部请求全 0）。截图 `verify/player-gs-*.png` 已逐张看图确认双人白纱主体及 90° 侧面。**阴性对照**：临时注释注册表 gs 项 → 按钮消失、iframe 不挂载、画布 `visible`、`litRatio=0.9997` 且其余三源无回归；恢复 gs 项后该探针变红（退出码 1）。
-- **回归**：`frontend npm run build`、`4dgs-viewer vite build`、`py_compile modules.py`、`node --check ×4`、四播放器清洁度 `consoleErrors=0 404=0`、embed 独立冒烟全通过。
+- **回归**：`frontend npm run build`、`engine vite build`、`py_compile modules.py`、`node --check ×4`、四播放器清洁度 `consoleErrors=0 404=0`、embed 独立冒烟全通过。
 - **新发现（非本轮引入，列 P2）**：主前端仍请求 `fonts.googleapis.com / fonts.gstatic.com` 的 Poppins 字体，不满足完全离线；`:8000` 上是另一项目后端，本前端 `/api/v1/projects` 与 `/api/v1/generation/tasks` 返回 404（播放器有 catch 兜底，不影响渲染）。
-- 交付：`docs/4DGS渲染源接线与宿主桥接-v2.1.md`（能力矩阵 / 协议 / 假绿复盘 / 9 项判据 / 阴性对照 / 复现命令）、v2.0 文档 P0 标记关闭、`4dgs-viewer/README.md` 增内嵌模式节、台账新增 `gs-render-source`、`start-4dgs.bat` 增主播放器提示。改动前三个核心文件备份在 `verify/*.pre-*.bak`（本项目当前无 git 仓库）。
+- 交付：`docs/4DGS渲染源接线与宿主桥接-v2.1.md`（能力矩阵 / 协议 / 假绿复盘 / 9 项判据 / 阴性对照 / 复现命令）、v2.0 文档 P0 标记关闭、`engine/README.md` 增内嵌模式节、台账新增 `gs-render-source`、`start-4dgs.bat` 增主播放器提示。改动前三个核心文件备份在 `verify/*.pre-*.bak`（本项目当前无 git 仓库）。
 
 后续深化：真实 GPU 主机联调 4DAnyone、Depth Anything/MiDaS CPU 深度视差增强、RBAC(二期)、帧/视频按需预取与 LRU、Playwright 视觉验证。
 
 ### 2026-11-15 · v0.8.1 三真实采集资产内嵌主画布（「两者都要」）
 - **反转 v0.8.0 决策**：v0.8.0 把 4DV/Gracia 标为「故意不注册、只留独立窗口」。用户复核选择**「两者都要**」——保留自研引擎作技术演示，同时把三个真实采集资产（4DV 火箭 / 4DV 婚礼 / Gracia 时装）接进 Player 主画布直接呈现真实效果。
 - **接线**：`RENDER_SOURCES` 扩到 7 种，新增 `dv-rocket / dv-wedding / gracia-fashion`，均 `kind:"embed"` + `embedUrl` 指向本地镜像 `:3002 / :3003`；`isVendorEmbed = kind==='embed' && mode!=='gs'` → rAF 顶部 `return` 跳过宿主绘制与双轴下发、双轴控件条件隐藏、`mountRef` 画布 `invisible`、主画布加原厂 `iframe`（宿主只挂不绘制、不接管时间/视角轴）。自研 `gs` 仍走 `postMessage` 双向协议（区别于三原厂源）。
-- **真实效果保证**：4DV 默认显示 2D 预览层，`4dv-local/serve.cjs` 在 `?autostart=1` 时于 `</head>` 注入 `AUTO_SCRIPT` 轮询自动点击 `Interact` 进入真 3DGS（绕开预览层，不改原厂文件）；已实测火箭 ~7s 进入 3DGS 模式（splat 场景 + 轨道拖拽）。
+- **真实效果保证**：4DV 默认显示 2D 预览层，`runtime/4dv/serve.cjs` 在 `?autostart=1` 时于 `</head>` 注入 `AUTO_SCRIPT` 轮询自动点击 `Interact` 进入真 3DGS（绕开预览层，不改原厂文件）；已实测火箭 ~7s 进入 3DGS 模式（splat 场景 + 轨道拖拽）。
 - **自研引擎定位**：标题标注「4DV 婚礼转码实验，画质弱于原厂」，明确为实验性技术演示，不与真实资产混淆。
 - **验收**：`verify/probe-player-vendor.cjs` 四源按钮齐全 + iframe 挂载 + `externalRequests=0`（全本地）；阴性对照 `verify/probe-negative-control.cjs` 移除 `dv-rocket` → 按钮与 iframe 同时消失（`NEGATIVE_PASS=true`），恢复后转红（`ROCKET_BUTTON_PRESENT=true`）；`verify/probe-autostart-rocket.cjs` 确认 `autostart` 命中并进入 3DGS。截图 `verify/player-vendor-*.png`、`autostart-rocket.png` 已逐张看图确认三真实源进主画布。
 - **交付**：`docs/4DGS渲染源接线与宿主桥接-v2.1.md` 升 v2.2（结论反转 / 能力矩阵 / §2.4 内嵌机制 / §5.4 验收 + 阴性对照）、台账 `gs-render-source` 增 v0.1.1、`start-4dgs.bat` 更新主画面板提示。
@@ -170,20 +170,20 @@ web4D/
 - **播放器页重构**：删除 `h1 4D 播放器` 与大段说明（用户红框划掉），**渲染源页签置顶**；工具条统一 `h-8/text-xs` 单行（窄屏才换行）；播放器面板 `flex-1 min-h-0` 吃满剩余高度（1156×781，原 60vh=540）；双轴控制条从工具条移到面板底部独立一行，不再和被拖拽。
 - **画布不变形**：`Player.tsx` 的 2D 绘制缓冲从固定 `720×720` 改为跟随容器宽高比（`DW = 720×w/h`，上限 1600），几何以短边 `R` 为基准；视频/帧序列改用 `blitCover()` 保宽高比居中裁切。修前球是椭圆、面板越宽越扁。另加 `ResizeObserver` 监听画布容器 —— 折叠侧栏**不触发** `window.resize`，否则 WebGL canvas 保留旧宽度被拉伸。
 - **倒立真因（数据没错，引擎多转 180°）**：`vendors/Visionary/src/app/GaussianModel.ts:179-188` 对模型恒乘 `diag(1,-1,-1)`（OpenCV 系修正），而 4DV 资产是 Y-up（`settings.json` 相机 `position[0,40,120]→target[0,40,0]` 同高平视）。四步证据：① 离线 Y-up 投影正立（`rocket-engine-cam.png`）② `sim-coord-system.cjs` 数值复刻证明 `VIEWPORT_Y_FLIP` 不能删（删了更倒）③ 代入 `diag(1,-1,-1)` 塔顶 `ndc.y` 翻负 ④ `--model-opencv` 重渲与现场截图吻合（`rocket-model-opencv.png` 实锤）。
-- **修法**（不改 vendor 源码）：`4dgs-viewer/src/web4d-boot.ts` 的 `FIX_TABLE` + `fixModel()`。GaussianModel 路径每帧 `syncTransformToGPU()` 会用 TRS 重算并覆盖 `pc.transform`，故只能改 `rotation`（`D × RotX(π) = I`）；低层 PointCloud 路径直接 `setModelTransform`。`?fix=auto|none|flipY|flipZ` 现场对比，宿主 `:5180/player?fix=` 透传内嵌引擎，面板加「坐标校正」下拉。
+- **修法**（不改 vendor 源码）：`engine/src/web4d-boot.ts` 的 `FIX_TABLE` + `fixModel()`。GaussianModel 路径每帧 `syncTransformToGPU()` 会用 TRS 重算并覆盖 `pc.transform`，故只能改 `rotation`（`D × RotX(π) = I`）；低层 PointCloud 路径直接 `setModelTransform`。`?fix=auto|none|flipY|flipZ` 现场对比，宿主 `:5180/player?fix=` 透传内嵌引擎，面板加「坐标校正」下拉。
 - **关于骨骼动画库（用户提问）**：4DGS 是显式高斯基元，无网格拓扑/骨骼/蒙皮权重，three.js `SkinnedMesh`、Mixamo、GLB 骨骼**不能直接驱动**；动态语义来自 FreeTimeGS 的逐点运动 `pos0+motion·(t−muT)` + 时间门控，属「体积视频」，与骨骼动画正交。骨骼驱动高斯（GaussianAvatars/Animatable Gaussians/SuGaR）是研究级方案（需 SMPL-X 拟合 + 多视角），不在当前迭代范围。rocket 资产的"动"本就来自原厂 34s **相机动画**（`cameraAnim` 样条 `[-251,40,48]→[0,40,270]→[0,40,260]→[250,40,48]`），复刻样条是下一步 P1（现为匀速绕 Y）。
-- **交付**：`frontend/src/layout/AppLayout.tsx`、`frontend/src/pages/Player.tsx`、`4dgs-viewer/src/web4d-boot.ts`、`4dgs-viewer/index.html`、`verify/render_onnx_preview.py`（`--model-opencv`）、`verify/sim-coord-system.cjs`、`verify/probe-player-layout.cjs`、文档 §11 v2.5 + 研究格式 §6.5。桌面 GPU 视觉确认仍待用户。
+- **交付**：`frontend/src/layout/AppLayout.tsx`、`frontend/src/pages/Player.tsx`、`engine/src/web4d-boot.ts`、`engine/index.html`、`verify/render_onnx_preview.py`（`--model-opencv`）、`verify/sim-coord-system.cjs`、`verify/probe-player-layout.cjs`、文档 §11 v2.5 + 研究格式 §6.5。桌面 GPU 视觉确认仍待用户。
 
 ### 2026-11-15 · v0.9.0 原生 4D GPU 求值 + 开源技术明细
 
 **战略判断（写入 docs/4DGS渲染器技术路线与标准方案-v1.0.md）**
 - 3DGS 有通用标准（`.ply`/`.spz` v4/`.sog`/`KHR_gaussian_splatting` 已 ratified）；**4DGS 没有**——"None yet. Proprietary containers."，MPEG 155 次会议刚征集动态测试素材（2026-10-15 截止），提案征集未启动。
-- 诊断出方向偏离点：`4dgs-viewer/src` 32,254 行里自研仅 436 行（1.4%），124/125 文件与 Visionary 逐字节相同；而我们**用 ONNX 解释器每帧重算 `pos(t)`**（`make_real4dgs_onnx.py` 把 3 行公式编成 Mul/Add/Exp 计算图）。数学对、执行引擎错。
+- 诊断出方向偏离点：`engine/src` 32,254 行里自研仅 436 行（1.4%），124/125 文件与 Visionary 逐字节相同；而我们**用 ONNX 解释器每帧重算 `pos(t)`**（`make_real4dgs_onnx.py` 把 3 行公式编成 Mul/Add/Exp 计算图）。数学对、执行引擎错。
 
 **开源明细（用户要求「开源明细号」）**
 - `vendors/NOTICE`：逐仓库列版本锚点/许可证/运行时是否引用，标红 **FreeTimeGS=AGPL-3.0（强传染）**、**4DGT=CC BY-NC（禁商用）**。
-- `4dgs-viewer/src/UPSTREAM.md`：上游 `76a2b93`、改动清单逐文件、升级流程、改动代价评估。
-- `4dgs-viewer/scripts/check-upstream.mjs`：一条命令同时报「上游落后多少 commit」「我们改了哪些文件」「AGPL/NC 红线自检」。注意 grep/diff 退出码 1 是有结果不是失败，`execSync` 要取 `e.stdout`。
+- `engine/src/UPSTREAM.md`：上游 `76a2b93`、改动清单逐文件、升级流程、改动代价评估。
+- `engine/scripts/check-upstream.mjs`：一条命令同时报「上游落后多少 commit」「我们改了哪些文件」「AGPL/NC 红线自检」。注意 grep/diff 退出码 1 是有结果不是失败，`execSync` 要取 `e.stdout`。
 
 **原生 4D 实现（本轮核心）**
 - `preprocess.wgsl`：`Time4D` struct + `gaussian_motion`(group1/binding5) + `uTime4D`(group3/binding2) + `eval_time4d()`；主 kernel 在 `read_gaussian_pos_opacity` 后应用 `pos0+motion*(t-muT)` 与 `w=exp(-0.5dt²/σT²)`。
@@ -250,14 +250,14 @@ web4D/
 
 **Gitee 仓库（https://gitee.com/kk357924266/web4D）**
 - 本地初始化 git → `git reset origin/master`（远端已有 Initial commit + Apache-2.0 LICENSE，保留历史）→ 提交 `742263f`。
-- **301 文件 / 3.7 MB**（原目录 4.3 GB）。边界：只提交源码/配置/文档/脚本；排除 `node_modules`、`dist`、`.venv`、所有 `*.onnx|npz|bin|ply|webm|mp4|wasm`、`vendors/*/`、`4dv-local/`、`gracia-local/`、`4D-Video-Demo/`、`verify` 截图与中间产物、`.workbuddy/`。
+- **301 文件 / 3.7 MB**（原目录 4.3 GB）。边界：只提交源码/配置/文档/脚本；排除 `node_modules`、`dist`、`.venv`、所有 `*.onnx|npz|bin|ply|webm|mp4|wasm`、`vendors/*/`、`runtime/4dv/`、`runtime/gracia/`、`4D-Video-Demo/`、`verify` 截图与中间产物、`.workbuddy/`。
 - README 重写：两条主线、快速启动、**从仓库重建资产的三条命令**、开源合规红线表、仓库结构、验证、已知限制。
 - push 失败：Gitee 存的 OAuth token 过期（403），需本地更新凭据后 `git push -u origin master`。
 
 ### 2026-11-15 · v0.9.3 `.4dgs` 容器规范 v0.1（P2 IR + P4 标准化）
 - **先回审 P1**（不允许跳过）：重跑 `check_native4d.py` 与 §11.2 同值（活跃点 75,925→63,399、位移 1.15）。同时修正一处判断错误——「按 `w(t)` 剔除」**已在 shader 完成**：`preprocess.wgsl:474` 在 `w<gate` 时 `return`，早于 `:625` 的 `atomicAdd(keys_size)`，故被剔除点不占排序/绘制槽位。P3 真正剩余的是「LOD 分级 + `CHNK` 时间分块」。
 - 已落地：`spec/4dgs-container-v0.1.md`——32 B 头（magic `"4DGS"` / vmaj vmin / flags / N / shDegree / posEnc / timeEnc / alignLog2 / t0 / duration / nSec / tocOff）+ 32 B×n TOC（fourcc / codec / raw / stored / offset u64 / crc32）+ 64 B 对齐 section。三条硬原则：**超集不新造**（3D 解码器忽略时间 section 得到 `t=μt` 的合法静态场）、**静态零损失**（f32 原样，不量化）、**时间通道=GPU 精度**（f16，可字节级重组 `motion.bin`）。
-- 已落地：`tools/4dgs/4dgs_ref.py`（Python 参考编解码器，`pack/unpack/motionbin/dump/verify`）+ `4dgs-viewer/src/io/4dgs_container.ts`（浏览器侧**独立** TS 解码器，自带 CRC32 表、`DecompressionStream` 解压、`toMotionBin()`）。
+- 已落地：`tools/4dgs/4dgs_ref.py`（Python 参考编解码器，`pack/unpack/motionbin/dump/verify`）+ `engine/src/io/4dgs_container.ts`（浏览器侧**独立** TS 解码器，自带 CRC32 表、`DecompressionStream` 解压、`toMotionBin()`）。
 - 已落地：`verify/check_4dgs_container.py` 13 项全绿——可重现（两次打包 sha256 同）、`POS0/COV6/OPAC` **逐位相同**、`SH0C` 最大误差 `4.88e-04`（f16 ulp 内）、容器 → `motion.bin` **逐字节相同**（4,800,000 B）、剥掉时间通道仍可读、**7 项阴性对照全拒绝**（CRC/截断/num_points+1/未知 fourcc/codec=2/flags 单向/三元组残缺）。
 - 已落地：`verify/check_4dgs_ts.mjs` 双实现对照——文件 sha256、TOC 全字段、`motion_bin` sha256、`pos0/opac/sh` 字节 sha256 全等；婚礼 400k 与火箭 800k 两个资产均通过。**只有一份实现时任何布局都能"跑通"，双实现对得上才算规范确定。**
 - 体积：婚礼 400k **19.25 MB vs ONNX 177.60 MB（9.2×）**；火箭 800k **33.46 MB vs 355.20 MB（10.6×）**，且火箭 `MOTN` 全零 → deflate 后 0.00 MB（验证「每 section 独立压缩、省 >5% 才压」策略有效）。
@@ -272,7 +272,7 @@ web4D/
 - 已落地：`verify/check_platform_import.py`——A 直映（POS0/OPAC 误差 0）、A′ **公式一致性**（容器公式 vs FreeTimeGS 文档公式，9 时刻×2 万点，`max|Δpos|=1.5e-3`）、A2 真实资产闭环（婚礼 400k `.4dgs→.ftgs.ply→.4dgs`：POS0/MOTN/MUT0/SGMT/SH0C **逐位相同**、Σ `1.7e-7`、motion.bin 逐字节）、C 序列拟合（motion 0.02%/μt 0.02%/σt 1.1%）、C2 帧数扫描、C3 真实资产采样律、D 四项阴性对照（帧序打乱 σt 367.8%／时长单位误用 μt 偏 1.495s／`time_units=seconds` 拒绝／opacity 二次 sigmoid Δ=0.237）。
 - **两条被数据推翻的估计**：① σt 可辨识需 **12 帧**（K=6→49%、K=8→14.4%、K=12→1.3%），`MIN_FRAMES_FOR_SIGMA` 由 6 改为 12，低于直接拒绝；② 序列拟合真限制是**采样密度**：真实婚礼 σT 中位 0.045s/时长 11s，K=16（帧间隔 0.688s）σt 误差 31.7%、motion 100%，K=256（0.043s）才降到 1.4% → **K ≳ 4×duration/σt**。「逐帧导出再压 4D」掉质量是采样没含信息，不是算法不行。
 - 规范补强：`spec/4dgs-container-v0.1.md` 新增 §5.2 **SH 列序**（通道块优先，与 3DGS PLY 逐列相同，可整块 memcpy；反例：系数优先会静默错色且无法被校验发现）、§7.1 **平台支持矩阵**（L0 直映／L1 拟合／L2 不支持，含 Gracia 明确 L2）、§7.2 `.ftgs.ply` 字段映射与两处刻意不照抄（`opacity_floor` 留渲染侧、`use_velocity=0` 写零而非省三元组）、§7.3 采样律、§7.4 可辨识性硬边界；§8 增判据 F/G/H 与阴性对照 E8–E11；§9 增「只读 README 字段表独立实现，未复制 AGPL 代码」；§10 增 Q8–Q10。
-- 回归：三套脚本全绿（容器 / 双实现 / 平台导入）+ `4dgs-viewer npx tsc --noEmit` 通过。
+- 回归：三套脚本全绿（容器 / 双实现 / 平台导入）+ `engine npx tsc --noEmit` 通过。
 - **未完成**：跨引擎读通 demo（把 `.ftgs.ply` 喂 FreeTimeGS 自带 `player/`，格式已对齐未跑）；`SPZ4` 自动生成（Q8）；import 自动校验采样律（Q9）；引擎直读 `.4dgs`（核心路径）；真机 GPU 三项；Gitee push（token 过期 403）。
 
 ### 2026-11-15 · v0.9.5 跨引擎读通（把判据的一端换成第三方）+ 发现 TSOG v1
@@ -286,7 +286,7 @@ web4D/
 - **它不推翻容器，而是改变定位**：TSOG 的属性图必须**无损 WebP(VP8L)**，但 `scales`/`sh0` 走 **codebook（≤256 级）**、`means` 16 位、`quats` 8 位/分量 → **必然有损**。故：**`.4dgs` 做母版（authoring/验收基准），TSOG v1 做分发（小、有生态）**，与 `.spz` 之于 glTF 同理。
 - **三个已记档的坑**：① opacity 三种表示并存（`OPAC` 线性 / `.ftgs.ply` logit / TSOG `A/255` 线性且**明文禁止 sigmoid**）；② TSOG quats 不是四分量（省略绝对值最大分量，A 通道 252..255 记省略下标，缺失由 `sqrt(1-Σkept²)` 还原）；③ TSOG 是 **Y-up**，导出时**不能套渲染侧 `FIX_TABLE`（`diag(1,-1,1)`）**——那是显示补偿，不是资产属性，混用会整体上下翻转。
 - 规范同步：`spec/4dgs-container-v0.1.md` 新增 §1 TSOG 行、**§6.4 `min_duration` 陷阱**、§7.1 矩阵 TSOG 行（L1 导出）、**§7.5 母版/分发两层关系**、§8.1 判据 I/I′/I″、§8.2 阴性对照 E12/E13、§8.3 复现命令、§9 TSOG 合规声明、§10 Q11–Q13。路线文档新增 §14。
-- 回归：容器验收 / 双实现 / 平台导入 / 跨引擎（婚礼+火箭+sigma 边界）四套全绿，`4dgs-viewer` `tsc --noEmit` 退出码 0。
+- 回归：容器验收 / 双实现 / 平台导入 / 跨引擎（婚礼+火箭+sigma 边界）四套全绿，`engine` `tsc --noEmit` 退出码 0。
 - 未完成：TSOG 导出器（条款已核对，Pillow `webp=True` 但需强制 VP8L；核心是 codebook 聚类 + quats 省略分量编码）；引擎直读 `.4dgs`/`.ftgs.ply`（需 `PointCloud` 外部属性缓冲入口，核心路径）；P3 LOD+`CHNK`；真机 GPU；Gitee push。
 
 ### 2026-11-15 · v0.9.6 TSOG v1 导出器（母版 → 分发，官方 CLI 做容器层判据）
@@ -307,7 +307,7 @@ web4D/
 ### 2026-11-15 · v0.9.7 插件化：把「能渲染」补成「别人用得起来」
 - **先把成熟度摆清**：容器/跨平台导入/TSOG 分发/原生 4D 求值都已有第三方或逐位判据（资产层，护城河在这里）；但**接入层是 0**——内嵌只是一个写死资产表的页面 + 3 条 postMessage。用户要的「作为插件融入其他系统」差的正是这一层，所以本轮只做这一层，不动渲染核心。
 - **改造前的 5 个硬伤（都带证据）**：H1 资产表硬编码 `web4d-boot.ts:14-64`；H2 协议只有 `frame/resetView/ping` 且无 requestId/无回执/无超时（旧 `:504-532`）；H3 `postMessage(...,'*')` 只校验 `e.source===window.parent`、不校验 origin（旧 `:471-474`）；H4 无能力协商；H5 无 dispose/进度/降级契约。
-- 已落地 `4dgs-viewer/src/embed/`：`protocol.ts`（协议单一真源，**零 import** 以便 Node 直接编译单测）、`bridge.ts`（播放器侧：origin 三道闸 + 版本 + 回执 + 事件 + 1Hz stats）、`host-sdk.ts`（`Web4DPlayer`：状态机 / Promise 化命令 + 超时 / 宿主时钟 / dispose）、`web4d-element.ts`（`<web4d-player>`：Shadow DOM + 内置控件 + 降级 slot，**基类惰性取**以免 SSR import 崩）、`index.ts` + `vite.sdk.config.ts` + `npm run build:sdk` → **34.9 KB 零依赖 ESM**。
+- 已落地 `engine/src/embed/`：`protocol.ts`（协议单一真源，**零 import** 以便 Node 直接编译单测）、`bridge.ts`（播放器侧：origin 三道闸 + 版本 + 回执 + 事件 + 1Hz stats）、`host-sdk.ts`（`Web4DPlayer`：状态机 / Promise 化命令 + 超时 / 宿主时钟 / dispose）、`web4d-element.ts`（`<web4d-player>`：Shadow DOM + 内置控件 + 降级 slot，**基类惰性取**以免 SSR import 崩）、`index.ts` + `vite.sdk.config.ts` + `npm run build:sdk` → **34.9 KB 零依赖 ESM**。
 - 协议三条硬决策：**D1 资产是构造参数不是运行时命令**（引擎 ONNX/pointCloud 生命周期不能热替换，切资产走整页重载，SDK 把它包成 `load()` 的 Promise）；**D2 `frame` 是状态覆盖不是事件**（幂等可丢、无 requestId、无 ack，否则 60fps = 60 次 ack 风暴）；**D4 版本精确相等**（宽容解析会把不兼容变成"能跑但卡"，最难查）。
 - **验收抓出 2 个 SDK 真 bug（都是"永远转圈且无报错"型）**：① `resolveConnect` 一进来就清 `connectWaiter`，capabilities 先到而 asset 还没来时 waiter 被永久丢弃 → `create()` 永不 resolve；② 握手超时按 `state` 判断，而播放器会先自发 `ready` 把 state 置成 ready → 「不回应 hello」的播放器让 `create()` 永不超时。修法：resolve 需 capabilities+ready **两件齐**；超时判据改成「有没有拿到 capabilities」，与 state 无关。
 - **兼容窗口**：老宿主（`frontend/src/pages/Player.tsx` v0.8.x）发的裸帧没有 `v` 字段，若直接判非法，老宿主表现是**画面卡住且无任何报错**。故 `validateHostCommand` 对「缺 v」按 v1 处理并 warn 一次（**v 存在但不等于 1 仍判 `E_VERSION`**，兼容 ≠ 放任）；同时给 `Player.tsx` 补 `v:1`。回归确认旧路径：`t 0.000→0.500`、camPos `[0,1.2,4.2]→[4.2,1.2,0]`、console error 0。
@@ -315,7 +315,7 @@ web4D/
 - 播放器侧改造：`web4d-boot.ts` 用 bridge 替换内联监听；新增 `resolveAsset()` 支持 `?asset=&motion=&duration=` **宿主注入**（`.duration` 缺失时 warn，因为 `t*duration` 换算错了画面上看不出来）；新增 `captureCanvas()`（rAF 内 `createImageBitmap`，**抽样检测空帧**，空则抛 `E_SNAPSHOT_BLANK` 而不是给一张透明图）；新增 `progress` 五阶段上报。
 - 验收：`verify/check_embed_protocol.mjs` **50/50**（字面量夹具钉死线上形状 + 10 条拒绝矩阵 + 回执义务表 + 数值口径 + 事件校验 + URL 构造 + 5 条阴性对照）；`verify/check_embed_runtime.mjs` **34/34**（真 iframe / 真 postMessage / 真 Shadow DOM；4 条故障模式替身 noack→E_TIMEOUT、v2→E_VERSION、nohello→E_TIMEOUT、nowebgpu→E_NO_WEBGPU；origin 白名单成对判据「0 条回包 vs 有回包」；真播放器 `?asset=` 注入在**真机 GPU** 上 ready 24000 点；元素 Shadow DOM 隔离用「宿主 18px / 内部 4px」客观断言）。
 - 判据踩坑：`frames().find(url.includes('embed-mock.html'))` 会命中**主 frame**（它的 query 里就含这个字符串），读到一堆 undefined 使判据恒假；阴性对照的载体页用了 `embed-mock.html` 自己当宿主，它启动就把 ready 发给自己的 parent（顶层页 parent 是自己）→ 凭空多一条 ready 使判据假红。两处都记进注释。
-- 文档：`docs/4DGS插件化与宿主嵌入-v1.0.md`（成熟度表 + 5 硬伤 + 四档选型 + 协议/时序/状态机 + 安全 + 性能 + **三层护城河** + P1/P2 清单 + 判据与阴性对照表 + 未验证项）；README 增「作为插件嵌入其它系统」与两条验收命令；`.gitignore` 增 `4dgs-viewer/dist-sdk/`。
+- 文档：`docs/4DGS插件化与宿主嵌入-v1.0.md`（成熟度表 + 5 硬伤 + 四档选型 + 协议/时序/状态机 + 安全 + 性能 + **三层护城河** + P1/P2 清单 + 判据与阴性对照表 + 未验证项）；README 增「作为插件嵌入其它系统」与两条验收命令；`.gitignore` 增 `engine/dist-sdk/`。
 - 未完成：`snapshot` 取到真图（只有"取不到要报错"这条路径验过）；同页多实例压测；`IntersectionObserver` 自动暂停；`poster`；资产托管 + 签名 URL 的 `GET /api/embed/{id}`；`shN`；引擎直读 `.4dgs`（需 `PointCloud` 外部属性缓冲入口，核心路径，独立 PR）；Gitee push（token 过期 403）。
 
 ### 2026-11-15 · v0.9.8 修 start-4dgs.bat 双击闪退（CRLF + 纯 ASCII 两条硬约束）
@@ -337,7 +337,7 @@ web4D/
 - `start-4dgs.bat` 退化成薄壳（纯 ASCII + CRLF 不变），逻辑搬走后 bat 层只剩"查 node / 转调启动器 / 异常 pause"。
 - **下拉全面换皮，零逻辑改动**：新增 `frontend/src/components/ui/Select.tsx` 包装原生 `<select>`，value/onChange/disabled/aria 全部透传。处理四个原生默认行为：系统箭头割裂（`appearance-none` + 自绘 chevron，focus 时旋转）、展开列表白底黑字（`[&>option]` 强制暗色）、长名称硬裁（`truncate` + `title`）。`appearance-none` 会**丢掉浏览器给的原生最小宽度**，占位文字被挤到只剩几个字 —— 补 `min-w-[8.5rem]`。
 - 工具条改成「数据源组 + 播放控制组」两个浅底容器，三个下拉加图标（文件夹/立方体/层叠）区分身份；播放按钮的 `⏸` emoji 换内联 SVG；复选框 `accent-primary` 着色；占位态靠 `data-empty` 属性弱化（纯展示标记，不碰状态）。
-- `4dgs-viewer/index.html` 的 select 同步换皮（粗野主义配色：方角、1px 边、focus 黄框、data URI 箭头）。**data URI 里的 `#` 必须写成 `%23`**，否则整条声明被当颜色值解析失败。顺带修了「▶ 播放」被倍速下拉挤成竖排两字（`white-space: nowrap` + 倍速下拉 `flex: none`）。
+- `engine/index.html` 的 select 同步换皮（粗野主义配色：方角、1px 边、focus 黄框、data URI 箭头）。**data URI 里的 `#` 必须写成 `%23`**，否则整条声明被当颜色值解析失败。顺带修了「▶ 播放」被倍速下拉挤成竖排两字（`white-space: nowrap` + 倍速下拉 `flex: none`）。
 - **修回一个静默回归**：`frontend/Player.tsx` 在 iframe `onLoad` 发 `{type:'ping'}` 探活，但协议 v1 重构时漏了这个类型 → bridge 回 `E_UNSUPPORTED`，宿主徽章一直显示「未连接：unknown type: ping」，**而画面完全正常**。补 `HostPing`（免回执，`ACK_REQUIRED.ping === false`），bridge 收到后若已就绪就补一条 ready。判据 `A9`/`A10` + `C1/C2` 的条数从 11/2 更新为 12/3。
 - 判据：`verify/check_bat_lint.py` 重写为**两层**（bat 外壳 8 项 + 启动器 9 项 + 8 条阴性对照，含"去掉 --clearScreen 必须变红""重新出现开窗写法必须被抓"）→ **25/25**；`check_embed_protocol.mjs` → **52/52**。
 - 诊断记录（不下结论）：`/player` 里 4DGS iframe 曾截图卡在「初始化 0%」，实测 iframe 内部 `statusLine` 已是「就绪 · 400000 个高斯基元」，只是截图撞上加载瞬间；`?model=hq&embed=1` 单独打开正常出画。iframe 挂载瞬间会刷一批 `postMessage ... recipient origin 5180` 警告（contentWindow 还是 about:blank，origin 继承宿主），**不是断链** —— 时间条从 6.6s→6.9s→9.9s 持续变化即证明宿主驱动生效。
@@ -357,7 +357,7 @@ web4D/
 - **两种模式**：`onnx`=每帧 ORT 推理（兼容最好）；`native4d`=ONNX 静态基准 + `motion.bin`（每点 3×u32），由 `preprocess.wgsl` compute 求值，不逐帧推理 —— **8G 共享 GPU 首选**。
 - 字段映射：`POS0 → pos(t)` 基准（按场景 bbox 归一化到引擎相机量级）、`COV6 × scale²`、`OPAC` 线性不透明度、`SH0C` 是 **SH 系数不是 RGB**（不做 `(rgb-0.5)/SH_C0` 反算）、`MOTN × scale`、`MUT0/SGMT` 秒不缩放、`SHAM` 可选振幅。
 - **三个必须踩对的坑**：① `SGMT<=0` 是容器「恒活跃」哨兵 —— ONNX 路径换 σ=span×100 使 w≈1，native4d 路径保留 0 由 WGSL `sigma_t<=0 → w=1` 处理；直接 `clip(σ,1e-3)` 会让这些点全灭。② degree>0 的 SH0C 是标准 3DGS PLY **通道块**布局，而引擎 `preprocess.wgsl` 默认 `SH_LAYOUT_CHANNEL_MAJOR=false`（系数优先），需 `sh0c_to_48()` 重排再补零到 48 列，直接零填充会把绿色高阶系数读成红色。③ `T_SPAN/T_START` 必须取 header.duration/start_time（v0.8.4 曾写死 4s 导致 8.5 倍速）。默认 `dt_clamp=0` 不钳位（v0.8.3 教训）。
-- **零改引擎接线**：`web4d-boot.ts` 已支持宿主注入 `?asset=<url>&motion=<url>&duration=<秒>`。产物放 `4dgs-viewer/public/models/` 即可：`?asset=/models/from-4dgs-demo.onnx&motion=/models/from-4dgs-demo.motion.bin&duration=5`（已放 1200 点示例，HTTP 200）。
+- **零改引擎接线**：`web4d-boot.ts` 已支持宿主注入 `?asset=<url>&motion=<url>&duration=<秒>`。产物放 `engine/public/models/` 即可：`?asset=/models/from-4dgs-demo.onnx&motion=/models/from-4dgs-demo.motion.bin&duration=5`（已放 1200 点示例，HTTP 200）。
 - 判据 `verify/check_4dgs_to_onnx.py` **34 PASS / 0 FAIL**：ORT 三时点无 NaN、pos 漂移 0.844、可见比例 0.457→0.565→0.463、恒活跃最小 w=0.99965；native4d 往返 7 字段误差 ≤1.7e-4 且 motion.bin 逐字节一致；deg=1/3 两种 SH 布局逆变换无损；静态 3DGS（无时间通道）也能转；`--n` 采样正确。**阴性对照**：恒活跃用 clip(σ,1e-3)、SH 直接零填充、恢复 `dt_clamp=0.2`、T_SPAN 写死 4s 全部变红。
 - 真实资产：`verify/out/wedding-rt.4dgs`（40 万点 / 11s）→ `--n 50000` → 22.2 MB ONNX，**纯 CPU 1.5s**；离线针孔预览 t=0/0.5 可见点 9165→8534，图 `verify/out/to_onnx_check/wedding-t0-gain1.png`（5 万点降采样 + 点绘制所以稀疏，非画质缺陷）。
 - 运行时边界：无头 Chromium `No WebGPU adapter found`，只裁决到接线层（静态 200 + `?asset=` 解析出「宿主注入 · from-4dgs-demo」），真 splat 需桌面 Chrome + WebGPU。
@@ -439,7 +439,7 @@ web4D/
 - ~~**S3 的当前硬阻塞（v0.9.16 复核实测）**：`:3001` 被 web3D 的 `node src/index.js` 占用、自研 viewer 没在跑。~~ **此结论已在 v0.9.17 回审时作废**：服务重启后 3001 由 viewer 接管（HTTP 200、示例 ONNX 200），用户桌面截图证明 WebGPU 真 splat 已跑通（FPS 59 / 12 万基元），P0-5 接线闭环。保留原文只为不倒改历史。
 
 ### 2026-11-15 · v0.9.17 用户实拍反馈：右侧面板整理 + 「效果不真实」溯源
-- 用户截图提两件事：右侧列表很乱、4DGS 效果不真实。两条都闭环，且**UI 部分严格只动 `4dgs-viewer/index.html` 的 HTML/CSS，零 JS 逻辑改动**。
+- 用户截图提两件事：右侧列表很乱、4DGS 效果不真实。两条都闭环，且**UI 部分严格只动 `engine/index.html` 的 HTML/CSS，零 JS 逻辑改动**。
 - **面板病根是「调试工具霸屏」不是样式不好看**：改前 `scrollHeight=1112 / clientHeight=816` 溢出 296px；「模型朝向·旋转工具」（v0.8.4 为修倒立加的一次性调试工具）独占 358px，把「资产信息」压到滚动区外，截图里只剩标题。用原生 `<details>` 把它和「加载自有资产」默认收起（358→37px、111→24px），「资产信息」前移改称「资产与数据源」并加静态三行说明，视角说明改 2 列网格、kv 左列 92→46px/字号 12→11px。**原生 details 是关键**：折叠时按钮仍在 DOM，JS 的 `el()` 绑定全部照常，不需要写一行交互代码。
 - 结果 `1112 → 730`（clientHeight 730，**零溢出**）；展开全部回到 1168 作阴性对照，证明不是裁内容。`verify/check_viewer_panel.cjs` **7/7**：21 个 id 全在、10 个旋转按钮一个不少、资产下拉首屏可见、说明条在位、展开后可见、0 pageerror。`?embed=1` 下 side-panel/top-bar/toggle 全 `display:none`、画布在 → **iframe 借壳未受影响**。`vite build` EXIT 0。
 - **首次 build 失败别误判成代码回归**：`esbuild ... Access is denied` 是 C 盘 `AppData\Local\Temp` 临时文件清理被拒；把 `TMP/TEMP` 指到 D 盘临时目录后同一次构建 EXIT 0。与 HTML/CSS 无关。
@@ -451,7 +451,7 @@ web4D/
 ### 2026-11-15 23:46 · 用户拍板：端口隔离红线
 - **web4D 绝不和 web3D 抢端口，两个项目各自独立。** 冲突时只改 web4D（让 web4D 迁移），永不要求 web3D 改端口、永不杀 web3D 进程。已同步写入 `.workbuddy/memory/MEMORY.md` §四「端口隔离红线」作为长期唯一真源。
 - 取证（23:46，PowerShell `Get-NetTCPConnection -State Listen`）：`:3001` vite viewer(PID 33256) / `:3002` 4dv serve.cjs(31704) / `:3003` gracia serve.cjs(12868) / `:5174` vite(18876) / `:5180` vite Player(32932) / `:8001` uvicorn(10112) **全部为 web4D 进程**；web3D 的 `:8000/:5173` 未监听 → **此刻无冲突**。历史重叠点只有 web3D 曾用 `node src/index.js` 占过 `:3001`。
-- 端口硬编码清单（迁移必须一起改 + 全量回归）：`4dgs-viewer/vite.config.ts:5`、`tools/dev-server.mjs:59/115/121/139`、`start-4dgs.bat`、`frontend/src/pages/Player.tsx` 的 gs iframe URL、`verify/*.cjs` 探针。`--strictPort` 保持开启，禁止 Vite 自动换端口落到别人段里。
+- 端口硬编码清单（迁移必须一起改 + 全量回归）：`engine/vite.config.ts:5`、`tools/dev-server.mjs:59/115/121/139`、`start-4dgs.bat`、`frontend/src/pages/Player.tsx` 的 gs iframe URL、`verify/*.cjs` 探针。`--strictPort` 保持开启，禁止 Vite 自动换端口落到别人段里。
 - **本轮未改任何端口**：当前桌面 Chrome 正在 `:3001` 跑真 WebGPU，贸然迁移会打断用户正在看的画面；「把 viewer 迁出 3001 段」作为独立变更待用户确认。
 
 ### 2026-11-15 · v0.9.18 独立 PR：HQ 画质归因（**否决 motion-clip**）
@@ -470,7 +470,7 @@ web4D/
 - **合规否决（与频率无关）**：`Fab ToS §1.8` 禁止 automated means / scripts / crawlers / **equivalent manual process** 的 scraping；§1.9a 禁 copy/decrypt/reassemble；§3.4 禁任何 ML/AI 训练用途；`robots.txt` 有 `ai-train=no`、`Disallow: /i/*`（坊间 Unofficial API 的 base）。**每小时 15 个只降低被发现概率，不改变违规定性**，后果 §3.9/§1.4 账号终止 + 侵权。本轮不写、不跑任何 Fab 抓取器，4 个 URL 只解析 1 个取证。
 - **截图认知纠偏**：红框缩略图左下角立方体 = Fab 官方**交互式 3D Viewer**（Sketchfab 团队下一代 viewer，WebGL 实时渲染 + Inspector），不是 JPEG 序列帧；「包含格式」是 `UE/3dsMax/Blender/fbx/gltf/glb/usdz/obj`，**无 gif/jpeg/mp4**；`Converted GLB` 是购买后才交付的下载资产。Epic 官方论坛 2024-12 明确「Fab 外部 embed 暂无路线图」。
 - **JPEG/GLB 融合边界**：① JPEG 当 PBR 贴图 ✅（ToyCar 内嵌 8 张即实证）；② 帧矩阵与 GLB 并列渲染源 ✅（Player 双轴时钟已具备）；③ JPEG 反推 GLB 几何 ❌（需 SfM/训练，P2 不做）。用户硬约束排除所有 iframe 外链，**Sketchfab embed 出局**。
-- **实际交付**：`4dgs-viewer/public/models/compliant/` 落地 4 个 Khronos 官方 CC0/CC-BY 动画 GLB + `ATTRIBUTION.json`（署名清单，Fox/CesiumMan 需 credit）。Fox 三 clip、CesiumMan walk、MorphCube morph、ToyCar 内嵌 8 贴图。ToyCar 首下载超时得 **2342912/5422412 残帧**，`curl -C -` 续传补齐；四文件 `magic=glTF/ver=2/declared==actual` 全通过。
+- **实际交付**：`engine/public/models/compliant/` 落地 4 个 Khronos 官方 CC0/CC-BY 动画 GLB + `ATTRIBUTION.json`（署名清单，Fox/CesiumMan 需 credit）。Fox 三 clip、CesiumMan walk、MorphCube morph、ToyCar 内嵌 8 贴图。ToyCar 首下载超时得 **2342912/5422412 残帧**，`curl -C -` 续传补齐；四文件 `magic=glTF/ver=2/declared==actual` 全通过。
 - **接线缺口（能力已备、未接线）**：`app.ts:342` 已把 `.glb` 归 `'model'`、`:201` 有 model 分支，但 `app.ts:319-323` 的 `load3DModel` 是 TODO 直接抛错；底层 `io/threejs_adapters.ts:109` 的 `GLTFLoaderAdapter`、`universal_loader.ts:87` 的 Three 路由、`fbx-model-wrapper.ts` 的 `FBXModelWrapper`（可包装任意 `Group+clips`、实现 `ITimelineTarget`）都已就绪。照抄 `managers/fbx-loader.ts:57-85` 即可；补线时需同步 `file-loader.ts:45`、`model-entry.ts` 的 `ModelType`、`index.html:305` 的 accept、`web4d-boot.ts:692` 的 formats，并让 `GLTFLoaderAdapter` 保留 `gltf.animations`（当前只 resolve `gltf.scene`，会丢动画 clip）。**本轮刻意不补**：触碰核心加载路径且无头无 WebGPU 无法验渲染，按「核心路径独立 PR 回归」留待后续。
 - **验收 6/6**（`verify/probe_local_glb.cjs` → `local-glb-report.json`）：本地资源全 200、字节数与磁盘一致、运行时 `externalHosts=[]`（零外网）、接线缺口静态取证、WebGPU 环境限制标注、拖 `.onnx` 阴性对照。首版 V4 运行时 FAIL 是 WebGPU 遮罩挡住 `App.init`，已改为静态源码取证 + 单列 V4b 标注环境限制，**不把环境局限伪装成产品结论**。
 - 零产品代码改动 / 零端口改动 / 未启停服务；`compliant/` 只是新增静态资产，不参与任何现有渲染路径。文档补 §7.6 与 §8 证据表/复现命令；`MEMORY.md` §三·补 记录合规红线；日志 `2026-11-16.md`；台账 `player-capability-audit` → v0.6.0。
@@ -479,7 +479,7 @@ web4D/
 
 - 用户给第 5 个 Fab 链接（`Carrot`：扫描食品道具、四级 LOD 799998→7950→3980→252 tris、Basecolor/AO/Roughness/Normal + Displacement/Cavity/Gloss/Specular、266.81MB zip），要求「不同类别的弄些资源，本地调用测试研发」。**只人工查看 1 页识别类别，未抓取任何 Fab 资源**（ToS 1.8 红线不变）。
 - **许可真源**：`Models/<name>/metadata.json → legal[].spdx`（`model-index.json` 只给标签、自动生成的 README 多半不给许可）。白名单仅 `CC0-1.0 / CC-BY-4.0`；**排除** `DamagedHelmet`（混含 CC-BY-NC-4.0 禁商用）、`BrainStem`（Poser-EULA）、`BoxTexturedNonPowerOfTwo`/`CompareTransmission`（LegalMark）。
-- **落地**：`4dgs-viewer/public/models/compliant/glb/` 新增 11 个官方 GLB（13432136 B）+ 上一轮 4 个 legacy GLB，合计 **15 个 GLB / 19462196 B ≈ 18.56MB**，覆盖 **12 类**、其中 7 项需署名；`gaussian/` 自建 `sample-8points.ply`(955B) / `.splat`(256B) + `SAMPLES.json`；`MANIFEST.json` 机器可读索引；`ATTRIBUTION.json` 改由 MANIFEST **自动生成**。
+- **落地**：`engine/public/models/compliant/glb/` 新增 11 个官方 GLB（13432136 B）+ 上一轮 4 个 legacy GLB，合计 **15 个 GLB / 19462196 B ≈ 18.56MB**，覆盖 **12 类**、其中 7 项需署名；`gaussian/` 自建 `sample-8points.ply`(955B) / `.splat`(256B) + `SAMPLES.json`；`MANIFEST.json` 机器可读索引；`ATTRIBUTION.json` 改由 MANIFEST **自动生成**。
 - **两条链路分清**：`.ply/.splat` 走 `file-loader.ts:106` 的**已接通**高斯链路（`loadGaussianUrl` / `defaultLoader.loadFile({isGaussian:true})`）；`.glb` 仍卡在 `app.ts:319-323` `load3DModel` TODO（§7.6 独立 PR，本轮刻意不碰核心加载路径）。小 PLY 955B 低于 `PLY_STREAM_MIN_BYTES`，走普通 `PLYLoader`。
 - **自建样本契约**（非猜格式）：`ply_loader.ts:255-294 / :326-337 / :183-212`（14 必需字段）、`universal_loader.ts:298-317`（is3dgsPlyFromHeader 8 关键字）、`splat_loader.ts:28 / :50-70`（32B/点，6×f32 + RGBA + quat）。阴性对照落 `verify/out/audit/gaussian-negative/`。
 - **下载器两个自身 bug（运行时取证抓到）**：① Windows CRLF 让 URL 尾部带 `\r`，13 个请求全 0 字节 → Python 显式 `newline='\n'`；② 一次性 `urlopen().read()` 在 ~18KB/s 慢链路下 90s 只收 802KB/8.1MB，超时后**已收字节全丢**，重试 12 次空转 9 分钟 → 改 **Range 256KB 分片 + `.part` 断点续传 + Content-Range 取总长**，5分38秒完成全量。与 ToyCar 残帧同源教训：文件存在 ≠ 资产完整。
@@ -512,9 +512,9 @@ web4D/
 ## v0.9.23 单入口端口治理（2026-11-16）：物理监听 6 → 2，浏览器只访问 5180
 
 - **用户拍板**：「统一调用的 5180 端口控制台界面，其他不要太多端口」「能用两个就不要超过，一个也可以」「避免 web3D 相互冲突导致开发受阻」。方案从「UI 只暴露 5180」升级为**物理端口 ≤2**，且冲突时只改 web4D。
-- **根因取证**：`netstat` 显示 `:3001` 被 web3D 的 `node src/index.js`（PID 6468）占用，而旧栈 `4dgs-viewer/vite.config.ts` 硬编码 3001 + `--strictPort` → 必然启动失败。这正是用户说的「相互冲突导致开发受阻」；**保留该进程不动**，新方案彻底不碰 3001。
+- **根因取证**：`netstat` 显示 `:3001` 被 web3D 的 `node src/index.js`（PID 6468）占用，而旧栈 `engine/vite.config.ts` 硬编码 3001 + `--strictPort` → 必然启动失败。这正是用户说的「相互冲突导致开发受阻」；**保留该进程不动**，新方案彻底不碰 3001。
 - **落地（唯一真源 `docs/单入口端口治理-v1.0.md`）**：`tools/dev-server.mjs` 的 `SERVICES` 收敛为 `8001` uvicorn + `5180` vite 两条，`ENTRY_URL` 唯一；`--web4d` 降级为兼容别名，不再另起 5174。新增 `frontend/vite/single-entry.ts`：在 5180 进程内用**子 Vite middlewareMode（base `/engine/`）**托管自研 viewer，用静态目录 + 响应层改写托管 `/dv`、`/gracia`；`frontend/src/lib/endpoints.ts` 是 URL 唯一真源（插件 / Player / AppLayout / Dashboard 共用），`frontend/src` 零硬编码裸端口。新增 `frontend/src/pages/ServiceMap.tsx`（`/services` 页，所有探测只打 5180 同源路径）。
-- **先 PoC 不猜**：`verify/poc_sub_vite.mjs` 证实宿主 Vite 5 能进程内编译 4dgs-viewer，且子 Vite 配 `base:'/engine/'` 后转换出的 TS import **自动带前缀**，无需改写 JS 内容。
+- **先 PoC 不猜**：`verify/poc_sub_vite.mjs` 证实宿主 Vite 5 能进程内编译 engine，且子 Vite 配 `base:'/engine/'` 后转换出的 TS import **自动带前缀**，无需改写 JS 内容。
 - **运行时取证抓到的真问题（静态 200 证明不了画面）**：① 4DV 配置 JSON 是**逗号分隔的 ply 列表**（`", /4dgs/..."` 逗号后带空格），只改首个路径会让第 2~N 个资源 404 → `prefixRootPaths` 前导字符集补逗号与空白；② Gracia `/api/v1/streaming/...` 根路径被宿主代理吞掉 → 加别名路由；③ 原厂镜像本来就缺 2 个动态 chunk（独立 3002 同样 404）→ 返回**合法空 classic script** 静默降级，不伪装成修好；④ 子 Vite `watch: null` 让磁盘已改而 5180 仍下发旧编译结果（静态全绿、运行时红）→ 恢复监听并 ignore 大模型目录；⑤ `@vite/client` 被返回空模块导致主渲染器缺 `injectQuery` → 回落到子 Vite public 中间件；⑥ 只放行两个 HTML 会让 embed 演示页 404、握手超时 → 扩展通用 HTML 托管 + public 回落；⑦ `embed-demo.html` 默认 `viewerUrl='/'` 把真播放器指到宿主控制台 → 改为按页面 URL 推导；⑧ 原厂**动态插入** PostHog `pd.4dv.ai` / Sentry 外链（静态读代码抓不到）→ 本地化并把零外链判据覆盖整个会话。
 - **「修了一半」补漏（本轮收尾新发现）**：`verify/check_bat_lint.py` 的 M2/M3 仍按旧栈假设「2 个 vite，`clears>=2`、`strict>=2`」，单入口后 23/25 变红，且它没进最终回归清单。改为「按 `args:[...VITE]` 实际声明数精确匹配」+ 新增 M9「只声明 5180 + 8001」，阴性对照 N6/N6b（去掉 flag 必红）、N9（加回旧端口必红）、N10（命令行端口回旧段必红）。现 **29/29**，并纳入全套回归。`start-4dgs.bat` 注释同步改单入口（仍纯 ASCII + CRLF，字节级校验通过），`README-START.txt` 重写为 2 端口版，`README.md` §二 换当前端口表与同源 URL。
 - **验收**：`check_single_entry.py` 10/10、`probe_single_entry.cjs` 11/11（409 请求 `foreign=0` / `badResponses=0` / `pageErrors=0` / 零旧端口）、`check_embed_protocol.mjs` 54/54、`check_embed_runtime.mjs` 37/37（真播放器 ready）、`check_bat_lint.py` 29/29、全套 19 项回归全绿。6 条 console error 全是无头环境 `No WebGPU adapter found` 与空响应 MIME 提示，**不是接线错误**；真实 WebGPU splat 仍需桌面 Chrome 人工确认。
@@ -531,7 +531,7 @@ web4D/
 - **web3D 取证（Explore 代理核实，UI 对齐依据）**：前端 React18+Vite8（`src/web-frontend`），前台暗色玻璃 token（`design-tokens.css`：主色 `#3b82f6`:11、底 `#0a0a18`:37、玻璃 `rgba(15,15,35,.75)`:43、边框 `.08`:54、圆角体系 6/8/12/16、Inter+JetBrains Mono）；后台 AntD5 亮紫 `#667eea`（`admin/core/config/theme.ts:11,29`）；引擎托管走 **8000 FastAPI `/app` 静态目录 + FixedMimeStaticFiles**（`backend/app/main.py:723,637`）；嵌入模式 = iframe+URL query+字符串消息（`PlaycanvasViewer.tsx`：viewer-loaded / camera-saved{p,a,d,f} / thumbnail-data）；菜单数据驱动（`nav_menus` 表 + `admin/core/menu/registry.ts` componentRegistry）。**3001 是 web3D 的 Express 格式转换服务**（`services/splat-convert-service/src/index.js:7`），此前「node src/index.js 占 3001」结论与此吻合。
 - **融入三形态（规范 §3）**：A 同源 Vite 插件托管（dev 联调，`createWeb4dHostPlugin` 一行接入）；B **静态托管进 web3D 现有 `/app` 模式（首选，零新增端口，与 supersplat 托管同构）**；C SDK 深度集成 + `Web4DEngineAdapter`（camera-saved↔setView、thumbnail-data↔snapshot）。UI 对齐分 P1 token（色板/圆角/字体，**Inter 用系统栈近似，绝不引 Google Fonts**）/P2 组件风格/P3 可选双主题，只动布局视觉、零逻辑改动。
 - **验收**：全套回归（19 项 + bat lint 29/29）复跑全绿（本轮最终跑批记录见每日日志）；两次独立 12/12 运行时探针稳定。
-- **边界**：无头环境只验接线与状态机，真 WebGPU 渲染与 UI 观感需桌面 Chrome；形态 B/C 涉及 web3D 仓库改动，动工前需用户确认；`4dgs-viewer/package.json` 版本号 0.1.0 与台账 v0.9.x 两套口径待统一。台账 → v0.9.24。
+- **边界**：无头环境只验接线与状态机，真 WebGPU 渲染与 UI 观感需桌面 Chrome；形态 B/C 涉及 web3D 仓库改动，动工前需用户确认；`engine/package.json` 版本号 0.1.0 与台账 v0.9.x 两套口径待统一。台账 → v0.9.24。
 
 ## v0.9.25 上游漂移护栏：diff-upstream.sh 落地 + 台账补录（2026-11-16）
 
@@ -579,7 +579,7 @@ web4D/
 ## v0.9.30 4DV「4D」表述纠正 + 资产类型标识（用户质疑「4dv.ai 的 4D 不是真 4D 吗？分不清 4D/3D 高斯」）
 
 - **上一轮表述纠错（重要，勿再犯）**：v0.9.29 文档里「火箭不是真 4D」过于绝对，会被理解成「4DV 技术是假 4D」。正确是三层分开：①**4DV 技术是真 4DGS**——创始人 Jiaming Sun 是 FreeTimeGS(CVPR'25) 共同作者，60 相机阵列 + 连续时空高斯，splat 自带 motion、任意时刻插值（WebSearch 取证 radiancefields.com/platforms/4dv-ai、CineD NAB 2026 报道）；②**婚礼是真形变**——`verify/real4dgs-wedding-full.npz` 实测 motion 非零 83.01%（p50=0.199/p99=1.95）、σT 中位 0.05s；③**火箭资产动态以相机为主**——`verify/rocket-full.npz` motion 非零仅 36.63%、p50=0、σT 65.67% 恒活跃，原厂 `rocket_18_nosh_settings.json` 的 `animTracks[0].name=cameraAnim`（34s 相机 −251→+250）。准确表述：**真 4DGS 格式存了一个相机主导场景**，运动离群点 max 144 世界单位/s 才迫使本地 `--zero-motion`。审计文档升 v1.1 + 新增 §10。
-- **资产类型标识（用户「分不清 4D 高斯还是 3D 高斯」）**：唯一真源 `4dgs-viewer/src/assets-lab/main.ts::kindOfAsset()` 返回 `short/long/cls/isGaussian/is4D`，卡片 chip、当前模型徽标、信息面板三处共用，禁止各处另写判断。硬规则：`gaussian-native` 才算高斯（静态 3DGS）；`skeletal-animation`/`morph-target`/`animation-clip`/任何带 animations 的 glTF → **「网格动画 · 非高斯」**。格式矩阵加「资产类型」列；主渲染器 7 个下拉项全加 `4DGS ·` 前缀（并补上此前遗漏的 c4d 选项），火箭标注「运动以官方相机轨迹为主」、婚礼 HQ 标注「真逐点运动 83%」。**教训：只写「动画 1 clip」不够，必须显式写「非高斯」才能防止用户把骨骼动画误当 4DGS。**
+- **资产类型标识（用户「分不清 4D 高斯还是 3D 高斯」）**：唯一真源 `engine/src/assets-lab/main.ts::kindOfAsset()` 返回 `short/long/cls/isGaussian/is4D`，卡片 chip、当前模型徽标、信息面板三处共用，禁止各处另写判断。硬规则：`gaussian-native` 才算高斯（静态 3DGS）；`skeletal-animation`/`morph-target`/`animation-clip`/任何带 animations 的 glTF → **「网格动画 · 非高斯」**。格式矩阵加「资产类型」列；主渲染器 7 个下拉项全加 `4DGS ·` 前缀（并补上此前遗漏的 c4d 选项），火箭标注「运动以官方相机轨迹为主」、婚礼 HQ 标注「真逐点运动 83%」。**教训：只写「动画 1 clip」不够，必须显式写「非高斯」才能防止用户把骨骼动画误当 4DGS。**
 - **验收**：check_assets_lab.py 新增 S14（14/14，阴性对照删非高斯分支/徽标/下拉前缀必红）；probe_assets_lab.cjs 新增 V22 真跑 DOM（22/22，15 卡片全带 chip、4 动画卡片全标非高斯）；embed 56/56、single_entry 11/11、orbit_stability 19/19、4dgs_container 6/6、tsc 0。5180 由既有进程 PID 19400 监听，**未重启任何服务**。台账 → v0.9.30。
 
 ## v0.9.38 分段流式工程质量审计：生命周期/失败路径/契约/归一化（用户「必须达到研究顶尖水准，避免原地踏步」）
@@ -595,7 +595,7 @@ web4D/
 - **归因（有对比证据）**：线上 4DV 官方目录 12 例与本地清单 **diff 为空**——不是"少下很多案例"，而是 dance_color 少了 1 个分段文件
   `new_dance_color_seg2400-2706_mvc.4dv`（63.4MB），导致该卡一直只能播第 1 段。用官方清单驱动的增量下载器补齐（skip/.part 续传），
   15/15 后重建 **15 段 / 73.0s** 全片流式；实测 0.5→第 8/15、0.95→第 14/15，sidecar 归一化 distinct=1。
-- **Gracia 5 个本地流上墙**：`gracia-local/stream` 2.5GB（mint v6/rigel v4，**非高斯**）此前无入口；补齐 `demos.json` 5 条、
+- **Gracia 5 个本地流上墙**：`runtime/gracia/stream` 2.5GB（mint v6/rigel v4，**非高斯**）此前无入口；补齐 `demos.json` 5 条、
   viewer 加 `?stream=` 深链、逐场景截图生成海报；目录新增 `renderer=iframe` 分组「Gracia 官方流（原厂渲染 · 非高斯）」，
   墙卡 chip「原厂私有流 · 非高斯 / iframe 嵌入」，不与高斯引擎混标。目录 counts 增加 iframe/stream，护栏断言 iframe 数量、
   `/gracia/` URL、海报文件存在。

@@ -283,7 +283,7 @@ SEED_MODULES: list[dict] = [
         "name": "本地 4DGS 渲染器（Visionary / WebGPU）",
         "stage": "landed",
         "description": (
-            "独立 4dgs-viewer/：Visionary(Apache-2.0) WebGPU + ONNX Runtime Web，"
+            "独立 engine/：Visionary(Apache-2.0) WebGPU + ONNX Runtime Web，"
             "免训练、免独显，浏览器每帧 ONNX 推理生成 fp16 高斯基元并 GPU 端排序 + Splatting；"
             "时间轴 × 自由 6DoF 视角双轴可交互。内置程序化 4DGS ONNX 资产（24,000 基元）。"
         ),
@@ -296,7 +296,7 @@ SEED_MODULES: list[dict] = [
                 "onnx(python)",
             ],
             "note": (
-                "4dgs-viewer/ 独立副本；Gaussian Generator 契约 time[1] -> "
+                "engine/ 独立副本；Gaussian Generator 契约 time[1] -> "
                 "gaussian_f16[N,10] + color_sh[N,48] + num_points[1]；"
                 "tools/make_4dgs_onnx.py 免训练构图；Player.tsx 增加 4DGS 渲染器入口。"
             ),
@@ -312,7 +312,7 @@ SEED_MODULES: list[dict] = [
                 "summary": "Visionary WebGPU 引擎本地跑通 4DGS，时间轴/视角轴双轴实测通过",
                 "tech_notes": (
                     "docs/4DGS渲染引擎与4DV.ai原理-v1.0.md 记录 4DV.ai=FreeTimeGS 链路与开源替代；"
-                    "4dgs-viewer/ 建独立副本并精简 package.json 规避 vitest peer 冲突；"
+                    "engine/ 建独立副本并精简 package.json 规避 vitest peer 冲突；"
                     "index.html 注入 GPUAdapter.requestDevice 缓存 shim 解决 ORT 'adapter is consumed'；"
                     "postinstall 复制 ORT wasm 到 src/ort/；web4d-boot.ts 绑定时间轴/播放/重置视角；"
                     "make_4dgs_onnx.py 用纯 onnx 构图生成 pos(t)=BASE+AMP_S*sin+AMP_C*cos 的 4DGS 资产"
@@ -330,7 +330,7 @@ SEED_MODULES: list[dict] = [
         ],
     },
     {
-        "key": "4dv-local-mirror",
+        "key": "runtime/4dv-mirror",
         "name": "4DV.ai 真实 4DGS 资产本地镜像",
         "stage": "landed",
         "description": (
@@ -366,7 +366,7 @@ SEED_MODULES: list[dict] = [
         ],
     },
     {
-        "key": "gracia-local-mirror",
+        "key": "runtime/gracia-mirror",
         "name": "Gracia 人物 4DGS 本地镜像",
         "stage": "landed",
         "description": (
@@ -484,12 +484,12 @@ SEED_MODULES: list[dict] = [
         "open_source_tech": {
             "libs": ["React", "postMessage", "Visionary", "onnxruntime-web", "WebGPU", "4DV.ai", "Gracia"],
             "note": (
-                "4dgs-viewer ?embed=1 隐藏自身 UI 并禁用本地时钟；"
+                "engine ?embed=1 隐藏自身 UI 并禁用本地时钟；"
                 "frame{t,view,playing} / resetView / ping → ready{asset,pointCount} / error；"
                 "GS_LOOP=4 与 CYCLE_SECONDS=4 对齐；见 docs/4DGS渲染源接线与宿主桥接-v2.3；"
                 "v0.1.1 起 4DV 火箭/婚礼 + Gracia 时装三个真实采集资产也注册为 kind:'embed' 渲染源，"
                 "以 iframe 内嵌主画布（宿主不接管时间/视角轴，原厂播放器自带控件）；"
-                "4dv-local/serve.cjs 在 autostart=1 时注入脚本自动点击 Interact 进入真 3DGS（绕过 2D 预览层）；"
+                "runtime/4dv/serve.cjs 在 autostart=1 时注入脚本自动点击 Interact 进入真 3DGS（绕过 2D 预览层）；"
                 "v0.1.2 起婚礼/火箭真实高斯由自研引擎(:3001)本地原生渲染（?model=hq / ?model=rocket），"
                 "不再依赖 iframe 借壳；Gracia 时装系 mint v6/rigel 神经体渲染，格式不兼容，仍为原厂 iframe"
             ),

@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "gracia-local" / "dist" / "GraciaWebCore.js"
+SRC = ROOT / "runtime/gracia" / "dist" / "GraciaWebCore.js"
 OUT = ROOT / "verify" / "out" / "gracia-store" / "forensics"
 OUT.mkdir(parents=True, exist_ok=True)
 

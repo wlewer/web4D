@@ -44,7 +44,7 @@ from importlib import import_module  # noqa: E402
 ref = import_module("4dgs_ref")
 
 OUT = ROOT / "verify" / "out" / "brand"
-VIEWER = ROOT / "4dgs-viewer"
+VIEWER = ROOT / "engine"
 
 failures: list[str] = []
 passes = 0
@@ -110,7 +110,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = process.argv[2];
-const VIEWER = path.join(ROOT, '4dgs-viewer');
+const VIEWER = path.join(ROOT, 'engine');
 const OUT = path.join(VIEWER, '.tmp-brand');
 fs.rmSync(OUT, { recursive: true, force: true });
 const tscJs = path.join(VIEWER, 'node_modules', 'typescript', 'bin', 'tsc');

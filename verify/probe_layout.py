@@ -76,7 +76,7 @@ def score(q, chunks, ci, axis_min, axis_max, field):
 def main():
     import sys
     p = sys.argv[1] if len(sys.argv) > 1 else \
-        r"D:/HBuilderProjects/web4D/4dv-local/4dgs/demo/rocket/40w+sh0/02.c.ply"
+        r"D:/HBuilderProjects/web4D/runtime/4dv/4dgs/demo/rocket/40w+sh0/02.c.ply"
     chunks, verts = load(p)
     nc, nv = len(chunks), len(verts)
     ci = chunk_of(verts, nc, nv)

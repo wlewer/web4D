@@ -2,7 +2,7 @@
 # diff-upstream.sh —— 上游漂移护栏（UPSTREAM.md §3 引用，2026-11-16 补齐落地）
 #
 # 作用：
-#   1) 全量对比 4dgs-viewer/src 与 vendors/Visionary/src（上游锚点快照）；
+#   1) 全量对比 engine/src 与 vendors/Visionary/src（上游锚点快照）；
 #   2) 逐条差异核对 src/UPSTREAM.md §2 改动台账；
 #   3) 出现「已改未录」的差异 => exit 1（回归链直接可用的阴性护栏）。
 #
@@ -13,7 +13,7 @@
 # 升级上游的标准动作见 src/UPSTREAM.md §3。
 set -uo pipefail
 
-cd "$(dirname "$0")/.."   # 4dgs-viewer 根目录
+cd "$(dirname "$0")/.."   # engine 根目录
 ME="src"
 UP="../vendors/Visionary/src"
 LEDGER="src/UPSTREAM.md"

@@ -45,7 +45,7 @@
 
 ## 2. 本地真实 4DGS 模型清单
 
-全部位于 `4dgs-viewer/public/models/`（文件大小为本机实测）：
+全部位于 `engine/public/models/`（文件大小为本机实测）：
 
 | 文件 | 点数 | 大小 | 来源/语义 | 动态性 |
 |---|---|---|---|---|
@@ -104,7 +104,7 @@
 | GLB / glTF | ❌（架构决策） | — | 由实验室 Three.js WebGL 渲染，不进主画布；网格动画（CesiumMan/Fox 等）走这条路 |
 | `.mint`（Gracia） | ❌ | ❌ L2 | 范式不兼容，需从解码帧重做 3DGS（研究级 + IP 风险） |
 
-**真源**：`4dgs-viewer/src/io/universal_gaussian_loader.ts:16-22, 52-58`（7 种分发）+ `spec/4dgs-container-v0.1.md:408-424`（L0/L1/L2 分级）。
+**真源**：`engine/src/io/universal_gaussian_loader.ts:16-22, 52-58`（7 种分发）+ `spec/4dgs-container-v0.1.md:408-424`（L0/L1/L2 分级）。
 
 ---
 
@@ -172,6 +172,6 @@
 | **静态网格** | `静态网格 · 非高斯` | 资产卡片 chip、徽标、信息面板 | glTF 静态，Three.js WebGL |
 | **2D 帧序列** | `2D 图片 · 非 3D 非高斯` | 格式矩阵 | Canvas 2D 图片淡入，无深度无投影 |
 
-**唯一真源**：`4dgs-viewer/src/assets-lab/main.ts::kindOfAsset()` 返回 `short/long/cls/isGaussian/is4D` 五元组，卡片 chip、徽标、信息面板三处共用，禁止各处另写判断。硬规则：`skeletal-animation` / `morph-target` / `animation-clip` / 任何带 `animations` 的 glTF → **一律"非高斯"**；只有 `gaussian-native` 才是高斯（且是静态 3DGS）。
+**唯一真源**：`engine/src/assets-lab/main.ts::kindOfAsset()` 返回 `short/long/cls/isGaussian/is4D` 五元组，卡片 chip、徽标、信息面板三处共用，禁止各处另写判断。硬规则：`skeletal-animation` / `morph-target` / `animation-clip` / 任何带 `animations` 的 glTF → **一律"非高斯"**；只有 `gaussian-native` 才是高斯（且是静态 3DGS）。
 
 **火箭下拉也按新证据改写**：`4DGS · 4DV 火箭 HQ（运动以官方相机轨迹为主）`，婚礼 HQ 标 `真逐点运动 83%`。验收见 `check_assets_lab.py` S14 与 `probe_assets_lab.cjs` V22。

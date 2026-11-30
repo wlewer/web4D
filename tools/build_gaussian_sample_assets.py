@@ -3,10 +3,10 @@
 """生成 4DGS 原生格式的最小合法测试样本（完全自建，零许可风险、零外网）。
 
 字段契约逐行来自本项目自身加载器，不是凭猜测：
-  * PLY   : 4dgs-viewer/src/io/ply_loader.ts:255-294 (parseHeader)、:326-337 (parseBinaryVertices)、
+  * PLY   : engine/src/io/ply_loader.ts:255-294 (parseHeader)、:326-337 (parseBinaryVertices)、
             :183-212 (getFieldIndices / validateRequiredFields 共 14 个必需字段)、
-            4dgs-viewer/src/io/universal_loader.ts:298-317 (is3dgsPlyFromHeader 关键字)。
-  * SPLAT : 4dgs-viewer/src/io/splat_loader.ts:28 (SPLAT_SIZE=32)、:50-70 字段顺序。
+            engine/src/io/universal_loader.ts:298-317 (is3dgsPlyFromHeader 关键字)。
+  * SPLAT : engine/src/io/splat_loader.ts:28 (SPLAT_SIZE=32)、:50-70 字段顺序。
 
 产物写到 models/3DGS/compliant/gaussian/；
 阴性对照（截断 / 缺字段）写到 verify/out/audit/gaussian-negative/，**不进资产目录**。
@@ -106,14 +106,14 @@ def main() -> int:
         "license": "自建样本，web4D 项目自有；无第三方版权与署名义务",
         "contract_source": {
             "ply": [
-                "4dgs-viewer/src/io/ply_loader.ts:255-294 parseHeader",
-                "4dgs-viewer/src/io/ply_loader.ts:326-337 parseBinaryVertices",
-                "4dgs-viewer/src/io/ply_loader.ts:183-212 14 个必需字段",
-                "4dgs-viewer/src/io/universal_loader.ts:298-317 is3dgsPlyFromHeader",
+                "engine/src/io/ply_loader.ts:255-294 parseHeader",
+                "engine/src/io/ply_loader.ts:326-337 parseBinaryVertices",
+                "engine/src/io/ply_loader.ts:183-212 14 个必需字段",
+                "engine/src/io/universal_loader.ts:298-317 is3dgsPlyFromHeader",
             ],
             "splat": [
-                "4dgs-viewer/src/io/splat_loader.ts:28 SPLAT_SIZE=32",
-                "4dgs-viewer/src/io/splat_loader.ts:50-70 字段顺序",
+                "engine/src/io/splat_loader.ts:28 SPLAT_SIZE=32",
+                "engine/src/io/splat_loader.ts:50-70 字段顺序",
             ],
         },
         "points": len(POINTS),

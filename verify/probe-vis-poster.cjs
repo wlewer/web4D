@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
   const hud = await page.evaluate(() => ({ pts: document.getElementById('pointCount')?.textContent, fps: document.getElementById('fps')?.textContent }));
   await page.evaluate(() => { const s=document.getElementById('timeSlider'); if(s){ s.value='0.4'; s.dispatchEvent(new Event('input',{bubbles:true})); } });
   await page.waitForTimeout(3000);
-  await page.screenshot({ path: `4dgs-viewer/public/models/visionary/${name}.png` });
+  await page.screenshot({ path: `engine/public/models/visionary/${name}.png` });
   console.log(JSON.stringify({ name, hud, logs: logs.slice(-3) }));
   await browser.close();
 })();

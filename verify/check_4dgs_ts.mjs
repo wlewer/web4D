@@ -25,7 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const VIEWER = path.join(ROOT, '4dgs-viewer');
+const VIEWER = path.join(ROOT, 'engine');
 
 const args = process.argv.slice(2);
 const getArg = (flag, dflt) => {
@@ -60,7 +60,7 @@ async function main() {
   // Windows 下 node_modules/.bin/tsc 是 shell 脚本，spawnSync 无法直接执行；
   // 统一用 node + typescript/bin/tsc 调用，跨平台一致。
   const tscJs = path.join(VIEWER, 'node_modules', 'typescript', 'bin', 'tsc');
-  if (!fs.existsSync(tscJs)) throw new Error(`找不到 tsc：${tscJs}（先在 4dgs-viewer 里 npm i）`);
+  if (!fs.existsSync(tscJs)) throw new Error(`找不到 tsc：${tscJs}（先在 engine 里 npm i）`);
   execFileSync(
     process.execPath,
     [

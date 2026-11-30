@@ -21,11 +21,11 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MINT_JSON = ROOT / "gracia-local/mint-assets.json"
-PLAYER = ROOT / "gracia-local/index.html"
+MINT_JSON = ROOT / "runtime/gracia/mint-assets.json"
+PLAYER = ROOT / "runtime/gracia/index.html"
 CATALOG = ROOT / "backend/app/api/v1/asset_catalog.py"
 ENTRY = ROOT / "frontend/vite/single-entry.ts"
-SERVE = ROOT / "gracia-local/serve.cjs"
+SERVE = ROOT / "runtime/gracia/serve.cjs"
 DL = ROOT / "verify/out/gracia-store/dl"
 
 IDS = {
@@ -96,7 +96,7 @@ def main() -> int:
     check("S13 KO 已下载", ko.exists() and ko.stat().st_size == IDS["ko"][1],
           f"{ko.stat().st_size:,} B" if ko.exists() else "缺失")
     for slug, ext in (("ko", ".webp"), ("on-the-court", ".avif"), ("amy-may", ".webp")):
-        fp = ROOT / "gracia-local/mint" / f"{slug}{ext}"
+        fp = ROOT / "runtime/gracia/mint" / f"{slug}{ext}"
         check(f"S14.{slug} 海报", fp.exists() and fp.stat().st_size > 1000,
               f"{fp.stat().st_size:,} B" if fp.exists() else "缺失")
 

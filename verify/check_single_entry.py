@@ -47,7 +47,7 @@ layout = read(FE / "src" / "layout" / "AppLayout.tsx")
 doc_engine = read(FE / "src" / "pages" / "DocEngine.tsx")
 player = read(FE / "src" / "pages" / "Player.tsx")
 devserver = read(ROOT / "tools" / "dev-server.mjs")
-lab_ts = read(ROOT / "4dgs-viewer" / "src" / "assets-lab" / "main.ts")
+lab_ts = read(ROOT / "engine" / "src" / "assets-lab" / "main.ts")
 
 # ---------------------------------------------------------------- S1
 def host_ok(cfg: str) -> bool:
@@ -153,15 +153,15 @@ check("S8", "资产实验室基址按页面 URL 推导（阴性对照：写死�
       "POSTER_BASE=dynamic consumers=manifest+glb+adapter")
 
 # ---------------------------------------------------------------- S9
-vendor_main = read(ROOT / "4dv-local" / "viewer" / "js" / "C_3xCDAx.js")
+vendor_main = read(ROOT / "runtime/4dv" / "viewer" / "js" / "C_3xCDAx.js")
 REWRITE_LINE = 'text.split("http://127.0.0.1:3002").join(prefix)'
 
 
 def vendor_ok(disk: str, plug: str) -> bool:
     return ("http://127.0.0.1:3002" in disk           # 磁盘保持原样
             and REWRITE_LINE in plug                   # 改写只发生在响应层
-            and (ROOT / "4dv-local" / "serve.cjs").is_file()
-            and (ROOT / "gracia-local" / "serve.cjs").is_file())
+            and (ROOT / "runtime/4dv" / "serve.cjs").is_file()
+            and (ROOT / "runtime/gracia" / "serve.cjs").is_file())
 
 
 check("S9", "原厂磁盘零改动 / 响应层改写 / 独立 serve.cjs 兜底（阴性对照必红）",

@@ -177,12 +177,12 @@ async function main() {
 
   // ---- 预检：node 与关键文件 -------------------------------------------------
   const expected = [
-    // :5180 的子 Vite 以 4dgs-viewer 为 root，依赖从它自己的 node_modules 解析
-    ['4dgs-viewer/node_modules/onnxruntime-web/package.json', '在 4dgs-viewer 里执行 npm install'],
+    // :5180 的子 Vite 以 engine 为 root，依赖从它自己的 node_modules 解析
+    ['engine/node_modules/onnxruntime-web/package.json', '在 engine 里执行 npm install'],
     ['frontend/node_modules/vite/bin/vite.js', '在 frontend 里执行 npm install'],
     ['.venv/Scripts/python.exe', '缺少 .venv，先创建 web4D 独立虚拟环境'],
-    ['4dv-local/serve.cjs', '仓库不完整，缺少 4dv-local/serve.cjs（/dv 托管目录）'],
-    ['gracia-local/serve.cjs', '仓库不完整，缺少 gracia-local/serve.cjs（/gracia 托管目录）'],
+    ['runtime/4dv/serve.cjs', '仓库不完整，缺少 runtime/4dv/serve.cjs（/dv 托管目录）'],
+    ['runtime/gracia/serve.cjs', '仓库不完整，缺少 runtime/gracia/serve.cjs（/gracia 托管目录）'],
   ];
   const missing = [];
   const fs = await import('node:fs');

@@ -12,9 +12,9 @@
 | 来源 | 容器格式 | 是不是高斯？ | 自研引擎能否本地渲染 | 依据 |
 |---|---|---|---|---|
 | **4DV.ai** | 压缩 `.c.ply`（packed position/rotation/scale/color/motion/time） | ✅ 高斯 | ✅ 已解码转 ONNX（婚礼/火箭 HQ） | `verify/decode_4dv_ply.py` |
-| **Gracia** | `.mint` 分片（`SANT\x01`，fileType=mint v6，renderer=rigel v4） | ❌ 神经体渲染体积视频 | ❌ 范式不兼容（需重做 3DGS） | `gracia-local/stream/*/metadata.json` |
+| **Gracia** | `.mint` 分片（`SANT\x01`，fileType=mint v6，renderer=rigel v4） | ❌ 神经体渲染体积视频 | ❌ 范式不兼容（需重做 3DGS） | `runtime/gracia/stream/*/metadata.json` |
 | **Visionary**（开源） | ONNX（Gaussian Generator 契约，5 独立张量） | ✅ 高斯 | ✅ 契约参考（Apache-2.0） | `vendors/Visionary/onnx-export/` |
-| **自研引擎 :3001** | ONNX（`gaussian_f16[N,10]`+`color_sh[N,48]`+`num_points`） | ✅ 高斯 | ✅ 生产契约 | `4dgs-viewer/src/ONNX/onnx_gpu_io.ts` |
+| **自研引擎 :3001** | ONNX（`gaussian_f16[N,10]`+`color_sh[N,48]`+`num_points`） | ✅ 高斯 | ✅ 生产契约 | `engine/src/ONNX/onnx_gpu_io.ts` |
 
 ---
 
@@ -94,7 +94,7 @@ opacity(t) = base_opacity * w(t)
 
 ### 2.1 证据
 
-`gracia-local/stream/<streamingId>/metadata.json`：
+`runtime/gracia/stream/<streamingId>/metadata.json`：
 
 ```json
 { "fileType": { "type": "mint", "version": 6 },
@@ -140,9 +140,9 @@ Player 标签「Gracia 时装（原厂·非高斯）」。
 
 ---
 
-## 4. 自研引擎 ONNX 契约（生产契约 · `4dgs-viewer`）
+## 4. 自研引擎 ONNX 契约（生产契约 · `engine`）
 
-来源：`4dgs-viewer/src/ONNX/onnx_gpu_io.ts` + `4dgs-viewer/tools/make_4dgs_onnx.py`。
+来源：`engine/src/ONNX/onnx_gpu_io.ts` + `engine/tools/make_4dgs_onnx.py`。
 
 ```
 输入：  time   float32[1]            // 归一化时间 0..1
@@ -223,7 +223,7 @@ Player 标签「Gracia 时装（原厂·非高斯）」。
 
 ```bash
 python verify/render_onnx_preview.py \
-  --onnx 4dgs-viewer/public/models/real4dgs-rocket-hq.onnx \
+  --onnx engine/public/models/real4dgs-rocket-hq.onnx \
   --t 0 --out verify/preview-rocket-framed.png
 ```
 
@@ -240,7 +240,7 @@ Visionary 的 `GaussianModel.getTransformMatrix()` 对模型恒乘一层 `diag(1
 2. **删掉 `VIEWPORT_Y_FLIP` 反而更倒** → 投影层那一次翻转是必须的，别动 `preprocess.wgsl`。
 3. `--model-opencv` 重渲（`pos=(x,-y,-z)`）与现场截图一致 → 实锤是模型矩阵。
 
-修复在引擎侧派生层做（`4dgs-viewer/src/web4d-boot.ts` 的 `FIX_TABLE`），
+修复在引擎侧派生层做（`engine/src/web4d-boot.ts` 的 `FIX_TABLE`），
 `?fix=auto` 抵消成 identity。注意 GaussianModel 路径**每帧** `syncTransformToGPU()`
 用 TRS 重算 → 只能改 `rotation`（`D × RotX(π) = I`），改 `pc.transform` 会被覆盖。
 
@@ -262,7 +262,7 @@ node verify/sim-coord-system.cjs   # 数值层看 ndc.y 符号
 # 火箭：7 段聚合（多文件，见 verify/rocket_seg）+ 生成 HQ ONNX
 # 关键：--norm-center/--norm-extent 对齐原厂 settings.json 取景；--zero-motion 因资产是静态场景
 .venv/Scripts/python.exe verify/make_real4dgs_onnx.py \
-  --npz verify/rocket-full.npz --out 4dgs-viewer/public/models/real4dgs-rocket-hq.onnx \
+  --npz verify/rocket-full.npz --out engine/public/models/real4dgs-rocket-hq.onnx \
   --n 800000 --span 34 --start 0 \
   --norm-center 0,38,0 --norm-extent 136 --zero-motion \
   --dt-clamp 100 --sigma-clamp 0 --max-scale 0 \
@@ -270,12 +270,12 @@ node verify/sim-coord-system.cjs   # 数值层看 ndc.y 符号
 
 # 婚礼 HQ
 .venv/Scripts/python.exe verify/make_real4dgs_onnx.py \
-  --npz verify/real4dgs-wedding-full.npz --out 4dgs-viewer/public/models/real4dgs-wedding-hq.onnx \
+  --npz verify/real4dgs-wedding-full.npz --out engine/public/models/real4dgs-wedding-hq.onnx \
   --n 400000 --span 11 --start -1.2 --dt-clamp 100 --sigma-clamp 0 --max-scale 0
 
 # 离线投影自检（无 GPU 也能验取景/朝向/是否完整）
 .venv/Scripts/python.exe verify/render_onnx_preview.py \
-  --onnx 4dgs-viewer/public/models/real4dgs-rocket-hq.onnx --t 0 --out verify/preview-rocket.png
+  --onnx engine/public/models/real4dgs-rocket-hq.onnx --t 0 --out verify/preview-rocket.png
 
 # 浏览器验证：:3001/?model=hq 或 ?model=rocket（桌面 Chrome + WebGPU）
 ```
@@ -285,5 +285,5 @@ node verify/sim-coord-system.cjs   # 数值层看 ndc.y 符号
 ## 8. 合规边界
 
 - 4DV `.c.ply` / 转码 ONNX：版权归 4DV.ai，**仅本机技术验证**，`.gitignore` 已排除 `public/models/real4dgs-*.onnx`。
-- Gracia `.mint` / `gracia-local/`：第三方版权，仅本机镜像，不得商用/再分发。
+- Gracia `.mint` / `runtime/gracia/`：第三方版权，仅本机镜像，不得商用/再分发。
 - Visionary 引擎与示例契约：Apache-2.0，可改可发可商用。

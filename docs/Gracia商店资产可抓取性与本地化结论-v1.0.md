@@ -37,7 +37,7 @@
 | V5x | `288230764183173117` | `0x87A37FD` | 3 | 19.8 GB | 2.9 GB |
 | V1x | `68719476737` | `0x00000001` | 1 | 19.7 GB | 19.7 GB |
 
-**关键发现**：`SANT` 族的低 32 位正是我们本地 5 个老 demo 的分块头魔数 `SANT\x01`（`gracia-local/stream/*/chunks/*.bin` 首 4 字节），说明这 9 个作品与我们已有本地化经验的容器同族——最省力的迁移对象是 SANT 族，不是最小的 V6 族。
+**关键发现**：`SANT` 族的低 32 位正是我们本地 5 个老 demo 的分块头魔数 `SANT\x01`（`runtime/gracia/stream/*/chunks/*.bin` 首 4 字节），说明这 9 个作品与我们已有本地化经验的容器同族——最省力的迁移对象是 SANT 族，不是最小的 V6 族。
 
 ## 3. 「哪些是真 4DGS」——三条证据
 
@@ -65,7 +65,7 @@
 | `\x1f\x8b\x08`（gzip）/ `\x28\xb5\x2f\xfd`（zstd） | 0 / 0 |
 | 载荷熵（13 KB / 5 MB / 20 MB / 60 MB 抽样） | 7.51 / 7.27 / 7.24 / 7.38 bits/byte |
 
-即：**容器里既没有 SOG 的 ZIP + WebP 图集，也没有任何通用压缩流标记；载荷是高熵私有编码**。我们仓库虽然已有 `4dgs-viewer/src/io/sog_loader.ts`（能解 ZIP+WebP+`meta.json` 的 SOG），但**这份 mint 不是那种封装**，无法直接喂给 SOGLoader。
+即：**容器里既没有 SOG 的 ZIP + WebP 图集，也没有任何通用压缩流标记；载荷是高熵私有编码**。我们仓库虽然已有 `engine/src/io/sog_loader.ts`（能解 ZIP+WebP+`meta.json` 的 SOG），但**这份 mint 不是那种封装**，无法直接喂给 SOGLoader。
 
 > 同时纠正一条旧记忆：`MEMORY.md` 曾记"本地 `chunks/0.bin` 含 RIFF/WEBP/VP8L"。实测该文件同样 `RIFF=0 / WEBP=0 / VP8L=0`、熵 7.99，**该说法不成立**，勿再引用。
 
@@ -167,7 +167,7 @@ python tools/gracia_fetch.py fb2c0e4a-a38a-4310-be0d-d990f2b32575 \
 
 | 路径 | 做法 | 能得到什么 | 成本/风险 | 建议 |
 |---|---|---|---|---|
-| **A. 本地资产 + 原厂播放器借壳** | 把 `.mint` 落本地，走已有 `/gracia` 借壳播放 | 原厂画质的真 4DGS，**断网可用** | 需解决播放器如何指向本地 mint（现有 `gracia-local/serve.cjs` 走 `header.json + chunks`；本次下载给的是**整包 mint**，头部字节可直接切出来当 `header.json`，问题在 SANT 分块封装与签名） | **首选**，与现有 `kind:"embed"` 架构同构，不碰引擎 |
+| **A. 本地资产 + 原厂播放器借壳** | 把 `.mint` 落本地，走已有 `/gracia` 借壳播放 | 原厂画质的真 4DGS，**断网可用** | 需解决播放器如何指向本地 mint（现有 `runtime/gracia/serve.cjs` 走 `header.json + chunks`；本次下载给的是**整包 mint**，头部字节可直接切出来当 `header.json`，问题在 SANT 分块封装与签名） | **首选**，与现有 `kind:"embed"` 架构同构，不碰引擎 |
 | **B. 自研引擎逐点解码 mint** | 逆向私有 codec，导出 pos/scale/quat/sh/σT → `.4dgs` | 真·深度内嵌，受宿主双轴时钟驱动 | 载荷高熵、无公开规范、需反编译 `gracia_core.wasm` 590 KB；**不可估工期，且随时可能因版本升级失效** | 不建议现在做；要做就单独立项、只针对 SANT 族 |
 | **C. 不碰 store，继续用 4DV** | 维持现状 | 4 个可实证的高清真 4DGS ONNX | 素材少 | 兜底 |
 
@@ -270,7 +270,7 @@ Checking Joints / Shake it till you make it / Il Pizzaiolo）全部实测有按�
 
 ### 12.3 下载并挂载到作品墙网格
 
-`gracia-local/tools/sync_needed_mint.py`：从官方 detail API 取 `contentParts[0].metadata.initialSpawn`（摆位）
+`runtime/gracia/tools/sync_needed_mint.py`：从官方 detail API 取 `contentParts[0].metadata.initialSpawn`（摆位）
 + `previews[0].previewLink`（海报），登记进 `mint-assets.json`。`tools/gracia_fetch.py` 以 Range 4MiB 分片续传。
 
 挂载链路（已全通，无需改后端）：
@@ -308,7 +308,7 @@ Aim High 下载在 99.7%（174,883,312 B）后连续 416，`.part` 续传仍卡�
 
 用户看到两张对比截图（一张人物脚下只剩薄黑边、一张三层圆盘完整），问「圆盘能否隐藏、点击哪里隐藏、避免 bug」。
 
-**根因澄清**：圆盘不是 4DGS 资产内容，而是播放器**内置的三层 pedestal 圆柱体**（`gracia-local/index.html:277-283` 的 `pedestal1/2/3`）。原逻辑只在天空预设带 `projected:true`（街道穹顶/夜景/日出）时隐式隐藏它（`:378-380`），这些预设要联网拉 Poly Haven HDR——**部署现场断网时拉不到，用户就没法隐藏**。
+**根因澄清**：圆盘不是 4DGS 资产内容，而是播放器**内置的三层 pedestal 圆柱体**（`runtime/gracia/index.html:277-283` 的 `pedestal1/2/3`）。原逻辑只在天空预设带 `projected:true`（街道穹顶/夜景/日出）时隐式隐藏它（`:378-380`），这些预设要联网拉 Poly Haven HDR——**部署现场断网时拉不到，用户就没法隐藏**。
 
 **修法**：环境光面板加 `◎/◌` 图标按钮 `#pedestalBtn`，纯本地切换三层 pedestal 的 `enabled`，零网络依赖。状态机 `pedestalUserHidden`：默认为 `null`（跟随天空预设），用户点过之后显式优先，**切天空不会覆盖用户选择**。`window.__pedestalVisible()` 暴露调试接口。顺带补 `<link rel="icon" href="data:,">` 消除预存 favicon 404（改动前探针就有，非本次引入）。
 
@@ -334,7 +334,7 @@ Aim High 下载在 99.7%（174,883,312 B）后连续 416，`.part` 续传仍卡�
 人物**立刻出现**（`sky-isolate/1-type-dome.png`）——根因 100% 是 `SKYTYPE_INFINITE`：
 INFINITE 天空层绘制在 `postrender:World` 的 splats 之后，把高斯完全盖住。
 
-**修法**：`gracia-local/index.html` 的 `SKY_PRESETS` 里 Sunset / Rosendal Sunset 改为
+**修法**：`runtime/gracia/index.html` 的 `SKY_PRESETS` 里 Sunset / Rosendal Sunset 改为
 `type: pc.SKYTYPE_DOME, projected: true`，并在预设上方写红线注释（防改回 INFINITE）。
 原版 `playcanvas.orig.html` 就有这个 bug，只是此前一直用「无」天空没触发。
 

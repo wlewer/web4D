@@ -1,6 +1,6 @@
 """把真实 4DV 解码结果导出为**标准 3DGS PLY**（Inria 布局），用于静态 3DGS 真机验收。
 
-映射（与 4dgs-viewer/src/io/ply_loader.ts 对齐）：
+映射（与 engine/src/io/ply_loader.ts 对齐）：
   opacity 存 logit(p)、scale 存 log(s)、rot_0..3 = (w,x,y,z)
   f_dc = (sh0-0.5)/SH_C0（与 make_real4dgs_onnx 同式，保证引擎观感一致）
   f_rest_* = element sh 的 channel-major 系数（已验证 coeff=byte*8/255-4）

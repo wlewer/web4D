@@ -4,7 +4,7 @@ const path = require('path');
 
 const OUT = 'D:/HBuilderProjects/web4D/verify/out/audit';
 const BASE = 'http://127.0.0.1:5180/engine';
-const MODELS = 'D:/HBuilderProjects/web4D/4dgs-viewer/public/models/compliant';
+const MODELS = 'D:/HBuilderProjects/web4D/engine/public/models/compliant';
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -34,8 +34,8 @@ const MODELS = 'D:/HBuilderProjects/web4D/4dgs-viewer/public/models/compliant';
   const externalHosts = hosts.filter(h => !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(h));
 
   // 3) 拖入 .glb 的真实行为（fileInput 不受 accept UI 过滤限制）
-  const appSrc = fs.readFileSync('D:/HBuilderProjects/web4D/4dgs-viewer/src/app/app.ts', 'utf-8');
-  const ioSrc = fs.readFileSync('D:/HBuilderProjects/web4D/4dgs-viewer/src/io/threejs_adapters.ts', 'utf-8');
+  const appSrc = fs.readFileSync('D:/HBuilderProjects/web4D/engine/src/app/app.ts', 'utf-8');
+  const ioSrc = fs.readFileSync('D:/HBuilderProjects/web4D/engine/src/io/threejs_adapters.ts', 'utf-8');
   const webgpuMaskText = await page.evaluate(() => document.body.innerText.slice(0, 600));
 
   const before = { pageErrors: pageErrors.length, consoleErrors: consoleErrors.length };
@@ -55,7 +55,7 @@ const MODELS = 'D:/HBuilderProjects/web4D/4dgs-viewer/public/models/compliant';
   // 4) 阴性对照：拖入一个项目已支持的 .onnx 不应触发 3D model 未实现错误
   const beforeOnnx = consoleErrors.length;
   try {
-    await page.setInputFiles('#fileInput', 'D:/HBuilderProjects/web4D/4dgs-viewer/public/models/from-4dgs-demo.onnx');
+    await page.setInputFiles('#fileInput', 'D:/HBuilderProjects/web4D/engine/public/models/from-4dgs-demo.onnx');
   } catch (e) { /* ignore */ }
   await page.waitForTimeout(2500);
   const onnxConsole = consoleErrors.slice(beforeOnnx);

@@ -10,7 +10,7 @@
 
 | 时间 | Gracia 技术 | 本地对应 | 是否高斯 |
 |---|---|---|---|
-| **2024（本地镜像的那份）** | `.mint` v6 / `rigel` v4，`SANT\x01` 分片 + AI 推理解码 | `gracia-local/stream/ff1425ae…/`（16 chunks × 11MB = 180MB，红裙 "Vivid & Translucent 2.0"） | ❌ 旧结论成立：神经体渲染，非高斯 |
+| **2024（本地镜像的那份）** | `.mint` v6 / `rigel` v4，`SANT\x01` 分片 + AI 推理解码 | `runtime/gracia/stream/ff1425ae…/`（16 chunks × 11MB = 180MB，红裙 "Vivid & Translucent 2.0"） | ❌ 旧结论成立：神经体渲染，非高斯 |
 | **2026（用户截图的 PlayCanvas demo）** | 真 **4DGS**：关键帧 + motion delta 流式编码，~80Mbps / 200K splats 每帧；PlayCanvas 官方集成 `@gracia/web-sdk` | `demo.gracia.ai/playcanvas.html`（本页） | ✅ **是真高斯 4D** |
 
 ---
@@ -19,7 +19,7 @@
 
 ### 1.1 本地旧 demo（2024）：确实非高斯
 
-- `gracia-local/stream/ff1425ae…/metadata.json`：
+- `runtime/gracia/stream/ff1425ae…/metadata.json`：
   ```json
   "fileType": {"type":"mint","version":6},
   "renderer": {"type":"rigel","version":4}
@@ -65,7 +65,7 @@
 
 | 决策点 | 旧结论 | 新结论 |
 |---|---|---|
-| 本地 `gracia-local` iframe 兜底 | 保留，标"原厂·非高斯" | **保留标签，但注明"2024 旧版 mint v6 资产"** |
+| 本地 `runtime/gracia` iframe 兜底 | 保留，标"原厂·非高斯" | **保留标签，但注明"2024 旧版 mint v6 资产"** |
 | 新 Gracia PlayCanvas demo | — | 是真 4DGS，但 Web SDK 私有编码，无公开 PLY/SPZ 导出；只能 iframe 借壳或研究其流格式 |
 | 能否转自研 ONNX | ❌ 范式不兼容 | 旧资产仍 ❌；新 4DGS 格式理论上可映射，但**没有公开解码契约**，不可假装支持 |
 | 合规 | 第三方闭源，仅本机验证 | 不变 |
@@ -94,7 +94,7 @@
 - ❌ 拿不到你截图那套新 4DGS 的原始 splat 数据（无公开导出，且厂商流是私有的）；
 - 不要把下载到的老资产标成"新 4DGS"——验收器 `verify/check_gracia_all_demos.py` G4 专门锁这条（阴性对照：假设新格式必红）。
 
-工具：`gracia-local/tools/fetch_all_demos.py`（Range 4MiB 分片 + `.part` 续传 + 长度校验，token 从 `tools/view_token.txt` 现读，不硬编码进脚本）。
+工具：`runtime/gracia/tools/fetch_all_demos.py`（Range 4MiB 分片 + `.part` 续传 + 长度校验，token 从 `tools/view_token.txt` 现读，不硬编码进脚本）。
 
 **慢链路两个真坑（v1.1 实录）**：
 1. **签名 URL 会过期**：`/chunks?indexes=N` 返回带短时 token 的 URL，一次性预取全部 25 条 URL 后逐个下载，前 13 个成功后剩下的全 403（下载耗时 8 分钟，早期签名已失效）。修复：**每个 chunk 下载前重新签一条新 URL**，失败时重签最多 2 次。

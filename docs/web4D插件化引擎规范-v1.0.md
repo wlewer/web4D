@@ -18,7 +18,7 @@
 
 ## 1. 引擎插件契约（现状盘点，全部带证据）
 
-契约真源在 `4dgs-viewer/src/embed/`，此为 web4D 对一切宿主的稳定 API 面：
+契约真源在 `engine/src/embed/`，此为 web4D 对一切宿主的稳定 API 面：
 
 | 契约面 | 现状 | 证据 |
 |---|---|---|
@@ -33,7 +33,7 @@
 
 **宿主能力发现（本轮 P0 新增）**：`GET /web4d-manifest.json`（5180 同源，任何挂载名下）返回
 `{name:"web4d", kind:"engine-host", engineVersion, protocolVersion, mounts{engine,dv,gracia}, endpoints{console,services,engineHome,assetsLab,embedDemo,apiModules}, embed{sdk,sdkDocs,brandNamespace}}`。
-字段只增不删，宿主必须容忍未知字段；版本号从 `4dgs-viewer/package.json` 与 `protocol.ts` 现读，不在插件里手写第二份（`frontend/vite/single-entry.ts::buildManifest`）。
+字段只增不删，宿主必须容忍未知字段；版本号从 `engine/package.json` 与 `protocol.ts` 现读，不在插件里手写第二份（`frontend/vite/single-entry.ts::buildManifest`）。
 判据：静态 S11（`verify/check_single_entry.py`，注入式阴性对照）+ 运行时 E12（`verify/probe_single_entry.cjs`）。
 
 ---
@@ -61,7 +61,7 @@ web3D 侧现状（Explore 取证，2026-11-16）：前端 React 18 + Vite 8（`s
 | 形态 | 做法 | 适用 | 端口 |
 |---|---|---|---|
 | **A 同源 Vite 插件托管** | web3D 的 web-frontend `vite.config.ts` 加 `createWeb4dHostPlugin({ projectRoot: <web4D 副本根> })`，挂载名可换避免撞路由 | dev/研发期联调 | 0 新增（并入宿主端口） |
-| **B 静态托管（首选）** | `4dgs-viewer` 构建产物 + `dist-sdk/web4d-player.js` + `.onnx/.4dgs` 资产，放进 web3D `backend/static/app/web4d/`，经其 `/app` 静态宿主 + FixedMimeStaticFiles 提供；宿主页 iframe 指 `/app/web4d/index.html?embed=1&asset=…` | 部署期，**与 web3D 现有 supersplat/viewer 托管模式完全同构** | 0 新增 |
+| **B 静态托管（首选）** | `engine` 构建产物 + `dist-sdk/web4d-player.js` + `.onnx/.4dgs` 资产，放进 web3D `backend/static/app/web4d/`，经其 `/app` 静态宿主 + FixedMimeStaticFiles 提供；宿主页 iframe 指 `/app/web4d/index.html?embed=1&asset=…` | 部署期，**与 web3D 现有 supersplat/viewer 托管模式完全同构** | 0 新增 |
 | **C SDK 深度集成** | web3D `npm i` 后用 `Web4DPlayer` 类或 `<web4d-player>`，写一个 `Web4DEngineAdapter`（仿 PlaycanvasViewer 的位置）把 web3D 的 `viewer-loaded/camera-saved/thumbnail-data` 映射到协议 v1 的 `hello/seek/snapshot`；camera 字段结构（p/a/d/f）在适配器内换算，不强行改协议 | 需要 4D 时间轴与双轴时钟联动时 | 0 新增 |
 
 **选型结论**：B 先落地（成本低、同构、零端口）；需要双轴时钟联动时再升 C；A 只在两个仓库都在本机 dev 时用于联调。三形态共享同一协议真源，切换不换协议。
@@ -108,4 +108,4 @@ curl http://127.0.0.1:5180/web4d-manifest.json
 node tools/dev-server.mjs --no-open
 ```
 
-**边界与诚实声明**：本机为无头 SwiftShader 验证，真实 WebGPU 渲染与 UI 观感需桌面 Chrome 人工确认；形态 B/C 涉及 web3D 仓库改动，动工前需用户确认范围；`engineVersion=0.1.0` 来自 `4dgs-viewer/package.json`（版本号偏旧，与台账 v0.9.x 是两套口径，后续统一）。
+**边界与诚实声明**：本机为无头 SwiftShader 验证，真实 WebGPU 渲染与 UI 观感需桌面 Chrome 人工确认；形态 B/C 涉及 web3D 仓库改动，动工前需用户确认范围；`engineVersion=0.1.0` 来自 `engine/package.json`（版本号偏旧，与台账 v0.9.x 是两套口径，后续统一）。

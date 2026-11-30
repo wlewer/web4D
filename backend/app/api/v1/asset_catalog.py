@@ -30,7 +30,7 @@ router = APIRouter(tags=["asset-catalog"])
 _PROJECT = Path(__file__).resolve().parents[4]
 _VIS = _PROJECT / "models" / "4DGS" / "visionary"
 _GLB = _PROJECT / "models" / "3DGS" / "compliant"
-_GRACIA = _PROJECT / "gracia-local"
+_GRACIA = _PROJECT / "runtime/gracia"
 # 作品墙展示开关的持久化位置：项目根 config/ 不被 .gitignore 忽略，clone 后可入库共享。
 _VISIBILITY = _PROJECT / "config" / "wall-visibility.json"
 _VIS_LOCK = threading.Lock()

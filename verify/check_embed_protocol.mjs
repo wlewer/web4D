@@ -25,7 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const VIEWER = path.join(ROOT, '4dgs-viewer');
+const VIEWER = path.join(ROOT, 'engine');
 
 const failures = [];
 let total = 0;
@@ -50,7 +50,7 @@ async function main() {
   const outDir = path.join(VIEWER, '.tmp-embed');
   fs.rmSync(outDir, { recursive: true, force: true });
   const tscJs = path.join(VIEWER, 'node_modules', 'typescript', 'bin', 'tsc');
-  if (!fs.existsSync(tscJs)) throw new Error(`找不到 tsc：${tscJs}（先在 4dgs-viewer 里 npm i）`);
+  if (!fs.existsSync(tscJs)) throw new Error(`找不到 tsc：${tscJs}（先在 engine 里 npm i）`);
   execFileSync(
     process.execPath,
     [

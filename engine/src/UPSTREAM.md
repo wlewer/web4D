@@ -12,7 +12,7 @@
 | 许可证 | Apache-2.0 |
 | 当前锚定 commit | `76a2b93`（2026-10-15，*update project url*） |
 | 本地参考克隆 | `vendors/Visionary/`（只读，不参与构建） |
-| 导入方式 | 拷贝 `vendors/Visionary/src` → `4dgs-viewer/src`，**不做 npm 依赖** |
+| 导入方式 | 拷贝 `vendors/Visionary/src` → `engine/src`，**不做 npm 依赖** |
 
 导入方式选择「源码拷贝」而非「包依赖」的原因：上游未发布 npm 包，且我们需要改内部管线（时间维度），Fork 式维护更直接。
 
@@ -20,7 +20,7 @@
 
 ## 2. 改动清单
 
-> 判定方法：`diff -rq 4dgs-viewer/src vendors/Visionary/src`
+> 判定方法：`diff -rq engine/src vendors/Visionary/src`
 > **没有出现在本表里的差异，都是尚未记录的改动 —— 升级前必须先补录。**
 
 | # | 文件 | 类型 | 内容 | 引入版本 |
@@ -84,7 +84,7 @@ cd ../.. && bash scripts/diff-upstream.sh
 ### 自动检查上游是否有新版
 
 ```bash
-cd 4dgs-viewer && node scripts/check-upstream.mjs
+cd engine && node scripts/check-upstream.mjs
 ```
 
 输出示例：
@@ -124,5 +124,5 @@ cd 4dgs-viewer && node scripts/check-upstream.mjs
 | FreeTimeGS | AGPL-3.0 | 强传染，拷贝即要求全产品 AGPL |
 | 4DGT | CC BY-NC 4.0 | 禁商用 |
 
-这两者只允许**阅读语义定义**，禁止把实现拷贝进 `4dgs-viewer/src` 或 `frontend/src`。
-提交前自检：`grep -rn "freetime\|FreeTimeGsVanilla\|4DGT" 4dgs-viewer/src frontend/src` 必须为空。
+这两者只允许**阅读语义定义**，禁止把实现拷贝进 `engine/src` 或 `frontend/src`。
+提交前自检：`grep -rn "freetime\|FreeTimeGsVanilla\|4DGT" engine/src frontend/src` 必须为空。

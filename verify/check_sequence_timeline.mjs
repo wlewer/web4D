@@ -7,7 +7,7 @@ import {
   prefetchAt,
   localTimeAt,
   nextIndex,
-} from '../4dgs-viewer/src/sequence/timeline.ts';
+} from '../engine/src/sequence/timeline.ts';
 
 const segs = Array.from({ length: 10 }, (_, i) => ({ start: i * 5, dur: 5 }));
 const tail = [...Array.from({ length: 9 }, (_, i) => ({ start: i * 5, dur: 5 })), { start: 45, dur: 0.7 }];

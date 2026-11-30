@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 INVENTORY = ROOT / "verify/out/gracia-store/inventory-v2.json"
-REGISTRY = ROOT / "gracia-local/mint-assets.json"
+REGISTRY = ROOT / "runtime/gracia/mint-assets.json"
 CAP_MB = 512
 
 # R8 页面实测（probe_streamable_buttons.cjs，2026-11-30）：详情页无 Stream in 2D + Play。

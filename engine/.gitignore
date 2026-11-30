@@ -6,3 +6,4 @@ dist/
 *.log
 # 4DV 真实资产转码产物：第三方版权，仅本机验证，禁止提交
 public/models/real4dgs-*.onnx
+dist-bundle/

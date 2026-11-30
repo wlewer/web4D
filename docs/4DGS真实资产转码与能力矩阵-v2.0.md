@@ -3,7 +3,7 @@
 > 2026-11-15 通宵迭代。承接 `真实4DGS资产本地化-4DV与Gracia-v1.0.md` 与
 > `4DGS渲染引擎与4DV.ai原理-v1.0.md`。
 > **本轮核心结论：4DV 的 `.c.ply` 私有 4DGS 格式已被完整逆向，并用原厂 WASM 解码真值逐点校准；
-> 真实重建资产已转码进项目自有渲染引擎（`4dgs-viewer`），60 FPS 出画面。**
+> 真实重建资产已转码进项目自有渲染引擎（`engine`），60 FPS 出画面。**
 
 ---
 
@@ -23,7 +23,7 @@
 
 ## 1. 四套实现能力矩阵（横向拉平）
 
-| 能力 | `4dv-local` :3002 | `gracia-local` :3003 | `4dgs-viewer` :3001 | `Player.tsx` 抽象 |
+| 能力 | `runtime/4dv` :3002 | `runtime/gracia` :3003 | `engine` :3001 | `Player.tsx` 抽象 |
 |---|---|---|---|---|
 | 渲染代码归属 | 原厂 viewer（镜像） | 原厂 SDK（镜像） | **自有**（Visionary 核心 + 自写 boot/转码器） | 项目自身 |
 | 资产 | 4DV `.c.ply` 9 段 191 MiB | Gracia `.mint` 16 片 187 MiB | **4DV 解码转码 ONNX 51 MB** + 程序化 11 MB | 24 路视频矩阵（占位） |
@@ -44,9 +44,9 @@
 |---|---|---|---|
 | A1 | `frontend/src/pages/Player.tsx:11-14, 585-603`（v0.7.0 时） | 三个 URL 只定义为常量并渲染成 `<a href>`，**没有注册进 `(view,time)` 渲染源枚举**；`MATRIX_URLS` 仍是唯一真实驱动源 | ✅ **v0.8.0 已修**，见 `docs/4DGS渲染源接线与宿主桥接-v2.1.md` |
 | A2 | `verify/probe-final-clean.cjs:5`（旧版） | 4DV 用例 `click:false`，清洁度检查只覆盖 2D 预览视频层，`consoleErrors=0` 是**假绿** | ✅ 本轮已修，改为 `locator('text=Interact').click()` 并延长等待 |
-| A3 | `4dgs-viewer/src/web4d-boot.ts`（旧版） | `MODEL_URL` 写死单一合成资产，真实资产无法进入 | ✅ 已修，`ASSETS` 三项 + URL `?model=` 切换 |
+| A3 | `engine/src/web4d-boot.ts`（旧版） | `MODEL_URL` 写死单一合成资产，真实资产无法进入 | ✅ 已修，`ASSETS` 三项 + URL `?model=` 切换 |
 | A4 | `module.py:282/332/368` | 台账三条已登记，但前端无对应数据源接线 | ✅ **v0.8.0 已修**：`RENDER_SOURCES` 注册表 + `gs-render-source` 台账项 |
-| A5 | `gracia-local/serve.cjs:37-42` | `/chunks` 过滤掉不存在的 index 后返回**变长数组**，若 SDK 按位置映射会错位；实测 16 片全 200、`0:20/0:25` 正常，判据覆盖 | **P2 观察**，不擅自改第三方协议 |
+| A5 | `runtime/gracia/serve.cjs:37-42` | `/chunks` 过滤掉不存在的 index 后返回**变长数组**，若 SDK 按位置映射会错位；实测 16 片全 200、`0:20/0:25` 正常，判据覆盖 | **P2 观察**，不擅自改第三方协议 |
 
 > 审计纪律：以上每条均回读源码确认行号，未采用并行子代理的转述结论。
 
@@ -224,9 +224,9 @@ color    = (rgb - 0.5) / SH_C0             # 4DV 给的是最终 RGB，Visionary
 2. **观赏版做了 3 处参数适配**（σ² 下界、dt 钳制、opacity 增益），严格版保留原厂参数供对照。
    这些是为「单分片连续播放」的工程适配，不是格式还原。
 3. **资产与前端版权归 4DV.ai / Gracia**，仅本机技术验证，不得商用、再分发或提交公开仓库；
-   三个服务只绑 `127.0.0.1`；`4dv-local/`、`gracia-local/` 均有 `.gitignore` 排除第三方资产。
+   三个服务只绑 `127.0.0.1`；`runtime/4dv/`、`runtime/gracia/` 均有 `.gitignore` 排除第三方资产。
 4. **程序化合成 ONNX ≠ 真实重建资产**，两者不可混用。
-5. `gracia-local` 的 `.mint` 仍是私有容器，本轮未做格式逆向（4DV 的 PLY 更开放，优先攻坚）。
+5. `runtime/gracia` 的 `.mint` 仍是私有容器，本轮未做格式逆向（4DV 的 PLY 更开放，优先攻坚）。
 
 ---
 
@@ -240,12 +240,12 @@ color    = (rgb - 0.5) / SH_C0             # 4DV 给的是最终 RGB，Visionary
 
 ### P1（v0.8.0 更新）
 - ✅ 真实资产解码 / 真值校准 / 自有引擎出画面
-- ✅ 把 `4dgs-viewer` 的相机/时间轴参数通过 `postMessage` 暴露给宿主页面（v2.1 §3）
+- ✅ 把 `engine` 的相机/时间轴参数通过 `postMessage` 暴露给宿主页面（v2.1 §3）
 - ⬜ 把 120k 采样升级为「按时间窗分片 + 按需预取」，逼近原厂 96 万点画质
   （可复用 v2.1 的 frame 通道下发时间窗索引）
 
 ### P2
-- ⬜ `gracia-local/serve.cjs:37-42` 变长 `/chunks` 数组的索引对齐验证（加一条按 index 配对的运行时探针）
+- ⬜ `runtime/gracia/serve.cjs:37-42` 变长 `/chunks` 数组的索引对齐验证（加一条按 index 配对的运行时探针）
 - ⬜ 抽取 `make_4dgs_onnx.py` 与 `make_real4dgs_onnx.py` 的公共契约常量
 - ⬜ CloudGPU 跑 FreeTimeGS 自产可商用资产
 
@@ -255,7 +255,7 @@ color    = (rgb - 0.5) / SH_C0             # 4DV 给的是最终 RGB，Visionary
 
 ```bash
 P=.venv/Scripts/python.exe; W=verify
-F=4dv-local/4dgs/demo/wedding/100w+sh0_v2/00.c.ply
+F=runtime/4dv/4dgs/demo/wedding/100w+sh0_v2/00.c.ply
 
 # 1) 解码（格式规范见 §2）
 $P $W/decode_4dv_ply.py $F --out $W/real4dgs-wedding-full.npz
@@ -266,12 +266,12 @@ $P $W/verify_decode_truth.py            # 期望 10/10 ALL GREEN
 
 # 3) 转码成自有引擎资产
 $P $W/make_real4dgs_onnx.py --npz $W/real4dgs-wedding-full.npz \
-   --out 4dgs-viewer/public/models/real4dgs-wedding.onnx \
+   --out engine/public/models/real4dgs-wedding.onnx \
    --n 120000 --span 8 --sigma-clamp 2 --max-scale 0.05 --focus 4 \
    --dt-clamp 0.2 --opacity-gain 1.5
 
 # 4) 启动与验收
-node 4dgs-viewer/node_modules/vite/bin/vite.js --host 127.0.0.1 --port 3001
+node engine/node_modules/vite/bin/vite.js --host 127.0.0.1 --port 3001
 node $W/probe-real4dgs.cjs real final       # 截图 + console/外部请求检查
 node $W/probe-final-clean.cjs               # 四个播放器清洁度（含 Interact 真路径）
 ```
@@ -296,8 +296,8 @@ node $W/probe-final-clean.cjs               # 四个播放器清洁度（含 Int
 | `verify/4dv-wgsl-extract.txt` | 从原厂 JS 抽出的 WGSL 解码规范原文 |
 | `verify/make_real4dgs_onnx.py` | 真实资产 → Visionary Gaussian Generator ONNX |
 | `verify/probe-real4dgs.cjs` | 自有引擎出画面验收探针 |
-| `4dgs-viewer/public/models/real4dgs-wedding*.onnx` | 转码产物（观赏版 / 严格版，51 MB） |
-| `4dgs-viewer/src/web4d-boot.ts` / `index.html` | 资产切换 UI 与 URL 参数 |
+| `engine/public/models/real4dgs-wedding*.onnx` | 转码产物（观赏版 / 严格版，51 MB） |
+| `engine/src/web4d-boot.ts` / `index.html` | 资产切换 UI 与 URL 参数 |
 | `verify/probe-final-clean.cjs` | 修掉 4DV「假绿」，扩到四个播放器 |
 | `docs/4DGS真实资产转码与能力矩阵-v2.0.md` | 本文档 |
 
@@ -345,12 +345,12 @@ timtalk_t1 45.7s/10（源无 SH，DC）、wedding 8s/2、corgi 8s/2、newjazz 30
 ## 11. 作品墙补齐（2026-11-29 晚）
 
 - **4DV 官方目录 = 12 例**：线上 `api/v1/viewer?showdemo=4dv` 与本地清单逐项 diff 为空；"下载不全面"的实际缺口只有
-  dance_color 的 **1 个分段文件** `new_dance_color_seg2400-2706_mvc.4dv`（63.4MB）。已用 `4dv-local/tools/fetch_demo_cases.py`
+  dance_color 的 **1 个分段文件** `new_dance_color_seg2400-2706_mvc.4dv`（63.4MB）。已用 `runtime/4dv/tools/fetch_demo_cases.py`
   增量补下（skip 已完成 + .part 续传），15/15 齐 → `build_4dv_sequence.py --case dance_color` 重建为 **15 段 / 73.0s**
   全片流式（sidecar 归一化 distinct=1，实测 36.5s→第 8/15 段、69.35s→第 14/15 段）。
-- **Gracia 本地 5 个流上墙**：`gracia-local/stream/*` 是之前下载的 mint v6 / rigel v4 私有流（2.5GB，**非高斯容器**）。
+- **Gracia 本地 5 个流上墙**：`runtime/gracia/stream/*` 是之前下载的 mint v6 / rigel v4 私有流（2.5GB，**非高斯容器**）。
   原厂 viewer 的 demos.json 仅登记了 Fashion，现已补全 5 条，并给 `index.html` 增加 `?stream=<streamingId>` 深链。
   作品墙新增分组「Gracia 官方流（原厂渲染 · 非高斯）」，`renderer=iframe`、卡片明确标注「原厂私有流 · 非高斯 / iframe 嵌入」，
-  不混入自研高斯引擎；海报由原厂渲染器逐场景截图生成（`gracia-local/posters/<id>.png`）。
+  不混入自研高斯引擎；海报由原厂渲染器逐场景截图生成（`runtime/gracia/posters/<id>.png`）。
 - **当前墙**：23 张卡 = 12（4DV 官方采集）+ 6（Visionary ONNX）+ 5（Gracia 原厂流）；筛选 全部23 / 4DGS17 / 骨骼高斯1 / 原厂流5。
   目录接口 counts：total=38（含 15 张网格，归资产实验室）；门禁 `check_asset_catalog --api` 对 iframe 数量/URL/海报做断言。

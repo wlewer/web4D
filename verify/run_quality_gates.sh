@@ -9,8 +9,8 @@ PY=.venv/Scripts/python.exe
 fail=0
 step() { printf '\n=== %s ===\n' "$1"; }
 
-step "tsc: 4dgs-viewer"
-(cd 4dgs-viewer && npx tsc -b) || fail=1
+step "tsc: engine"
+(cd engine && npx tsc -b) || fail=1
 
 step "unit: sequence timeline"
 node --experimental-strip-types verify/check_sequence_timeline.mjs || fail=1

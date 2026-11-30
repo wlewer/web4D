@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const VIEWER = path.join(ROOT, '4dgs-viewer');
+const VIEWER = path.join(ROOT, 'engine');
 const BASE = 'http://127.0.0.1:5180/engine';
 const ARGS = process.argv.slice(2);
 const HEADED = ARGS.includes('--headed');

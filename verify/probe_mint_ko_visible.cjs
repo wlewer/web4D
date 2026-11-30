@@ -1,7 +1,7 @@
 /** 验证商店 KO mint 在本地播放器里「人物真的可见」（不是只有舞台）。 */
 const { chromium } = require('C:/Users/boston/.workbuddy/binaries/node/workspace/node_modules/playwright');
 const fs = require('fs');
-const OUT = 'D:/HBuilderProjects/web4D/verify/out/gracia-local-mint';
+const OUT = 'D:/HBuilderProjects/web4D/verify/out/runtime/gracia-mint';
 fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {

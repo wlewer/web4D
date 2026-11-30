@@ -5,8 +5,8 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 
-const PLY = 'D:/HBuilderProjects/web4D/4dv-local/4dgs/demo/wedding/200w+sh2_v2/00.c.ply';
-const JS_PATH = 'D:/HBuilderProjects/web4D/4dv-local/viewer/js/Be5bLcal.js';
+const PLY = 'D:/HBuilderProjects/web4D/runtime/4dv/4dgs/demo/wedding/200w+sh2_v2/00.c.ply';
+const JS_PATH = 'D:/HBuilderProjects/web4D/runtime/4dv/viewer/js/Be5bLcal.js';
 const OUT = 'D:/HBuilderProjects/web4D/verify/4dv-sh-truth-wedding.json';
 const ANCHOR = 'async function Gc(e, x, { numSplats: t, is4D: a, shBands: n, elements: r }, s, o, i, c, A, d, l) {';
 

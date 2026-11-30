@@ -15,14 +15,14 @@ __pycache__/
 .test-tmp/
 
 # 验证脚本里 tsc 的临时编译输出（check_4dgs_ts.mjs / check_ftgs_official_player.mjs）
-4dgs-viewer/.tmp-4dgs*/
-4dgs-viewer/.tmp-*/
+engine/.tmp-4dgs*/
+engine/.tmp-*/
 
 # ---- 构建产物 ----
 dist/
 build/
 # 嵌入 SDK 的独立产物（npm run build:sdk 生成，宿主用 npm i / CDN 分发）
-4dgs-viewer/dist-sdk/
+engine/dist-sdk/
 *.tsbuildinfo
 .vite/
 
@@ -43,8 +43,8 @@ build/
 *.glb
 *.fbx
 *.wasm
-4dgs-viewer/src/ort/
-4dgs-viewer/public/models/
+engine/src/ort/
+engine/public/models/
 backend/models/
 verify/rocket_seg/
 verify/assets/
@@ -96,3 +96,35 @@ Thumbs.db
 /models/*
 !/models/README.md
 !/models/catalog.json
+
+# ---- 本地运行时数据（原厂播放器/私有流/参考 demo）----
+/runtime/*
+!/runtime/README.md
+
+# ---- verify/ 根只放脚本；运行产物一律进 verify/out（已忽略）----
+/verify/*.png
+/verify/*.jpg
+/verify/*.jpeg
+/verify/*.webp
+/verify/*.npz
+/verify/*.bak
+/verify/*.log
+/verify/backups_*
+/verify/rocket_seg
+/verify/tmp
+/verify/shots
+
+# runtime/gracia 里的“播放器源码”仍入库（数据 mint/stream/pc/dist 继续忽略）
+!/runtime/gracia/
+/runtime/gracia/*
+!/runtime/gracia/index.html
+!/runtime/gracia/serve.cjs
+!/runtime/gracia/demos.json
+!/runtime/gracia/mint-assets.json
+!/runtime/gracia/README.md
+!/runtime/gracia/tools/
+!/runtime/gracia/tools/**
+
+# 本地鉴权 token 绝不入库
+runtime/gracia/tools/view_token.txt
+*.view_token

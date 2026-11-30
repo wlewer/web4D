@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path("D:/HBuilderProjects/web4D")
-LOCAL = ROOT / "gracia-local"
+LOCAL = ROOT / "runtime/gracia"
 DEMOS = LOCAL / "demos.all.json"
 failures: list[str] = []
 
@@ -87,7 +87,7 @@ def main() -> int:
           old_format and not fake_ok, f"metas={len(metas)} fakeRed={not fake_ok}")
 
     total_mb = sum(p.stat().st_size for p in LOCAL.rglob("*") if p.is_file()) / 1048576
-    print(f"\n{5 - len(failures)}/5 PASS · gracia-local 共 {total_mb:.1f} MiB"
+    print(f"\n{5 - len(failures)}/5 PASS · runtime/gracia 共 {total_mb:.1f} MiB"
           + (f"  FAILED={failures}" if failures else ""))
     return 1 if failures else 0
 

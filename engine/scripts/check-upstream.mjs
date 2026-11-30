@@ -4,10 +4,10 @@
  *
  * 一次跑出两件事：
  *   ① 上游有没有新版（vendors/Visionary 的 origin/main 相对锚点 commit 落后多少）
- *   ② 我们的拷贝相对上游改了什么（4dgs-viewer/src vs vendors/Visionary/src）
+ *   ② 我们的拷贝相对上游改了什么（engine/src vs vendors/Visionary/src）
  *
  * 用法：
- *   cd 4dgs-viewer && node scripts/check-upstream.mjs [--fetch]
+ *   cd engine && node scripts/check-upstream.mjs [--fetch]
  *   --fetch  先 git fetch 再比较（需网络）
  */
 import { execSync } from 'node:child_process';
@@ -104,7 +104,7 @@ function walk(dir, base = dir, out = []) {
 const sha = (p) => createHash('sha1').update(readFileSync(p)).digest('hex').slice(0, 12);
 
 function reportLocalDiff() {
-  console.log('\n【2】我们的改动（4dgs-viewer/src vs vendors/Visionary/src）');
+  console.log('\n【2】我们的改动（engine/src vs vendors/Visionary/src）');
   const srcA = resolve(VIEWER, 'src');
   const srcB = resolve(VENDOR, 'src');
   if (!existsSync(srcB)) {
@@ -141,7 +141,7 @@ function reportLicenses() {
   console.log('\n【3】许可证红线自检');
   const forbidden = ['FreeTimeGsVanilla', 'FreeTimeGS', '4DGT'];
   const hits = [];
-  for (const dir of ['4dgs-viewer/src', 'frontend/src']) {
+  for (const dir of ['engine/src', 'frontend/src']) {
     for (const kw of forbidden) {
       const r = sh(`grep -rn "${kw}" "${resolve(ROOT, dir)}" 2>/dev/null`, ROOT, true);
       if (r) hits.push({ dir, kw, r });

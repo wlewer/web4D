@@ -17,11 +17,10 @@
 --------------------------
   控制台首页            http://127.0.0.1:5180/
   4D 播放器             http://127.0.0.1:5180/player
-  入口与服务（在线状态）http://127.0.0.1:5180/services
   自研 WebGPU 4DGS 引擎 http://127.0.0.1:5180/engine/?model=hq
   本地资产实验室        http://127.0.0.1:5180/engine/assets-lab.html
   4DV 原厂镜像          http://127.0.0.1:5180/dv/viewer/wedding?nowheel&lang=en&showdemo=4dv&autostart=1
-  Gracia 原厂镜像       http://127.0.0.1:5180/gracia/
+  Gracia 原厂镜像       http://127.0.0.1:5180/gracia/（私有编码）
   后端模块台账          http://127.0.0.1:5180/api/v1/modules
 
 说明：/engine、/dv、/gracia 由 5180 的 Vite 插件在**同一进程内**托管
@@ -55,7 +54,7 @@
    装 Node.js 18 或更高版本，然后重新打开这个窗口（PATH 不会在旧窗口生效）。
 
 4) 提示缺少依赖
-   在 4dgs-viewer 和 frontend 两个目录里各执行一次 npm install，
+   在 engine 和 frontend 两个目录里各执行一次 npm install，
    并确认项目 .venv 已建好（启动器会预检 .venv/Scripts/python.exe）。
 
 5) 画面黑屏 / 提示不支持 WebGPU

@@ -1,5 +1,5 @@
 /**
- * 自有渲染器（4dgs-viewer）验收：4DV 真实 4DGS 资产是否真的出画面。
+ * 自有渲染器（engine）验收：4DV 真实 4DGS 资产是否真的出画面。
  * 覆盖：初始画面 / 三个时间点 / 拖拽视角 / console error / 外部请求 / 模型切换。
  */
 const { chromium } = require('C:/Users/boston/.workbuddy/binaries/node/workspace/node_modules/playwright');

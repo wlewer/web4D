@@ -17,7 +17,7 @@ class WorkerSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="WEB4D_WORKER_", extra="ignore")
 
-    jobs_root: str = str(_ROOT / "jobs")
+    jobs_root: str = str(_ROOT.parent / "runtime" / "gpu-jobs")
     auth_token: str = ""
     # 默认必须先显式开启 dry-run，避免生产误把模拟视频当真实 4DAnyone 输出
     dry_run: bool = False

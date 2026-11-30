@@ -106,9 +106,9 @@ end_header
 
 | 目录 | 作用 | 启动 |
 |---|---|---|
-| `4dv-local/` | 官方 viewer 前端（24 JS chunk + CSS + 5 WASM + 字体/海报）+ `/api/v1/viewer` 清单 + rocket/wedding 资产 | `node serve.cjs` → **:3002** |
-| `gracia-local/` | 官方 HTML + 两个 SDK JS + 本地 PlayCanvas + 复刻的 `/header` `/chunks` 流服务 + Fashion 16 分片 | `node serve.cjs` → **:3003** |
-| `4dgs-viewer/` | 上一版 Visionary WebGPU + ONNX 渲染器 | `npm run dev` → **:3001** |
+| `runtime/4dv/` | 官方 viewer 前端（24 JS chunk + CSS + 5 WASM + 字体/海报）+ `/api/v1/viewer` 清单 + rocket/wedding 资产 | `node serve.cjs` → **:3002** |
+| `runtime/gracia/` | 官方 HTML + 两个 SDK JS + 本地 PlayCanvas + 复刻的 `/header` `/chunks` 流服务 + Fashion 16 分片 | `node serve.cjs` → **:3003** |
+| `engine/` | 上一版 Visionary WebGPU + ONNX 渲染器 | `npm run dev` → **:3001** |
 
 ### 3.1 关键技术处理
 
@@ -170,7 +170,7 @@ http://127.0.0.1:3003/                                               # Gracia �
 | 优先级 | 动作 | 触碰核心路径 | 独立 PR 回归 |
 |---|---|---|---|
 | **P0** | 把 4DV `.c.ply` 注册为 Player **第三种 `(view,time)` 渲染源**（只读播放，先保留原厂播放器作独立入口） | 否（新增入口） | 否 |
-| **P1** | 解析 `packed_position/rotation/scale/color/motion/time` 六个 uint32 → 标准 3DGS PLY，接入 `4dgs-viewer` 自有渲染管线，脱离 4DV 前端 | 是（渲染源解码层） | **是** |
+| **P1** | 解析 `packed_position/rotation/scale/color/motion/time` 六个 uint32 → 标准 3DGS PLY，接入 `engine` 自有渲染管线，脱离 4DV 前端 | 是（渲染源解码层） | **是** |
 | **P1** | 参照 `chunk` 包围盒 + `timeOption` 实现项目自己的**分段 + 时间树**，把 `.4dv` manifest 契约从「帧矩阵」升级为「分段高斯」 | 是（manifest / Player） | **是** |
 | **P2** | 用 `sog4d` / SOG 压缩思路降低资产体积（当前 180MB/25s 太大） | 是（资产管线） | **是** |
 | **P2** | 训练端 FreeTimeGS / 4DAnyone 产出**自有可商用** 4DGS 资产 | 否（离线管线） | 是 |
@@ -205,13 +205,13 @@ http://127.0.0.1:3003/                                               # Gracia �
 
 | 文件 | 说明 |
 |---|---|
-| `4dv-local/serve.cjs` | 本地静态服务 + `/api/v1/viewer` + Range/COOP/COEP |
-| `4dv-local/tools/fetch_assets.py` | 幂等下载 77 个文件（191 MiB） |
-| `4dv-local/tools/relocalize.py` | 域名改写（含 `.orig` 备份） |
-| `4dv-local/viewer/index.html` | 本地化入口页 |
-| `gracia-local/serve.cjs` | 静态服务 + 复刻 `/header` `/chunks` 流协议 |
-| `gracia-local/tools/fetch_stream.py` | 下载 header + 16 chunks + 音频（186 MiB） |
-| `gracia-local/tools/build_page.py` | 由官方 HTML 生成本地页 |
+| `runtime/4dv/serve.cjs` | 本地静态服务 + `/api/v1/viewer` + Range/COOP/COEP |
+| `runtime/4dv/tools/fetch_assets.py` | 幂等下载 77 个文件（191 MiB） |
+| `runtime/4dv/tools/relocalize.py` | 域名改写（含 `.orig` 备份） |
+| `runtime/4dv/viewer/index.html` | 本地化入口页 |
+| `runtime/gracia/serve.cjs` | 静态服务 + 复刻 `/header` `/chunks` 流协议 |
+| `runtime/gracia/tools/fetch_stream.py` | 下载 header + 16 chunks + 音频（186 MiB） |
+| `runtime/gracia/tools/build_page.py` | 由官方 HTML 生成本地页 |
 | `verify/probe-site.cjs` | 通用运行时网络取证探针 |
 | `verify/probe-4dv-interact.cjs` | 4DV 交互模式 / 双轴验收 |
 | `verify/probe-gracia-offline.cjs` | Gracia 离线断言 / 双轴验收 |
@@ -219,9 +219,9 @@ http://127.0.0.1:3003/                                               # Gracia �
 
 ```bash
 # 4DV（两个 demo 已内置）
-cd 4dv-local && node serve.cjs          # :3002
+cd runtime/4dv && node serve.cjs          # :3002
 # Gracia（Fashion 已内置）
-cd gracia-local && node serve.cjs       # :3003
+cd runtime/gracia && node serve.cjs       # :3003
 # 复验
 node verify/probe-4dv-interact.cjs wedding 4dv-wedding
 node verify/probe-gracia-offline.cjs

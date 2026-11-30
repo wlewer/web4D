@@ -1,7 +1,7 @@
 # 4DGS 插件化与宿主嵌入 · v1.0
 
 > 2026-11-15 · 对应播放器 `VIEWER_BUILD 0.9.7` / 嵌入协议 **v1**
-> 代码：`4dgs-viewer/src/embed/{protocol,bridge,host-sdk,web4d-element,index}.ts`
+> 代码：`engine/src/embed/{protocol,bridge,host-sdk,web4d-element,index}.ts`
 > 验收：`verify/check_embed_protocol.mjs`（48 项）、`verify/check_embed_runtime.mjs`（34 项）
 
 ---

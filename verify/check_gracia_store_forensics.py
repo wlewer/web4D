@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 STORE = ROOT / "verify/out/gracia-store"
 INV = STORE / "inventory-v2.json"
 DEFAULT_MINT = STORE / "dl/wheel-of-wonder.mint"
-JUGGLER = ROOT / "gracia-local/stream/236b8935-af2c-4345-9d51-93ebca7ec168/header.json"
+JUGGLER = ROOT / "runtime/gracia/stream/236b8935-af2c-4345-9d51-93ebca7ec168/header.json"
 
 SANT_MAGIC = 0x544E4153  # "SANT" little-endian
 LEVEL_STRIDE = 1264

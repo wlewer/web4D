@@ -76,6 +76,10 @@ export function getDefaultOrtWasmPaths(): string {
   if (typeof window === 'undefined' || !window.location?.href) {
     return FALLBACK_ORT_WASM_PATHS;
   }
+  // 构建产物：wasm/mjs 由 scripts/build-engine-bundle.mjs 拷到 <base>/ort/，
+  // 不能再指到源码目录 src/ort/（web3D /app/web4d/ 下会 404）。
+  const env = (import.meta as any).env || {};
+  if (env.PROD) return `${env.BASE_URL || '/'}ort/`;
   return new URL('src/ort/', window.location.href).href;
 }
 
