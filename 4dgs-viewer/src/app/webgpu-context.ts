@@ -4,7 +4,7 @@ import { getDefaultOrtWasmPaths } from '../config/ort-config';
 // 默认 dummy 模型的 URL（打包时随包发布）
 // 注意：visionary 开源版无 public/ 目录，根路径 '/models/...' 在生产构建中无法解析，
 // 故使用 bundler 友好的 import.meta.url 形式（vite 会哈希并打包该资源）。
-export const DEFAULT_DUMMY_MODEL_URL = new URL('../../models/onnx_dummy.onnx', import.meta.url).toString();
+export const DEFAULT_DUMMY_MODEL_URL = new URL('../../models/4DGS/masters/onnx_dummy.onnx', import.meta.url).toString();
 // export const DEFAULT_DUMMY_MODEL_URL = '/models/onnx_dummy.onnx';
 
 export async function initWebGPU(canvas: HTMLCanvasElement) {
@@ -66,7 +66,7 @@ export async function initWebGPU(canvas: HTMLCanvasElement) {
   context.configure({ device, format, alphaMode: 'premultiplied' });
 
   // 5) （可选）立即构造一个“空模型” session，强制 ORT 绑定到这个 device（避免后续懒创建）
-  // const bytes = await (await fetch('/models/onnx_dummy.onnx')).arrayBuffer();
+  // const bytes = await (await fetch('/models/4DGS/masters/onnx_dummy.onnx')).arrayBuffer();
   // await ort.InferenceSession.create(bytes, { executionProviders: ['webgpu'] });
 
   // 6) 断言 ORT 的 device 确实就是我们注入的这一个
@@ -102,7 +102,7 @@ export interface WebGPUInitOptions {
   preferShareWithOrt?: boolean;
   /**
    * When ORT is present and sharing is preferred, attempt to force-init ORT's device by
-   * spinning up a tiny dummy session from this URL if needed. Example: "/models/onnx_dummy.onnx".
+   * spinning up a tiny dummy session from this URL if needed. Example: "/models/4DGS/masters/onnx_dummy.onnx".
    */
   dummyModelUrl?: string | null;
   /** Pass-through to navigator.gpu.requestAdapter */

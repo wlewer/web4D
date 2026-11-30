@@ -397,6 +397,20 @@ SEED_MODULES: list[dict] = [
                     "demos.json 精简为 Fashion、favicon 返回 204；实测 0:14→0:20/0:25，拖拽后人物由正面变侧面"
                 ),
             },
+            {
+                "version": "v0.2.0",
+                "summary": "商店整包 mint 6 件上墙 + 页面 Stream in 2D 判据 + 本地地台显隐开关",
+                "tech_notes": (
+                    "从 projects?page=2 逐个点击进入取证：API 的 isDynamic/is2D/partType 三项全绿会假绿——"
+                    "Raw Meets Raw / Juggler / In the Middle of the Party 实际只有视频预览，无 Stream in 2D/Play，"
+                    "固化 R8 页面判据黑名单；按 KO 基准下载 The Swing / Aim High / Day-One Fans / Il Pizzaiolo，"
+                    "mint-assets.json → catalog 自动 available → Wall 单一连续网格自动上墙，共 6 件可交互真 4DGS；"
+                    "下载器修 detail 声明比 CDN 实际虚高 545,891B 导致末片永远 416 的真 bug（改读 Content-Range 真值）；"
+                    "index.html 加本地地台显隐开关（◎/◌，用户显式选择优先于天空预设，不依赖 HDR 网络，断网可用），"
+                    "顺带补 data-URI favicon 消除预存 404；验收 check_gracia_pedestal 静态 15/15 + "
+                    "probe_pedestal_toggle 运行时 5/5 + probe_wall_pedestal_click 作品墙 iframe 6/6，全绿。"
+                ),
+            },
         ],
     },
     {

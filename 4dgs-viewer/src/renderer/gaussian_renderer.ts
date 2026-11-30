@@ -641,7 +641,9 @@ export class GaussianRenderer implements IRenderer {
     return {
       maxSHDegree: Math.min(args.maxSHDegree ?? pointCloud.shDeg, this.shDegree),
       showEnvMap: args.showEnvMap ?? true,
-      mipSplatting: args.mipSplatting ?? pointCloud.mipSplatting ?? false,
+      // 默认开 mip-splatting：修正 RenderSettings 错位前后一直是它的效果（mip 位曾误读
+      // showEnvMap=1），保持既有画质基线；界面关闭即走纯 2D 核。
+      mipSplatting: args.mipSplatting ?? pointCloud.mipSplatting ?? true,
       kernelSize: args.kernelSize ?? pointCloud.kernelSize ?? DEFAULT_KERNEL_SIZE,
       walltime: args.walltime ?? 1.0,
       sceneExtend: args.sceneExtend ?? sceneSize,

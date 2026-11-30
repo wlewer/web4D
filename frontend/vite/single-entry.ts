@@ -134,6 +134,38 @@ const GRACIA_API_ALIASES = [
 const DV_API_PREFIX = "/api/v1/viewer";
 
 // 与 4dv-local/serve.cjs 的 AUTO_SCRIPT 保持一致：自动点「Interact」进入真 3DGS
+/**
+ * 子 Vite 在 middlewareMode 下仍会注入 HMR 客户端；它连不上 ws（hmr:false 没给端口），
+ * 就每分钟 ping http://127.0.0.1:24678/engine/ 一次，Network 里满屏 net::ERR_CONNECTION_REFUSED。
+ * 这里用同签名 stub 换掉：保留命名导出与 style 注入，去掉 ws/ping/整页 reload。
+ */
+const VITE_CLIENT_STUB = `
+const hotModules = new Map();
+export const injectQuery = (url, query) => url + (url.includes('?') ? '&' : '?') + query;
+export const createHotContext = (owner) => {
+  let ctx = hotModules.get(owner);
+  if (!ctx) {
+    ctx = { data: {}, accept() {}, dispose() {}, prune() {}, decline() {}, invalidate() {}, on() {}, off() {}, send() {} };
+    hotModules.set(owner, ctx);
+  }
+  return ctx;
+};
+export const updateStyle = (id, content) => {
+  let el = document.querySelector('style[data-vite-dev-id="' + id + '"]');
+  if (!el) {
+    el = document.createElement('style');
+    el.setAttribute('data-vite-dev-id', id);
+    document.head.appendChild(el);
+  }
+  el.textContent = content;
+};
+export const removeStyle = (id) => {
+  const el = document.querySelector('style[data-vite-dev-id="' + id + '"]');
+  if (el) el.remove();
+};
+export class ErrorOverlay extends HTMLElement {}
+`;
+
 const AUTO_SCRIPT = `<script>
 (function(){
   function tryClick(){
@@ -299,6 +331,8 @@ function safeJoin(root: string, pathname: string): string | null {
 
 // ---------------------------------------------------------------- 上下文
 interface HostContext {
+  /** 统一资产根：<repo>/models（3DGS/ 与 4DGS/ 分层） */
+  modelsRoot: string;
   mounts: Mounts;
   engineRoot: string;
   dvRoot: string;
@@ -456,6 +490,27 @@ function handleEngineHtml(res: Res, ctx: HostContext, file: string): void {
 }
 
 /** 解析挂载前缀请求；返回交给子 Vite 的 subPath，或 null 表示未命中挂载 */
+/**
+ * 统一资产根的兼容映射：旧 URL（/models/sequences/... 等）与裸主文件
+ * （/models/real4dgs-*.onnx）继续可用，统一落到 models/{3DGS,4DGS} 分层。
+ * 新代码一律生成 /models/4DGS/... 或 /models/3DGS/...，兼容层只读不改写。
+ */
+const LEGACY_MODEL_PREFIX: Array<[string, string]> = [
+  ["/models/sequences/", "/models/4DGS/sequences/"],
+  ["/models/visionary/", "/models/4DGS/visionary/"],
+  ["/models/4dgs/", "/models/4DGS/container/"],
+  ["/models/posters4d/", "/models/4DGS/posters/"],
+  ["/models/compliant/", "/models/3DGS/compliant/"],
+];
+function resolveModelPath(p: string): string {
+  for (const [from, to] of LEGACY_MODEL_PREFIX) {
+    if (p.startsWith(from)) return to + p.slice(from.length);
+  }
+  const rest = p.slice("/models/".length);
+  if (!rest.includes("/")) return "/models/4DGS/masters/" + rest;
+  return p;
+}
+
 function matchMount(reqUrl: string, mounts: Mounts): { prefix: string; sub: string } | null {
   for (const prefix of Object.values(mounts)) {
     if (reqUrl === prefix) return { prefix, sub: "/" };
@@ -479,6 +534,7 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
     engineRoot: path.join(projectRoot, "4dgs-viewer"),
     dvRoot: path.join(projectRoot, "4dv-local"),
     graciaRoot: path.join(projectRoot, "gracia-local"),
+    modelsRoot: path.join(projectRoot, "models"),
     missingChunks: missingVendorChunks(path.join(projectRoot, "4dv-local")),
   };
 
@@ -577,7 +633,7 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
           // public/models 直读磁盘：子 Vite 的 sirv 在启动时快照目录，资产库新转码的
           // ONNX 不重启就 404（2026-11-18 实测）。这里对模型目录绕过快照，支持 Range。
           if (p.startsWith("/models/")) {
-            const mf = safeJoin(path.join(ctx.engineRoot, "public"), p);
+            const mf = safeJoin(ctx.modelsRoot, resolveModelPath(p));
             if (mf && fs.existsSync(mf) && fs.statSync(mf).isFile()) {
               return sendFile(req, res, ctx, mf, mounts.engine, false);
             }
@@ -592,9 +648,15 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
             // public/ 下还有 embed-mock.html 之类的替身页：不要提前 404，
             // 落到下面的子 Vite 中间件，由它的 public 服务原样提供。
           }
-          // 不要拦截 /@vite/client：子 Vite 转换出的模块会 import 它提供的
-          // injectQuery / createHotContext 等命名导出，返回空模块会让主渲染器
-          // 抛 "does not provide an export named 'injectQuery'"。交给子 Vite 原样提供。
+          // 子 Vite 会注入 HMR 客户端；hmr:false 下它无处可连，只会每秒 ping 24678。
+          // 用同签名 stub 替换（保留 injectQuery/createHotContext/updateStyle）。
+          if (p === "/@vite/client") {
+            res.writeHead(200, {
+              "Content-Type": "text/javascript; charset=utf-8",
+              "Cache-Control": "no-store",
+            });
+            return void res.end(VITE_CLIENT_STUB);
+          }
           req.url = hit.sub;
           engineVite!.middlewares(req, res, () => notFound(res, p));
         } catch (err) {

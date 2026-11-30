@@ -1,0 +1,42 @@
+[
+ {
+  "id": "3d845f4a-1f6d-4faa-b057-6f63dec4913c",
+  "streamingId": "784c5fd3-810f-43bd-8495-5d2ce08998e2",
+  "label": "Singer",
+  "domain": "demo",
+  "sortOrder": 0,
+  "rawMetadata": null
+ },
+ {
+  "id": "2d823f4d-1f6d-4faa-b057-6f63dec4913c",
+  "streamingId": "236b8935-af2c-4345-9d51-93ebca7ec168",
+  "label": "Juggler",
+  "domain": "demo",
+  "sortOrder": 1,
+  "rawMetadata": null
+ },
+ {
+  "id": "02433f9b-7684-41fc-a28d-1ba818f8841c",
+  "streamingId": "70e1cf71-2293-4e5e-a0c2-82247087388f",
+  "label": "Doctor",
+  "domain": "demo",
+  "sortOrder": 2,
+  "rawMetadata": null
+ },
+ {
+  "id": "sw720edf-55c1-48bf-aa8a-ce01a682f1e1",
+  "streamingId": "9f83632d-5c70-4213-94be-f851c4868751",
+  "label": "Cycling",
+  "domain": "demo",
+  "sortOrder": 3,
+  "rawMetadata": null
+ },
+ {
+  "id": "2720acef-3547-4eda-9f6b-20335b702f8a",
+  "streamingId": "ff1425ae-9432-45fb-b6d2-97b8138efd34",
+  "label": "Fashion",
+  "domain": "demo",
+  "sortOrder": 4,
+  "rawMetadata": null
+ }
+]

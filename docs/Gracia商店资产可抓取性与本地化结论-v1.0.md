@@ -218,3 +218,100 @@ python verify/check_gracia_store_forensics.py     # → 17/17 ALL PASS
 2. N2 阴性对照用固定下标 `bad_inv2[3]` 去改 SANT，但清点列表并非按族排序，第 3 条是 V6 → 对照本身失效（永远绿）。改为动态查找首个 SANT 下标。
 
 这条经验符合项目既有教训：**注入式阴性对照的样例必须覆盖"人可能怎么写"的全部变体，判据与对照要迭代到"注入必红"为止**。
+
+
+## 11. 为什么同是 mint v6，体积差 20 倍（2026-11-30 补）
+
+用户质疑「拳击 KO 才 256MB，另两个凭什么 5.1GB / 2.68GB」。对四个作品的头部做同一套解析：
+
+| 作品 | headerLen | 首块偏移 | 层级步长 | **层级数** | 体积 |
+|---|---|---|---|---|---|
+| Wheel of Wonder | 13,016 | 376 | 1,264 | **10** | 92.9 MB |
+| KO | 25,448 | 616 | 1,264 | **19** | 256.3 MB |
+| On the Court | 130,192 | — | 1,264 | **≈100** | 5,108 MB |
+| Amy May | 244,440 | 4,728 | 1,264 | **189** | 2,676 MB |
+
+**结论**：体积与层级数近似线性（每层 1264 B 的偏移表 + 对应 LOD 块）。层级 = 空间/时间细分粒度，越多则点数越多、画质越高。所以 5.1GB 不是"下载错了"，而是 On the Court 的层级数约为 KO 的 5 倍。
+
+**反证**：官方 preview 时长 KO=11s / Wheel=9s（差 22%），体积却差 2.8 倍；`videoDuration` 四个都是 0.0 —— **时长不是主因，层级/点数才是**。
+
+三个指定作品 `mintVersion=6`、`partType=DYNAMIC` 完全相同，可走同一条本地化链路；只是摆位高度要按各自 `initialSpawn.scale` 校准（见工作日志 KO 校准）。
+
+## 12. 从 KO 比对 + 页面逐个点进去：「只下载需要的」判据（2026-11-30）
+
+用户指令链：「从 KO 这里比对，只下载咱们需要的；从 38 个作品当中拷贝满足 4DGS 且只下载需要的」→
+「必须从 `projects?page=2` 页面点击进去，一个个拿到链接后再下载分析找到咱们需要的」。
+据此做了两轮取证，得到一条 API 字段看不出来的硬判据。
+
+### 12.1 关键发现：API 三项全绿 ≠ 网页可交互
+
+从列表页真实点击进入三个指定作品（`verify/probe_gracia_pick_three.cjs` + 截图 `pick-three/*.png`）：
+
+| 作品 | 体积 | API `isDynamic`/`is2D`/`partType` | 详情页按钮 | 结论 |
+|---|---|---|---|---|
+| **Raw Meets Raw** | 3.47 GB | 全 True / DYNAMIC | ❌ 只有 `0:00/0:07` 视频预览 + `Install app to run in VR 3.47GB`，**无 Stream in 2D / Play** | 不可交互，不收 |
+| **Wheel of Wonder** | 89 MB | 全 True / DYNAMIC | ✅ `Stream in 2D` + `Play` + `Streamable` | 已下，可用 |
+| **Il Pizzaiolo** | 528 MB | 全 True / DYNAMIC | ✅ `Stream in 2D` + `Play` + `Streamable` | 用户点名，下载 |
+
+把这套按钮判据批量套到 9 件 KO 基准候选（`verify/probe_streamable_buttons.cjs`），**2 件假绿**：
+`Juggler — 17-iPhone rig capture`(333MB) 与 `In the Middle of the Party`(324MB) 同样只有视频预览，
+无 Stream in 2D。其余 7 件（The Swing / Aim High / Day-One Fans / Make a Wish / Awesome Velocity /
+Checking Joints / Shake it till you make it / Il Pizzaiolo）全部实测有按钮。
+
+**结论**：作品墙只收「页面实测有 Stream in 2D + Play」的作品。API 的 `is2DViewerEnabled/isDynamic/partType`
+会假绿，不可替代页面判据。
+
+### 12.2 筛选脚本（可复现 + 阴性对照）
+
+`verify/select_gracia_needed.py`：KO 基准 = V6 族 + DYNAMIC + 2D + FREE + Range206 + ≤512MB + 未登记
++ **R8 页面有 Stream in 2D**（页面判据不能离线跑，缓存为 `NO_STREAM_2D` 黑名单，变更须重跑浏览器探针）。
+`python verify/select_gracia_needed.py --self-test` → **11/11 ALL PASS**（R1–R8 每条注入必红）。
+`verify/check_gracia_streamable.py` → **8/8 ALL PASS**（静态锁黑名单 + 点击取证缓存 + 阴性对照）。
+
+### 12.3 下载并挂载到作品墙网格
+
+`gracia-local/tools/sync_needed_mint.py`：从官方 detail API 取 `contentParts[0].metadata.initialSpawn`（摆位）
++ `previews[0].previewLink`（海报），登记进 `mint-assets.json`。`tools/gracia_fetch.py` 以 Range 4MiB 分片续传。
+
+挂载链路（已全通，无需改后端）：
+`mint-assets.json` → `asset_catalog.py::_store_mint()`（**mint 文件存在才 available=True**）
+→ `Wall.tsx` 单一连续网格自动渲染。文件未下完的条目 available=False，不误导为可点开。
+
+本轮实测下载：**The Swing(123MB) / Aim High(175MB) / Day-One Fans(212MB) / Il Pizzaiolo(528MB)**，
+加上原有 KO(256MB) / Wheel(93MB)。清单共 12 件（含 2 件用户决定不下的大文件 on-the-court/amy-may 标 available=False，
+以及 4 件已验证按钮但未排下载的小作品）。
+
+运行时验证（`verify/probe_wall_new_mint.cjs`）：作品墙 26 卡，秋千已上墙，点击得 iframe
+`src=/gracia/?mint=the-swing`。**headed Chrome 真实画面**（`probe_mint_swing_visible.cjs`）见
+`pick-three/swing-visible.png`：人物挥杆、草地、动态拖影全部清晰，时间轴 0:03/0:08 正常推进，
+`__graciaDebug()` 显示 `isPlaying=true, duration=8.2s`。无头 Chromium 因无 WebGL 画布空白，属环境局限非资产问题。
+
+### 12.4 修复的两个「修了一半」验收假红
+
+1. `check_gracia_store_integration.py::S1` 写死 `len(assets)==3`，新增 Wheel 后恒红 → 改为
+   「三个指定 contentId 是子集，允许追加」，并加 N0 阴性对照（删 KO 必红）。**41/41 ALL PASS**。
+2. `select_gracia_needed.py` 的 R7 阴性对照用空 `reg` 注入，导致「已登记」注入无效恒绿 → 改用
+   `reg_all`（含该 id）注入。**11/11 ALL PASS**。
+
+### 12.5 下载器真实 bug：detail 声明长度虚高（Aim High）
+
+Aim High 下载在 99.7%（174,883,312 B）后连续 416，`.part` 续传仍卡同一位置。诊断发现
+`Range: bytes=0-63` 返回 `Content-Range: bytes 0-63/174883312`——**CDN 实际长度 174,883,312 B，
+但 detail 的 `totalFileSizeInBytes` 声明 175,429,203 B，虚高 545,891 B**。下载器按错误声明等最后一片，
+永远拿不到。这是"数据 + 代码共同决定"的缺陷，静态读代码看不出来。
+
+修复 `tools/gracia_fetch.py`：新增 `cdn_actual_length()` 从 CDN `Content-Range` 读真值，
+以真值覆盖声明长度；416 分支再兜底接受真值落盘。`mint-assets.json` 的 aim-high bytes 按实际落盘修正。
+验收 `check_gracia_store_integration.py` 加 S16 + N2 阴性对照 → **43/43 ALL PASS**。
+
+### 12.6 本地「地台」显隐开关（2026-11-30 追加）
+
+用户看到两张对比截图（一张人物脚下只剩薄黑边、一张三层圆盘完整），问「圆盘能否隐藏、点击哪里隐藏、避免 bug」。
+
+**根因澄清**：圆盘不是 4DGS 资产内容，而是播放器**内置的三层 pedestal 圆柱体**（`gracia-local/index.html:277-283` 的 `pedestal1/2/3`）。原逻辑只在天空预设带 `projected:true`（街道穹顶/夜景/日出）时隐式隐藏它（`:378-380`），这些预设要联网拉 Poly Haven HDR——**部署现场断网时拉不到，用户就没法隐藏**。
+
+**修法**：环境光面板加 `◎/◌` 图标按钮 `#pedestalBtn`，纯本地切换三层 pedestal 的 `enabled`，零网络依赖。状态机 `pedestalUserHidden`：默认为 `null`（跟随天空预设），用户点过之后显式优先，**切天空不会覆盖用户选择**。`window.__pedestalVisible()` 暴露调试接口。顺带补 `<link rel="icon" href="data:,">` 消除预存 favicon 404（改动前探针就有，非本次引入）。
+
+**验收**：`verify/check_gracia_pedestal.py` 静态 15/15（含 N1-N4 阴性对照：删按钮/回退天空分支/删用户优先/删点击绑定必红）；`verify/probe_pedestal_toggle.cjs` headed Chrome 运行时 5/5——初始 visible=true → 点击后 false（人物悬浮、圆盘消失）→ 切"日落"天空仍 false → 再点恢复 true，无 JS 错误；`verify/probe_wall_pedestal_click.cjs` **作品墙 iframe 内 6/6**——按钮坐标 (547,25)，父页面 `elementFromPoint` 命中 IFRAME 证明未被 header 遮挡，点击后圆盘隐藏。截图 `pedestal-on.png` / `pedestal-off.png` / `wall-pedestal-off.png`。
+
+结论：作品墙内点顶部「环境光」面板右侧的 `◎`（隐藏地台）/ `◌`（显示地台）即可切换，不依赖网络、不影响 4DGS 本体。

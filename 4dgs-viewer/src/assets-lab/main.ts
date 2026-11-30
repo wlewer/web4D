@@ -1,7 +1,7 @@
 /**
  * 本地合规资产实验室（Assets Lab）
  *
- * 定位：给 `public/models/compliant/` 下 15 个 Khronos 官方 GLB 做离线调用/测试/研发。
+ * 定位：给 `models/3DGS/compliant/` 下 15 个 Khronos 官方 GLB 做离线调用/测试/研发。
  * 零入侵：本页是独立 Vite 入口，不 import App / RenderLoop / GaussianRenderer，
  *         不争 WebGPU device，不新增端口，不改动 4DGS 主渲染路径。
  *
@@ -12,7 +12,7 @@
  *   因此这里用 Three.WebGLRenderer + 独立 canvas，主渲染器一行不动。
  *
  * v0.9.22：海报网格（本机实拍 480×360 PNG）、当前模型徽标、页签化「引擎与标准」、
- *          单张海报拍照。所有图片同源 /models/compliant/posters/，运行时零外网。
+ *          单张海报拍照。所有图片同源 /models/3DGS/compliant/posters/，运行时零外网。
  */
 
 import * as THREE from 'three';
@@ -99,7 +99,7 @@ const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c =>
 //   /engine/assets-lab.html（:5180 单入口） -> /engine/models/compliant/
 //   /assets-lab.html（引擎独立根）          -> /models/compliant/
 // 两种部署都正确；写死 '/models/...' 会在单入口下落到宿主 SPA fallback 拿到 HTML。
-const POSTER_BASE = new URL('models/compliant/', window.location.href).pathname;
+const POSTER_BASE = new URL('models/3DGS/compliant/', window.location.href).pathname;
 
 // ---------------------------------------------------------------- 离线自检
 const externalHosts: string[] = [];
@@ -227,7 +227,7 @@ type VisAsset = { slug: string; label: string; kind?: string; duration?: number;
 let visionaryAssets: VisAsset[] = [];
 async function loadVisionaryAssets(): Promise<void> {
   try {
-    const res = await fetch('/engine/models/visionary/assets.json', { cache: 'no-store' });
+    const res = await fetch('/engine/models/4DGS/visionary/assets.json', { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const d = await res.json() as { items?: VisAsset[] };
     visionaryAssets = (d.items ?? []).filter((x) => !!x.slug);
@@ -257,7 +257,7 @@ function buildWallItems(): WallItem[] {
     const deg = c.meta?.sh?.deg;
     const audio = audioByCase[c.case] || '';
     const q = new URLSearchParams({
-      asset: `/engine/models/${c.onnx}`,
+      asset: `/engine/models/4DGS/visionary/${c.onnx}`,
       duration: String(c.duration || 8),
       orbit: c.case === 'rocket' ? '1' : '0',
       name: c.case,
@@ -305,8 +305,8 @@ function buildWallItems(): WallItem[] {
           long: 'Visionary 官方 Neural Avatar ONNX（time → 高斯生成契约，逐帧推理）· 自研 WebGPU 引擎' }
       : { short: '4DGS · 真高斯', cls: 'g4d', isGaussian: true, is4D: true,
           long: 'Visionary 官方 4DGS ONNX（time → 高斯生成契约，逐帧推理）· 自研 WebGPU 引擎' },
-    poster: `/engine/models/visionary/${slug}.png`,
-    url: `index.html?asset=${encodeURIComponent(`/engine/models/visionary/${slug}.onnx`)}&duration=${duration || 10}&orbit=0&name=${slug}&embed=1&selfplay=1&count=${encodeURIComponent(`${points || 'ONNX'} · Visionary 官方`)}&sh=${encodeURIComponent('deg3 · 48ch')}${fix ? `&fix=${fix}` : ''}`,
+    poster: `/engine/models/4DGS/visionary/${slug}.png`,
+    url: `index.html?asset=${encodeURIComponent(`/engine/models/4DGS/visionary/${slug}.onnx`)}&duration=${duration || 10}&orbit=0&name=${slug}&embed=1&selfplay=1&count=${encodeURIComponent(`${points || 'ONNX'} · Visionary 官方`)}&sh=${encodeURIComponent('deg3 · 48ch')}${fix ? `&fix=${fix}` : ''}`,
     meta: `ONNX · ${points || '官方资产'} · ${kind === 'avatar' ? 'Neural Avatar' : 'D-NeRF 场景'} · 逐帧 time 推理 · 自研 WebGPU 渲染`,
     embed: true,
     audio: '',
@@ -603,7 +603,7 @@ function stopWallAudio(): void { /* no-op：兼容旧调用点 */ }
 /** 无海报的 4DGS 用类型色块占位，明确写「无实拍海报」，不拿别的模型图冒充 */
 function wallThumb(it: WallItem): string {
   if (it.poster) {
-    // 两类海报：4DV 官方海报以 /models/ 开头（引擎 base 根，形如 /models/posters4d/x.jpg，
+    // 两类海报：4DV 官方海报以 /models/4DGS/posters/ 开头（引擎 base 根，形如 /models/posters4d/x.jpg，
     // 单入口下真实可达路径就是它，不要再叠 /engine 前缀——用 new URL('.', location) 会错）；
     // GLB 海报是相对 compliant/ 的路径，走 POSTER_BASE（由 location.href 推导）。
     const src = it.poster.startsWith('/')

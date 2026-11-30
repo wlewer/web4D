@@ -54,6 +54,20 @@ def fresh_link(cid: str) -> tuple[str, int]:
     return link, total
 
 
+def cdn_actual_length(link: str) -> int:
+    """从 CDN 的 Content-Range 读真实长度。detail 的 totalFileSizeInBytes 可能虚高
+    （实测 Aim High 声明 175,429,203，CDN 实际 174,883,312，差 545,891 B），
+    按错误声明等最后一片会永远 416。"""
+    try:
+        with urllib.request.urlopen(_req(link, "bytes=0-63"), timeout=60) as r:
+            cr = r.headers.get("Content-Range") or ""  # bytes 0-63/174883312
+            if "/" in cr:
+                return int(cr.rsplit("/", 1)[1])
+    except Exception:
+        pass
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("content_id")
@@ -81,6 +95,14 @@ def main() -> int:
     print(f"[get] {d.get('title')}  {total/1e6:.1f} MB  已有 {have/1e6:.1f} MB")
 
     link, _ = fresh_link(a.content_id)
+    # 以 CDN 真值为准：detail 的声明长度可能虚高，按声明等末片会永远 416。
+    actual = cdn_actual_length(link)
+    if actual and 0 < actual < total:
+        print(f"[note] detail 声明 {total:,} B，CDN 实际 {actual:,} B（差 {total-actual:,} B）；按 CDN 真值下载")
+        total = actual
+        if final.exists() and final.stat().st_size == total:
+            print(f"[skip] 已完整：{final}  {total/1e6:.1f} MB")
+            return 0
     t0 = time.time()
     with open(part, "ab") as f:
         while have < total:
@@ -106,6 +128,13 @@ def main() -> int:
                     print(f"  重试 {attempt+1}: {type(e).__name__} {e}")
                     time.sleep(2.0 * (attempt + 1))
             if not ok:
+                # 连续 416 = 已到 CDN 实际末尾。核对真实长度：若已收满真值，接受为完整。
+                actual = cdn_actual_length(link)
+                if actual and have == actual and actual < total:
+                    print(f"[note] detail 声明 {total:,} B，CDN 实际 {actual:,} B（差 {total-actual:,} B）"
+                          f"；已收满真值，按 CDN 落盘")
+                    total = actual
+                    break
                 print(f"[fail] 卡在 {have} 字节，保留 .part 供续传")
                 return 2
             pct = have / total * 100

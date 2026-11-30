@@ -359,10 +359,9 @@ export class GaussianPreprocessor implements IPreprocessor {
     dataView.setFloat32(offset + 12, 0, true);
     offset += 16;
     
-    // Gaussian scaling
-    dataView.setFloat32(offset, settings.gaussianScaling, true);
-    offset += 4;
-    
+    // 以下字段必须与 preprocess.wgsl::RenderSettings 一致（wgsl 无 gaussianScaling 字段；
+    // 旧的 f32 gaussianScaling 插在这里导致后面整体错位 4 字节：
+    // mip 读到 showEnvMap、kernel 读到 mip 的位型、center 写到 64 而非 56）。
     // Max SH degree
     dataView.setUint32(offset, settings.maxSHDegree, true);
     offset += 4;
@@ -387,8 +386,8 @@ export class GaussianPreprocessor implements IPreprocessor {
     dataView.setFloat32(offset, settings.sceneExtend, true);
     offset += 4;
     
-    // Padding to align to 64 bytes
-    offset = 64;
+    // Scene center (vec3; struct 对齐到 80B，center 起于 56)
+    offset = 56;
     
     // Scene center (vec3 + padding)
     dataView.setFloat32(offset + 0, settings.center[0], true);

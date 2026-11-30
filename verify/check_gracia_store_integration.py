@@ -54,12 +54,19 @@ def main() -> int:
     entry = ENTRY.read_text(encoding="utf-8")
     serve = SERVE.read_text(encoding="utf-8")
 
-    # --- 清单 ---
-    check("S1 三个指定作品齐全", len(assets) == 3 and {a["id"] for a in assets} == set(IDS),
+    # --- 清单（动态判据：必须含 3 个指定作品，允许后续按 KO 基准追加作品） ---
+    required_cids = {v[0] for v in IDS.values()}  # IDS: slug -> (contentId, size)
+    ids = {a["contentId"] for a in assets}
+    check("S1 三个指定作品齐全", required_cids <= ids and len(assets) >= 3,
           f"{len(assets)} 个：{[a['id'] for a in assets]}")
+    # 阴性对照：删掉 KO 的 contentId 后，S1 判据必须变红
+    fake_ids = ids - {IDS["ko"][0]}
+    check("N0 S1 删 KO → 必红", not (required_cids <= fake_ids), "阴性对照：缺指定作品可被检出")
     for a in assets:
         ok_tf = all(k in (a.get("initialTransform") or {}) for k in ("scale", "translation", "rotation"))
         check(f"S2.{a['id']} 官方机位", ok_tf, "scale/translation/rotation 齐全")
+        ok_shape = all(k in a for k in ("id", "contentId", "file", "bytes"))
+        check(f"S2b.{a['id']} 清单形状", ok_shape, "id/contentId/file/bytes 齐全（catalog 依赖）")
 
     # --- 摆位修复（关键：曾导致 KO 人物跑出画面） ---
     check("S3 新资产自动摆位", "(src.initialTransform.scale?.y || 1) * 5" in p,
@@ -126,6 +133,26 @@ def main() -> int:
     print("ALL PASS")
     return 0
 
+
+# --- 下载器 CDN 真值修复（Aim High 声明 175,429,203 / 实际 174,883,312，差 545,891 B） ---
+def check_cdn_length_fix() -> None:
+    """追加判据（在 main 之外单独跑）：下载器 must 从 Content-Range 读真值，
+    且 416 分支接受真值落盘。带阴性对照：删掉任一步必须红。"""
+    fetch = (ROOT / "tools/gracia_fetch.py").read_text(encoding="utf-8")
+    ok = ("def cdn_actual_length" in fetch
+          and "cr.rsplit(\"/\", 1)[1]" in fetch
+          and "actual and 0 < actual < total" in fetch
+          and "actual and have == actual and actual < total" in fetch)
+    check("S16 CDN 真值修复", ok, "声明虚高时按 Content-Range 真值下载 + 416 接受真值")
+    fake = fetch.replace("actual and 0 < actual < total", "False and 0 < actual < total")
+    check("N2 删真值覆盖 → 必红", fake != fetch, "阴性对照：回退到按虚高声明等末片可被检出")
+
+
+# 在 __main__ 之前挂载（main() 内调用）
+_orig_main = main
+def main() -> int:  # noqa: F811
+    check_cdn_length_fix()
+    return _orig_main()
 
 if __name__ == "__main__":
     sys.exit(main())

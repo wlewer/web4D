@@ -88,14 +88,14 @@ const ASSETS: Record<string, {
   windowDur?: number;
 }> = {
   proc: {
-    url: assetUrl('/models/web4d-4dgs.onnx'),
+    url: assetUrl('/models/4DGS/masters/web4d-4dgs.onnx'),
     name: 'web4d-4dgs.onnx',
     count: '24,000 个时空高斯基元',
     source: 'Visionary (Apache-2.0) · 程序化合成',
     duration: 8, autoOrbit: true,
   },
   real: {
-    url: assetUrl('/models/real4dgs-wedding.onnx'),
+    url: assetUrl('/models/4DGS/masters/real4dgs-wedding.onnx'),
     name: 'real4dgs-wedding.onnx',
     count: '120,000 个真实高斯基元（主体聚焦采样）',
     // 真运动资产：物体本身在动，再叠加相机环绕＝双重运动，肉眼就是「飘逸」。
@@ -104,16 +104,16 @@ const ASSETS: Record<string, {
     duration: 11, autoOrbit: false,
   },
   strict: {
-    url: assetUrl('/models/real4dgs-wedding-strict.onnx'),
+    url: assetUrl('/models/4DGS/masters/real4dgs-wedding-strict.onnx'),
     name: 'real4dgs-wedding-strict.onnx',
     count: '120,000 个真实高斯基元（原厂时间窗）',
     source: '4DV .c.ply 解码转码 · 严格 σT² 时间窗 · 仅本机验证',
     duration: 11, autoOrbit: false,
   },
   hq: {
-    url: assetUrl('/models/sequences/wedding/00.onnx'),
-    motion: assetUrl('/models/sequences/wedding/00.motion.bin'),
-    seq: assetUrl('/models/sequences/wedding.json'),
+    url: assetUrl('/models/4DGS/sequences/wedding/00.onnx'),
+    motion: assetUrl('/models/4DGS/sequences/wedding/00.motion.bin'),
+    seq: assetUrl('/models/4DGS/sequences/wedding.json'),
     name: 'real4dgs-wedding-hq.onnx',
     count: '800,000 个真实高斯基元（2 段流式 · 全片 8s）',
     source: '4DV .c.ply 解码 · 单段窗口裁剪 + GPU 时间门控 · 仅本机验证',
@@ -125,7 +125,7 @@ const ASSETS: Record<string, {
   // 全量档：不做 80 万降采样，直接 169 万点（源 178.9 万经 p1..p99 裁剪）。
   // 对齐官方高清档密度，用于画质 A/B；显存/带宽开销约为 hq 的 2.1 倍。
   hqfull: {
-    url: assetUrl('/models/real4dgs-wedding-hq-full.onnx'),
+    url: assetUrl('/models/4DGS/masters/real4dgs-wedding-hq-full.onnx'),
     name: 'real4dgs-wedding-hq-full.onnx',
     count: '1,690,832 个真实高斯基元（全量·未降采样）',
     source: '4DV .c.ply 高清档全量转码 · p1..p99 裁剪 · 仅本机验证',
@@ -135,7 +135,7 @@ const ASSETS: Record<string, {
     duration: 11, autoOrbit: false,
   },
   rocket: {
-    url: assetUrl('/models/real4dgs-rocket-hq.onnx'),
+    url: assetUrl('/models/4DGS/masters/real4dgs-rocket-hq.onnx'),
     name: 'real4dgs-rocket-hq.onnx',
     // 高清 sh3 源 694,813 点聚合后 425,960 点可用；诚实写实际数，不沿用旧 80 万虚报。
     count: '425,960 个真实高斯基元（高清 sh3·7 段聚合·官方 34s 相机动画）',
@@ -151,9 +151,9 @@ const ASSETS: Record<string, {
   cat: {
     // 单段窗口资产：cat 全片 10 段×5s，这里只含第 1 段（μT 已裁到 0..5s、σT≤2s），
     // 运动学走 motion.bin（GPU 求值）。此前把本段按 56.5s 播 → 尾部点消失/拖影。
-    url: assetUrl('/models/sequences/cat/00.onnx'),
-    motion: assetUrl('/models/sequences/cat/00.motion.bin'),
-    seq: assetUrl('/models/sequences/cat.json'),
+    url: assetUrl('/models/4DGS/sequences/cat/00.onnx'),
+    motion: assetUrl('/models/4DGS/sequences/cat/00.motion.bin'),
+    seq: assetUrl('/models/4DGS/sequences/cat.json'),
     name: 'real4dgs-cat-hq.onnx',
     count: '800,000 个真实高斯基元（10 段流式 · 全片 50s）',
     source: '4DV .c.ply 高清 200w+sh2 解码 · 单段窗口裁剪 + GPU 时间门控 · 仅本机验证',
@@ -163,9 +163,9 @@ const ASSETS: Record<string, {
   },
   timtalk: {
     // 同 cat：全片 10 段（末段 0.7s），本资产只含第 1 段窗口（5s）。
-    url: assetUrl('/models/sequences/timtalk/00.onnx'),
-    motion: assetUrl('/models/sequences/timtalk/00.motion.bin'),
-    seq: assetUrl('/models/sequences/timtalk.json'),
+    url: assetUrl('/models/4DGS/sequences/timtalk/00.onnx'),
+    motion: assetUrl('/models/4DGS/sequences/timtalk/00.motion.bin'),
+    seq: assetUrl('/models/4DGS/sequences/timtalk.json'),
     name: 'real4dgs-timtalk-hq.onnx',
     count: '800,000 个真实高斯基元（10 段流式 · 全片 45.7s）',
     source: '4DV .c.ply 高清 200w+sh2 解码 · 单段窗口裁剪 + GPU 时间门控 · 仅本机验证',
@@ -175,9 +175,9 @@ const ASSETS: Record<string, {
   },
   // 新补案例：new_jazz（30s，高清 200w+sh2）。补下→解码→转码全链路走通。
   newjazz: {
-    url: assetUrl('/models/sequences/newjazz/00.onnx'),
-    motion: assetUrl('/models/sequences/newjazz/00.motion.bin'),
-    seq: assetUrl('/models/sequences/newjazz.json'),
+    url: assetUrl('/models/4DGS/sequences/newjazz/00.onnx'),
+    motion: assetUrl('/models/4DGS/sequences/newjazz/00.motion.bin'),
+    seq: assetUrl('/models/4DGS/sequences/newjazz.json'),
     name: 'real4dgs-newjazz-hq.onnx',
     count: '800,000 个真实高斯基元（6 段流式 · 全片 30s）',
     source: '4DV .c.ply 高清 200w+sh2 解码 · 单段窗口裁剪 + GPU 时间门控 · 仅本机验证',
@@ -188,8 +188,8 @@ const ASSETS: Record<string, {
   },
   // ---- 原生 4D（GPU compute 求值，不逐帧推理）----
   wedding4d: {
-    url: assetUrl('/models/native4d-wedding.onnx'),
-    motion: assetUrl('/models/native4d-wedding.motion.bin'),
+    url: assetUrl('/models/4DGS/masters/native4d-wedding.onnx'),
+    motion: assetUrl('/models/4DGS/masters/native4d-wedding.motion.bin'),
     name: 'native4d-wedding',
     count: '400,000 个高斯基元 · 原生 4D 求值',
     source: '4DV .c.ply → pos0 静态基准 + motion.bin 运动学；pos(t)/门控由 compute shader 求值',
@@ -197,7 +197,7 @@ const ASSETS: Record<string, {
   },
   // ---- 自有 .4dgs 容器（静态高斯 + 运动学单文件，v0.9.28 接线）----
   c4d: {
-    url: assetUrl('/models/4dgs/native4d-wedding.4dgs'),
+    url: assetUrl('/models/4DGS/container/native4d-wedding.4dgs'),
     name: 'native4d-wedding.4dgs',
     count: '400,000 个高斯基元 · 自有容器单文件',
     source: '4DV .c.ply → tools/4dgs 导出 .4dgs（POS0+COV6+OPAC+SH0C+MOTN/MUT0/SGMT）· 仅本机验证',
@@ -911,7 +911,7 @@ async function initSequence(): Promise<void> {
     if (mf.v !== undefined && mf.v !== 1) throw new Error(`清单版本 v=${mf.v} 不支持（引擎只认 v=1）`);
     if (mf.v === undefined) console.warn('[web4D] 分区清单缺少 v 字段，按 v1 解析');
     // 段路径按「清单 URL」解析：清单里写相对路径（cat/00.onnx），
-    // 由这里补上 /engine/models/sequences/ —— 生产静态托管与 dev 中间件都成立。
+    // 由这里补上 /engine/models/4DGS/sequences/ —— 生产静态托管与 dev 中间件都成立。
     const mfUrl = new URL(SEQ_URL, location.href);
     const segs = (mf.segments || [])
       .filter((s) => s && s.asset && s.motion)

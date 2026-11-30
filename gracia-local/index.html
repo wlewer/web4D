@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>Gracia 4DGS (web4D 本地 SDK 镜像)</title>
+    <script type="importmap">{ "imports": {
+        "playcanvas": "/pc/playcanvas.mjs",
+        "shadow-catcher": "/pc/shadow-catcher.mjs",
+        "camera-controls": "/pc/camera-controls.mjs",
+        "@gracia/web-sdk/aio": "/dist/GraciaAIO.js",
+        "@gracia/web-sdk/wasm": "/dist/GraciaWebCore.js"
+    } }</script>
+    <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    /* 面板/弹层可滚动但不显示滚动条 */
+    * { scrollbar-width: none; -ms-overflow-style: none; }
+    *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    body {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+        background: #000; color: #fff;
+        --dim: rgba(255,255,255,.4); --mid: rgba(255,255,255,.65);
+        --hi: #fff; --sh: 0 1px 3px rgba(0,0,0,.7);
+        --glass: rgba(18,18,22,.72); --glass-border: rgba(255,255,255,.1);
+        --hover: rgba(255,255,255,.08); --accent: rgba(120,160,255,.55);
+        --panel-r: 10px;
+    }
+    canvas { display: block; }
+
+    /* overlay layout */
+    .ov { position: fixed; inset: 0; z-index: 10; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 16px; }
+    .ov > * { pointer-events: auto; }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .bot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .spacer { flex: 1; pointer-events: none; }
+
+    /* glass panels */
+    .panel {
+        display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+        background: var(--glass); backdrop-filter: blur(18px) saturate(1.4);
+        border: 1px solid var(--glass-border); border-radius: var(--panel-r);
+        box-shadow: 0 4px 20px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.05);
+    }
+
+    .lbl { font: 600 9px/1 inherit; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); text-shadow: var(--sh); }
+    .divider { width: 1px; height: 18px; background: var(--glass-border); margin: 0 2px; flex-shrink: 0; }
+
+    /* buttons */
+    .btn {
+        padding: 5px 11px; border: 0; border-radius: 6px;
+        background: transparent; color: var(--dim); cursor: pointer;
+        font: 600 11px/1.1 inherit; white-space: nowrap;
+        text-shadow: var(--sh); transition: color .15s, background .15s;
+    }
+    .btn:hover:not(:disabled) { color: var(--hi); background: var(--hover); }
+    .btn:disabled { opacity: .2; cursor: not-allowed; }
+    .btn.on, .btn.active { color: var(--hi); background: rgba(255,255,255,.1); }
+    .btn-icon { padding: 5px 8px; font-size: 15px; line-height: 1; min-width: 30px; }
+
+    /* dropdowns */
+    .dropdown { position: relative; display: inline-block; }
+    .dd-toggle {
+        padding: 5px 24px 5px 10px; border: 1px solid var(--glass-border); border-radius: 6px;
+        background: rgba(255,255,255,.05); color: var(--mid); cursor: pointer;
+        font: 600 11px/1.1 inherit; white-space: nowrap; text-shadow: var(--sh);
+        transition: border-color .15s, color .15s, background .15s; appearance: none;
+    }
+    .dd-toggle::after { content: ''; position: absolute; right: 9px; top: 50%; transform: translateY(-50%); border: 3.5px solid transparent; border-top: 3.5px solid var(--dim); transition: transform .15s; }
+    .dd-toggle:hover { border-color: rgba(255,255,255,.25); color: var(--hi); background: rgba(255,255,255,.08); }
+    .dropdown.open .dd-toggle { border-color: rgba(255,255,255,.25); }
+    .dropdown.open .dd-toggle::after { transform: translateY(-50%) rotate(180deg); }
+    .dd-menu {
+        display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 100%;
+        border: 1px solid rgba(255,255,255,.1); border-radius: 8px;
+        background: rgba(16,16,20,.94); backdrop-filter: blur(20px) saturate(1.3);
+        box-shadow: 0 10px 32px rgba(0,0,0,.55); padding: 4px;
+    }
+    .dropdown.open .dd-menu { display: block; }
+    .dd-item {
+        display: block; width: 100%; padding: 7px 12px; border: 0; border-radius: 5px;
+        background: 0; color: var(--mid); cursor: pointer;
+        font: 500 11px/1.3 inherit; text-align: left; white-space: nowrap;
+        text-shadow: var(--sh); transition: background .1s, color .1s;
+    }
+    .dd-item:hover { background: var(--hover); color: var(--hi); }
+    .dd-item.active { color: var(--hi); background: rgba(255,255,255,.06); }
+
+    /* playback bar */
+    .vb { display: flex; align-items: center; gap: 10px; padding: 2px 0; width: 100%; }
+    .vb-btn { width: 30px; min-width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255,255,255,.12); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; transition: background .15s; color: #fff; font-size: 14px; }
+    .vb-btn:hover { background: rgba(255,255,255,.22); }
+.vb-track { flex: 1; height: 4px; background: rgba(255,255,255,.14); border-radius: 2px; position: relative; cursor: pointer; }
+        .vb-fill { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: #3b82f6; width: 0; pointer-events: none; }
+        .vb-thumb { position: absolute; top: 50%; width: 12px; height: 12px; background: #60a5fa; border: 2px solid #dbeafe; border-radius: 50%; transform: translate(-50%,-50%); left: 0; box-shadow: 0 1px 6px #0008; }
+    .vb-time { color: var(--dim); font: 500 11px/1 inherit; min-width: 70px; text-align: right; text-shadow: var(--sh); }
+    .bar-panel { width: min(520px, calc(100% - 32px)); }
+
+    /* env rotation slider */
+    .rot-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .rot-wrap input[type=range] {
+        width: 120px; height: 4px; margin: 0; cursor: pointer; accent-color: rgba(255,255,255,.7);
+    }
+    .rot-val { font: 600 10px/1 inherit; color: var(--mid); min-width: 36px; text-shadow: var(--sh); }
+
+    /* bottom-right reset */
+    .bot-right { position: fixed; bottom: 16px; right: 16px; z-index: 11; pointer-events: auto; }
+
+    /* attribution */
+    .ph-credit { position: fixed; bottom: 6px; left: 10px; z-index: 11; font: 400 9px/1 inherit; color: rgba(255,255,255,.2); text-decoration: none; pointer-events: auto; transition: color .15s; }
+    .ph-credit:hover { color: rgba(255,255,255,.5); }
+
+    @media (max-width: 720px) {
+        .ov { padding: 10px; }
+        .top { gap: 8px; flex-wrap: wrap; }
+        .panel { padding: 5px 8px; gap: 4px; }
+        .btn { padding: 4px 8px; font-size: 10px; }
+        .dd-toggle { padding: 4px 20px 4px 8px; font-size: 10px; }
+        .hide-sm { display: none; }
+        .vb-time { font-size: 10px; min-width: 50px; }
+        .bar-panel { width: calc(100% - 20px); }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="ov">
+        <div class="top">
+            <div class="panel">
+                <span class="lbl">场景</span>
+                <div class="divider"></div>
+                <div class="dropdown" id="srcDD">
+                    <button type="button" class="dd-toggle" id="srcToggle">场景源&hellip;</button>
+                    <div class="dd-menu" id="srcMenu"></div>
+                </div>
+                <div class="divider"></div>
+                <button type="button" class="btn" id="fileBtn">打开文件&hellip;</button>
+                <input type="file" id="fileInput" accept=".mint" style="display:none">
+            </div>
+            <div class="panel">
+                <span class="lbl">环境光</span>
+                <div class="divider"></div>
+                <div class="dropdown" id="skyDD">
+                    <button type="button" class="dd-toggle" id="skyToggle">天空&hellip;</button>
+                    <div class="dd-menu" id="skyMenu"></div>
+                </div>
+                <button type="button" class="btn btn-icon" id="pedestalBtn" title="隐藏地台" aria-label="隐藏地台">◎</button>
+            </div>
+            <div class="spacer"></div>
+        </div>
+        <div class="bot">
+            <div class="panel bar-panel" id="barWrap"></div>
+        </div>
+    </div>
+    
+    <script type="module">
+    import * as pc from 'playcanvas';
+    import { ShadowCatcher } from 'shadow-catcher';
+    import { CameraControls } from 'camera-controls';
+    import { buildApiSources, GraciaPlayer, GraciaSplats, loadGraciaModule } from '@gracia/web-sdk/aio';
+
+    const GraciaModule = await loadGraciaModule();
+
+    const $ = id => document.getElementById(id);
+    const mk = (tag, cls, par) => { const e = document.createElement(tag); if (cls) e.className = cls; par?.appendChild(e); return e; };
+    const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+    const fmt = t => (!Number.isFinite(t) || t < 0) ? '0:00' : `${~~(t / 60)}:${String(~~t % 60).padStart(2, '0')}`;
+
+    /* ── PlayCanvas app ──────────────────────────── */
+
+    const canvas = document.createElement('canvas');
+    document.body.prepend(canvas);
+
+    const app = new pc.Application(canvas, {
+        graphicsDeviceOptions: { alpha: true, antialias: true, preserveDrawingBuffer: false },
+    });
+    app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+    app.setCanvasResolution(pc.RESOLUTION_AUTO);
+    app.graphicsDevice.maxPixelRatio = window.devicePixelRatio;
+    app.scene.toneMapping = pc.TONEMAP_ACES;
+    app.scene.gammaCorrection = pc.GAMMA_SRGB;
+    app.scene.clusteredLightingEnabled = false;
+    app.start();
+
+    // Move Skybox before World so splats render correctly
+    const layers = app.scene.layers;
+    const skyboxLayer = layers.getLayerByName('Skybox');
+    layers.remove(skyboxLayer);
+    layers.insert(skyboxLayer, 0);
+
+    window.addEventListener('resize', () => app.resizeCanvas());
+
+    /* ── Camera + controls ────────────────────────── */
+
+    const camera = new pc.Entity('camera');
+    camera.addComponent('camera', {
+        clearColor: new pc.Color(0.32, 0.30, 0.28),
+        fov: 50,
+        nearClip: 0.05,
+        farClip: 5000,
+    });
+    app.root.addChild(camera);
+
+    const CAM_FOCUS = new pc.Vec3(0, 6, 0);
+    const CAM_DIST = 39;
+    const CAM_AZ = Math.PI * 0.8;
+    const CAM_EL = 0.35;
+    const CAM_START_POS = new pc.Vec3(
+        CAM_FOCUS.x + CAM_DIST * Math.cos(CAM_EL) * Math.sin(CAM_AZ),
+        CAM_FOCUS.y + CAM_DIST * Math.sin(CAM_EL),
+        CAM_FOCUS.z + CAM_DIST * Math.cos(CAM_EL) * Math.cos(CAM_AZ)
+    );
+    camera.setLocalPosition(CAM_START_POS);
+    camera.lookAt(CAM_FOCUS);
+
+    camera.addComponent('script');
+    const cameraControls = camera.script.create(CameraControls);
+    cameraControls.focusPoint = CAM_FOCUS;
+    cameraControls.zoomRange = new pc.Vec2(10, 400);
+    cameraControls.pitchRange = new pc.Vec2(-89, 89);
+
+
+    /* ── Lights ── */
+
+    const keyLight = new pc.Entity('keyLight');
+    keyLight.addComponent('light', {
+        type: 'directional',
+        color: new pc.Color(1, 0.92, 0.78),
+        intensity: 1,
+        castShadows: true,
+        shadowIntensity: 0.5,
+        shadowResolution: 2048,
+        shadowType: pc.SHADOW_PCF5_16F,
+        shadowBias: 0.05,
+        normalOffsetBias: 0.05,
+        shadowDistance: 200,
+    });
+    const KEY_LIGHT_DEFAULT_ANGLES = [50, 35, 0];
+    keyLight.setEulerAngles(...KEY_LIGHT_DEFAULT_ANGLES);
+    app.root.addChild(keyLight);
+
+    /* ── Materials helper ── */
+
+    function mat(color, gloss, metalness) {
+        const m = new pc.StandardMaterial();
+        m.diffuse = new pc.Color(...color);
+        m.gloss = gloss;
+        m.metalness = metalness;
+        m.useMetalness = true;
+        m.update();
+        return m;
+    }
+
+    function setupEntity(e, pos, scale, material, euler, shadows) {
+        e.setLocalPosition(...pos);
+        e.setLocalScale(...scale);
+        if (euler) e.setLocalEulerAngles(...euler);
+        e.render.meshInstances[0].material = material;
+        app.root.addChild(e);
+        return e;
+    }
+
+    function addObj(type, pos, scale, material, euler, shadows = true) {
+        const e = new pc.Entity(type);
+        e.addComponent('render', { type, castShadows: shadows, receiveShadows: true });
+        return setupEntity(e, pos, scale, material, euler, shadows);
+    }
+
+    function addCylinder(pos, scale, material, euler, shadows = true) {
+        const mesh = pc.createCylinder(app.graphicsDevice, { capSegments: 64 });
+        const e = new pc.Entity('cylinder');
+        e.addComponent('render', { type: 'asset', castShadows: shadows, receiveShadows: true });
+        e.render.meshInstances = [new pc.MeshInstance(mesh, material)];
+        return setupEntity(e, pos, scale, material, euler, shadows);
+    }
+
+    /* ── Pedestal (three-tier) ── */
+
+    const pedestalMat = mat([0.75, 0.72, 0.68], 0.8, 0.2);
+    const pedestal1 = addCylinder([0, -0.7, 0], [23.4, 0.6, 23.4], pedestalMat);
+    const pedestal2 = addCylinder([0, -0.2, 0], [18.6, 0.4, 18.6], pedestalMat);
+    const pedestal3 = addCylinder([0, -1.1, 0], [30.4, 0.2, 30.4], pedestalMat);
+    pedestal1.enabled = false;
+    pedestal2.enabled = false;
+    pedestal3.enabled = false;
+
+    /* ── Pedestal 显隐：用户开关优先于天空预设 ──
+       null = 跟随天空预设；true = 用户强制隐藏；false = 用户强制显示 */
+    let pedestalUserHidden = null;
+    let skyProjected = false;
+    function applyPedestalVisibility() {
+        const on = pedestalUserHidden === null ? !skyProjected : !pedestalUserHidden;
+        pedestal1.enabled = on;
+        pedestal2.enabled = on;
+        pedestal3.enabled = on;
+        const btn = $('pedestalBtn');
+        if (btn) {
+            btn.textContent = on ? '◎' : '◌';
+            btn.title = on ? '隐藏地台' : '显示地台';
+            btn.setAttribute('aria-label', btn.title);
+            btn.classList.toggle('on', !on);
+        }
+    }
+    window.__pedestalVisible = () => pedestal1.enabled;
+
+    /* ── Shadow catcher (used when projected skydomes are active) ── */
+
+    const shadowCatcherEntity = new pc.Entity('ShadowCatcher');
+    shadowCatcherEntity.addComponent('script').create(ShadowCatcher, {
+        properties: {
+            scale: new pc.Vec3(100, 100, 100)
+        }
+    });
+    shadowCatcherEntity.setLocalPosition(0, 0, 0);
+    shadowCatcherEntity.enabled = false;
+    app.root.addChild(shadowCatcherEntity);
+
+    /* ── Sky presets ────────────────────────────────── */
+
+    const ENV_RELIGHT_POWER = 0.85;
+
+    const SKY_PRESETS = {
+        'None': { url: null },
+        'Street Dome': {
+            url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/wide_street_02_2k.hdr',
+            type: pc.SKYTYPE_DOME,
+            scale: [200, 200, 200],
+            tripodY: 0.05,
+            exposure: 0.7,
+            projected: true,
+            keyLightAngles: [130, 34, 180],
+            sh12: [3.314669, 3.40001, 3.544908, 0.852781, 0.930511, 1.049859, 1.861007, 1.715185, 1.532708, -1.367827, -1.258051, -1.118553],
+        },
+        'Sunset': {
+            url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/industrial_sunset_puresky_2k.hdr',
+            type: pc.SKYTYPE_INFINITE,
+            scale: [200, 200, 200],
+            tripodY: 0.05,
+            exposure: 0.3,
+            keyLightAngles: [50, -39, 0],
+            sh12: [2.448579, 2.820849, 3.544908, 0.362268, 0.440433, 0.585013, 0.434555, 0.226507, 0.038391, -0.332363, -0.146994, 0.013142],
+        },
+        'Rosendal Sunset': {
+            url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rosendal_park_sunset_puresky_2k.hdr',
+            type: pc.SKYTYPE_INFINITE,
+            exposure: 0.3,
+            keyLightAngles: [50, -58, 0],
+            sh12: [3.211246, 2.634884, 3.544908, 0.110529, 0.168965, 0.314848, 1.442866, 0.91051, 0.957969, -1.074337, -0.670756, -0.701855],
+        },
+        'Night': {
+            url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/solitude_night_2k.hdr',
+            type: pc.SKYTYPE_DOME,
+            scale: [200, 200, 200],
+            tripodY: 0.05,
+            exposure: 0.5,
+            projected: true,
+            keyLightAngles: [50, -1, 0],
+            sh12: [3.544908, 1.892159, 1.37103, 0.535352, 0.383369, 0.469254, 1.503067, 0.618831, 0.152689, 0.088967, 0.069944, 0.194357],
+        },
+        'Sunrise': {
+            url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/stierberg_sunrise_2k.hdr',
+            type: pc.SKYTYPE_DOME,
+            scale: [200, 200, 200],
+            tripodY: 0.05,
+            exposure: 0.5,
+            projected: true,
+            keyLightAngles: [50, -36, 0],
+            sh12: [3.544908, 3.542565, 3.224751, -0.075619, 0.026773, 0.108384, 1.455708, 1.266296, 0.597147, -1.035529, -0.878027, -0.382572],
+        },
+    };
+
+    const hdriCache = new Map();
+
+    function getOrGenerateHdri(url, texture) {
+        if (hdriCache.has(url)) return hdriCache.get(url);
+        const skybox = pc.EnvLighting.generateSkyboxCubemap(texture);
+        const lighting = pc.EnvLighting.generateLightingSource(texture);
+        const envAtlas = pc.EnvLighting.generateAtlas(lighting);
+        lighting.destroy();
+        const entry = { skybox, envAtlas };
+        hdriCache.set(url, entry);
+        return entry;
+    }
+
+    function applyHdri(url, texture) {
+        const { skybox, envAtlas } = getOrGenerateHdri(url, texture);
+        app.scene.skybox = skybox;
+        app.scene.envAtlas = envAtlas;
+    }
+
+    function applyRelight(preset) {
+        if (!splats) return;
+        if (!preset?.sh12) { splats.player.clearEnvLighting(); return; }
+        splats.player.setEnvLighting(new Float32Array(preset.sh12), ENV_RELIGHT_POWER);
+    }
+
+    function applySkySettings(preset) {
+        const useProjected = !!preset.projected;
+        skyProjected = useProjected;
+        applyPedestalVisibility();
+        shadowCatcherEntity.enabled = useProjected;
+
+        keyLight.setEulerAngles(...(preset.keyLightAngles ?? KEY_LIGHT_DEFAULT_ANGLES));
+
+        app.scene.skyboxRotation = pc.Quat.IDENTITY;
+        app.scene.exposure = preset.exposure ?? 1;
+        app.scene.sky.center = new pc.Vec3(0, preset.tripodY ?? 0, 0);
+        app.scene.sky.node.setLocalScale(new pc.Vec3(preset.scale ?? [1, 1, 1]));
+
+        applyRelight(preset);
+    }
+
+    function applySkyPreset(preset) {
+        if (!preset.url) {
+            skyProjected = false;
+            applyPedestalVisibility();
+            shadowCatcherEntity.enabled = false;
+            keyLight.setEulerAngles(...KEY_LIGHT_DEFAULT_ANGLES);
+            app.scene.skybox = null;
+            app.scene.envAtlas = null;
+            app.scene.exposure = 0.65;
+            applyRelight(null);
+            return;
+        }
+
+        if (hdriCache.has(preset.url)) {
+            applySkySettings(preset);
+            app.scene.sky.type = preset.type ?? pc.SKYTYPE_INFINITE;
+            applyHdri(preset.url, null);
+            return;
+        }
+
+        const asset = new pc.Asset('hdri', 'texture', { url: preset.url }, { mipmaps: false });
+        asset.on('load', () => {
+            applySkySettings(preset);
+            app.scene.sky.type = preset.type ?? pc.SKYTYPE_INFINITE;
+            applyHdri(preset.url, asset.resource);
+        });
+        app.assets.add(asset);
+        app.assets.load(asset);
+    }
+
+    // 天空预设显示文案（key 保持英文，内部 preset 查找依赖它）
+    // 必须定义在 initSkyDropdown 外：初始化末尾也会调用，局部作用域会 ReferenceError
+    const SKY_LABELS = {
+        'None': '无', 'Street Dome': '街道穹顶', 'Sunset': '日落',
+        'Studio': '影棚', 'Forest': '森林', 'Sky': '天空',
+    };
+    const skyLabel = (name) => SKY_LABELS[name] || name;
+
+    function initSkyDropdown() {
+        const dd = $('skyDD'), tog = $('skyToggle'), menu = $('skyMenu');
+        for (const name of Object.keys(SKY_PRESETS)) {
+            Object.assign(mk('button', 'dd-item', menu), { textContent: skyLabel(name) }).dataset.sky = name;
+        }
+        window.__skyLabel = skyLabel;
+        const pedBtn = $('pedestalBtn');
+        if (pedBtn) pedBtn.onclick = () => {
+            pedestalUserHidden = pedestal1.enabled; // 当前显示→隐藏，当前隐藏→显示
+            applyPedestalVisibility();
+        };
+        tog.onclick = () => dd.classList.toggle('open');
+        document.addEventListener('click', e => { if (!dd.contains(e.target)) dd.classList.remove('open'); });
+        menu.onclick = e => {
+            const item = e.target.closest('.dd-item'); if (!item) return;
+            dd.classList.remove('open');
+            const name = item.dataset.sky;
+            tog.textContent = skyLabel(name);
+            for (const i of menu.querySelectorAll('.dd-item')) i.classList.toggle('active', i.dataset.sky === name);
+            applySkyPreset(SKY_PRESETS[name]);
+        };
+    }
+
+    /* ── Gracia splats ─────────────────────────────── */
+
+    const SPLAT_SCALE = 10;
+    const SPLAT_POS = {
+        'Fashion': [0, 12, 0],
+        'Cycling': [0, 11.2, 0],
+        'Doctor':  [0, 10.8, 0],
+        'Singer':  [0, 11.9, 0],
+        'Juggler': [0, 10.3, 0],
+    };
+    const SPLAT_POS_DEFAULT = [0, -14, 18];
+    let splats = null;
+
+    async function initGracia() {
+        if (!navigator.gpu) throw new Error('WebGPU not available');
+        const player = await GraciaPlayer.create(
+            opts => GraciaModule({ ...opts, print: console.log, printErr: console.error }),
+            { gl: app.graphicsDevice.gl, backend: 'hybrid' },
+        );
+        splats = GraciaSplats.attach(player, app, camera);
+        // 只读调试出口：WASM 音频状态无法从 DOM 观测，暴露给本地验收探针。
+        // 调试：临时覆盖实体 Y（用于新资产摆位校准，验证后写死公式）
+        window.__graciaSetY = (y) => { if (splats?.entity) splats.entity.setLocalPosition(0, y, -2.01); };
+        window.__graciaDebug = () => ({
+            audioEnabled: !!splats.player.audioEnabled,
+            isPlaying: !!splats.player.isPlaying,
+            currentTime: splats.player.currentTime,
+            duration: splats.player.duration,
+            backend: splats.player.backend,
+            unlockCalls: window.__graciaUnlockCalls || 0,
+        });
+        splats.setAudioPanner({ refDistance: SPLAT_SCALE, maxDistance: SPLAT_SCALE * 100 });
+        const splatEntity = new pc.Entity('splats');
+        app.root.addChild(splatEntity);
+        splats.entity = splatEntity;
+        splats.enableMesh = true;
+
+        const worldLayer = app.scene.layers.getLayerByName('World');
+        app.scene.on('postrender:layer', (cam, layer, transparent) => {
+            if (layer === worldLayer && transparent && splats) splats.renderFrame();
+        });
+    }
+
+    /* ── Sources & dropdown ───────────────────────── */
+
+    const MARKET = '';
+    const DEMO_DOMAIN = '';
+    const DEMO_URL = `/api/market/api/v1/demo${DEMO_DOMAIN ? `?domain=${DEMO_DOMAIN}` : ''}`;
+    const STREAMING_BASE = `${MARKET}/api/v1/streaming/content`;
+    const DEMO_TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NzMyMjg4OTcsImV4cCI6MTg5NDM2MTY0MH0.U9kEeoph8JFV9zZ9ht7F7NAFpaLRIKRuMyFAYR9xqsw';
+
+    const sources = [];
+
+    async function loadSources() {
+        const results = await Promise.allSettled([
+            (async () => {
+                const demos = await (await fetch(DEMO_URL)).json();
+                return Promise.all(demos.map(async (d) => {
+                    const res = await fetch(`${STREAMING_BASE}/${d.streamingId}`, {
+                        headers: { 'X-VIEW-TOKEN': DEMO_TOKEN },
+                    });
+                    const { metadata, audioFileLink } = res.ok ? await res.json() : {};
+                    return {
+                        id: d.streamingId,
+                        label: d.label ?? metadata?.name ?? d.streamingId,
+                        url: `${STREAMING_BASE}/${d.streamingId}/`,
+                        token: DEMO_TOKEN,
+                        displayName: metadata?.name ?? undefined,
+                        audio: (audioFileLink && metadata?.withAudio !== false) ? audioFileLink : undefined,
+                        initialTransform: metadata?.initialSpawn ?? null,
+                        locked: false,
+                        resetPositionOnStart: true,
+                        autoSwitchToNext: false,
+                    };
+                }));
+            })(),
+            (async () => {
+                const raw = (await (await fetch('/api/sources')).json()).sources ?? [];
+                const resolved = [];
+                for (const src of raw)
+                    if (src.items?.length) resolved.push(...await buildApiSources(src.items, src.baseUrl));
+                    else resolved.push(src);
+                return resolved;
+            })(),
+        ]);
+        for (const r of results) if (r.status === 'fulfilled') sources.push(...r.value);
+        for (const s of sources) Object.assign(mk('button', 'dd-item', $('srcMenu')), { textContent: s.label }).dataset.src = s.id;
+
+        // 商店整包 mint：已下载的资产追加进「场景源」下拉，点击即 fetch→File→打开。
+        // 每个作品带官方 initialTransform，避免走默认摆位跑到画面外。
+        try {
+            const j = await (await fetch('/api/mint-assets')).json();
+            for (const a of (j.items || []).filter(x => x.downloaded)) {
+                const s = {
+                    id: `mint-${a.id}`, label: `${a.title}（商店）`,
+                    mintFile: a.file, initialTransform: a.initialTransform,
+                    audio: undefined,
+                };
+                sources.push(s);
+                Object.assign(mk('button', 'dd-item', $('srcMenu')),
+                              { textContent: s.label }).dataset.src = s.id;
+            }
+        } catch (e) { console.warn('[mint-assets] 清单读取失败', e); }
+    }
+
+    function openSource(src, noAutoPlay = false) {
+        if (!splats) return;
+
+        // 商店整包 mint：fetch→Blob→File 后走原生 file 路径（SDK 的 sceneOpenLocal）
+        if (src.mintFile) {
+            fetch(src.mintFile).then(r => {
+                if (!r.ok) throw new Error(`mint ${r.status}`);
+                return r.blob();
+            }).then(blob => {
+                const f = new File([blob], src.mintFile.split('/').pop(), { type: 'application/octet-stream' });
+                openSource({ file: f, label: src.label, initialTransform: src.initialTransform }, noAutoPlay);
+            }).catch(err => console.error('[mint] 打开失败', err));
+            return;
+        }
+
+        const p = splats.player; p.close();
+        const e = splats.entity;
+        // 老 demo 用硬编码摆位表（人工调过，pos.y ≈ scale 原始值的 5~7 倍）。
+        // 商店作品无表项：按官方 scale × 5 自动推导高度——实测 KO scale=2.785 → y≈14
+        // 时脚踩台面；用 CAM_FOCUS.y 会让 y≈6、人陷进台面。
+        const pos = SPLAT_POS[src.label] ?? (src.initialTransform
+            ? [0, (src.initialTransform.scale?.y || 1) * 5 - (src.initialTransform.translation?.y || 0), 0]
+            : SPLAT_POS_DEFAULT);
+
+        const tf = src.initialTransform;
+        const yaw180 = new pc.Quat().setFromEulerAngles(0, 180, 0);
+        if (tf) {
+            const baseRot = tf.rotation
+                ? new pc.Quat(tf.rotation.x, tf.rotation.y, tf.rotation.z, tf.rotation.w)
+                : new pc.Quat(0, 0, 0, 1);
+            e.setLocalRotation(new pc.Quat().copy(yaw180).mul(baseRot));
+            if (tf.translation) e.setLocalPosition(
+                tf.translation.x + pos[0],
+                tf.translation.y + pos[1],
+                tf.translation.z + pos[2],
+            );
+            else e.setLocalPosition(...pos);
+            if (tf.scale) e.setLocalScale(
+                tf.scale.x * SPLAT_SCALE,
+                tf.scale.y * SPLAT_SCALE,
+                tf.scale.z * SPLAT_SCALE,
+            );
+            else e.setLocalScale(SPLAT_SCALE, SPLAT_SCALE, SPLAT_SCALE);
+        } else {
+            e.setLocalPosition(0, 0, 0);
+            e.setLocalRotation(yaw180);
+            e.setLocalScale(1, 1, 1);
+        }
+
+        p.open(src);
+        // 音频无条件挂载：setAudio 只 loadAudio（不自动播），因此不会绕过浏览器手势策略。
+        // 旧版把 setAudio 塞在 if(!noAutoPlay) 里，深链 ?stream= 首次加载（noAutoPlay=true）
+        // 时音频对象已加载但从不 play —— 作品墙 iframe 里用户第一次点击落在宿主卡片上，
+        // iframe 内的 pointerdown 兜底永不触发，表现就是「只有无声动作」。
+        if (src.audio) splats.setAudio(src.audio);
+        if (!noAutoPlay) p.play();
+    }
+
+    // 首次手势兜底：iframe 内任意 pointerdown 都尝试解锁音频并起播。
+    // 作品墙场景里点宿主卡片不会传到这里，但进入 iframe 后点画面/控制条会。
+    let audioUnlocked = false;
+    document.addEventListener('pointerdown', () => {
+        if (audioUnlocked || !splats) return;
+        audioUnlocked = true;
+        const p = splats.player;
+        // enableAudio 在 player 上（SDK: enableAudio(){ this.#e?.enableAudio() }），
+        // 不是 splats 上。旧写法 splats.enableAudio?.() 静默 no-op → audioEnabled 永远 false。
+        p.enableAudio?.();
+        if (!p.isPlaying) p.play();
+    });
+
+    // 本地商店资产接入点：fetch → Blob → File 后带官方机位打开整包 .mint。
+    // 作品墙/探针都走这里，避免 fileInput.onchange 丢失 initialTransform。
+    window.__openSourceWithFile = (file, initialTransform, label) => {
+        if (!splats) return false;
+        if (label) $('srcToggle').textContent = label;
+        openSource({ file, label: label || file.name, initialTransform });
+        return true;
+    };
+
+    function initDropdown() {
+        const dd = $('srcDD'), tog = $('srcToggle'), menu = $('srcMenu');
+        tog.onclick = () => dd.classList.toggle('open');
+        document.addEventListener('click', e => { if (!dd.contains(e.target)) dd.classList.remove('open'); });
+
+        menu.onclick = e => {
+            const item = e.target.closest('.dd-item'); if (!item) return;
+            dd.classList.remove('open');
+            const src = sources.find(s => s.id === item.dataset.src);
+            if (src) { tog.textContent = src.label; for (const i of menu.querySelectorAll('.dd-item')) i.classList.toggle('active', i.dataset.src === src.id); openSource(src); }
+        };
+
+        $('fileBtn').onclick = async () => {
+            if (window.showOpenFilePicker) {
+                let handles;
+                try {
+                    handles = await showOpenFilePicker({
+                        types: [{ description: 'Volumetric video', accept: { 'application/octet-stream': ['.mint'] } }],
+                    });
+                } catch { return; }
+                const handle = handles[0];
+                tog.textContent = handle.name;
+                for (const i of menu.querySelectorAll('.dd-item')) i.classList.remove('active');
+                openSource({ localFile: handle });
+            } else {
+                $('fileInput').click();
+            }
+        };
+        $('fileInput').onchange = e => {
+            const f = e.target.files[0]; if (!f) return;
+            e.target.value = '';
+            tog.textContent = f.name;
+            for (const i of menu.querySelectorAll('.dd-item')) i.classList.remove('active');
+            openSource({ file: f });
+        };
+    }
+
+    /* ── Player bar ──────────────────────────────── */
+
+    function mountBar(container) {
+        const bar = mk('div', 'vb', container), btn = mk('button', 'vb-btn', bar);
+        const track = mk('div', 'vb-track', bar), fill = mk('div', 'vb-fill', track);
+        const thumb = mk('div', 'vb-thumb', track), time = mk('span', 'vb-time', bar);
+        const ICO = { play: '\u25B6', pause: '\u23F8', spin: '\u27F3' };
+        let cur = '', drag = false;
+
+        const pos = n => fill.style.width = thumb.style.left = `${n * 100}%`;
+        const pct = e => clamp((e.clientX - track.getBoundingClientRect().left) / track.offsetWidth);
+        const dur = () => splats?.player.duration ?? 0;
+
+        function icon(s) {
+            if (s === cur) return; cur = s;
+            const sz = s === 'play' ? 14 : 12, ml = s === 'play' ? ';margin-left:2px' : '';
+            const anim = s === 'spin' ? ';animation:spin .7s linear infinite;display:inline-block' : '';
+            btn.innerHTML = `<span style="color:#fff;font-size:${sz}px${ml}${anim}">${ICO[s]}</span>`;
+        }
+        icon('play');
+        btn.onclick = () => { if (!splats) return; const p = splats.player; p.isPlaying ? p.pause() : p.play(); };
+
+        track.onpointerdown = e => { e.preventDefault(); drag = true; track.setPointerCapture(e.pointerId); pos(pct(e)); splats?.player.seek(pct(e) * dur()); };
+        track.onpointermove = e => { if (!drag) return; pos(pct(e)); splats?.player.seek(pct(e) * dur()); };
+        track.onpointerup = e => { drag = false; track.releasePointerCapture(e.pointerId); };
+        track.onpointercancel = () => { drag = false; };
+
+        return () => {
+            if (!splats) return;
+            const p = splats.player;
+            icon(p.isBuffering ? 'spin' : p.isPlaying ? 'pause' : 'play');
+            const c = p.currentTime, d = dur();
+            if (!drag && d > 0) pos(clamp(c / d));
+            time.textContent = `${fmt(c)} / ${fmt(d)}`;
+        };
+    }
+
+    /* ── Render-loop tick for playback bar ────────── */
+
+    let tickBar;
+    app.on('update', () => { tickBar?.(); });
+
+    /* ── Bootstrap ───────────────────────────────── */
+
+    (async () => {
+        try {
+            await loadSources(); initDropdown();
+            initSkyDropdown();
+            tickBar = mountBar($('barWrap'));
+            await initGracia();
+
+            const defaultSky = 'None';
+            $('skyToggle').textContent = skyLabel(defaultSky);
+            for (const i of $('skyMenu').querySelectorAll('.dd-item')) i.classList.toggle('active', i.dataset.sky === defaultSky);
+            applySkyPreset(SKY_PRESETS[defaultSky]);
+
+            // 深链：/gracia/?stream=<streamingId|label>（作品墙按场景打开用）
+            const qs = new URLSearchParams(location.search);
+            const want = qs.get('stream');
+            const mintId = qs.get('mint');
+            const defaultSrc = (mintId && sources.find(s => s.id === `mint-${mintId}`))
+                || (want && sources.find(s => s.id === want || s.label === want))
+                || sources.find(s => s.label === 'Fashion')
+                || sources[0];
+            if (defaultSrc) {
+                $('srcToggle').textContent = defaultSrc.label;
+                for (const i of $('srcMenu').querySelectorAll('.dd-item')) i.classList.toggle('active', i.dataset.src === defaultSrc.id);
+                openSource(defaultSrc, true);
+
+                // Browser requires a user gesture before audio/video can play.
+                // Start playback and attach audio on the first interaction.
+                document.addEventListener('pointerdown', () => {
+                    const p = splats.player;
+                    if (!p.isPlaying) p.play();
+                    if (defaultSrc.audio) splats.setAudio(defaultSrc.audio);
+                }, { once: true });
+            }
+        } catch (e) { console.error(e); }
+    })();
+    </script>
+</body>
+</html>

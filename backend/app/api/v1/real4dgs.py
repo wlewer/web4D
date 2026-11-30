@@ -29,7 +29,9 @@ _PROJECT = Path(__file__).resolve().parents[4]
 _DV = _PROJECT / "4dv-local"
 _DEMO = _DV / "4dgs" / "demo"
 _MANIFEST = _DV / "api" / "v1" / "viewer-4dv.json"
-_MODELS = _PROJECT / "4dgs-viewer" / "public" / "models"
+_MODELS = _PROJECT / "models"
+_MASTERS = _MODELS / "4DGS" / "masters"
+_SEQS = _MODELS / "4DGS" / "sequences"
 _OUT = _PROJECT / "verify" / "out"
 _VERIFY = _PROJECT / "verify"
 _PY = _PROJECT / ".venv" / "Scripts" / "python.exe"
@@ -160,7 +162,7 @@ def _case_info(item: dict) -> dict:
     case_dir = _case_dir(case)
     ply = _source_ply(item, case_dir)
     onnx_name = f"real4dgs-{_slug(case)}-hq.onnx"
-    onnx = _MODELS / onnx_name
+    onnx = _MASTERS / onnx_name
     meta = None
     sidecar = onnx.with_suffix(".meta.json")
     if sidecar.exists():
@@ -191,13 +193,13 @@ def _case_info(item: dict) -> dict:
         side_span = float(meta.get("duration") or 0) if meta else 0.0
         dur = side_span or window or dur
     # 分段流式清单（由 verify/build_4dv_sequence.py 产出）：存在则播全片。
-    # 清单里段路径是相对路径（base 无关），这里补成 /engine/models/sequences/ 前缀。
+    # 清单里段路径是相对路径（base 无关），这里补成 /engine/models/4DGS/sequences/ 前缀。
     seq_url = None
     seq_total = 0.0
     seq_error = None
-    seg0_asset = f"/engine/models/{onnx_name}"
-    seg0_motion = f"/engine/models/{motion.name}"
-    seq_file = _MODELS / "sequences" / f"{_slug(case)}.json"
+    seg0_asset = f"/engine/models/4DGS/masters/{onnx_name}"
+    seg0_motion = f"/engine/models/4DGS/masters/{motion.name}"
+    seq_file = _SEQS / f"{_slug(case)}.json"
     if has_motion and seq_file.exists():
         try:
             mf = json.loads(seq_file.read_text(encoding="utf-8"))
@@ -207,9 +209,9 @@ def _case_info(item: dict) -> dict:
             segs = [s for s in (mf.get("segments") or []) if s.get("asset") and s.get("motion")]
             if len(segs) < 2:
                 raise ValueError(f"清单段数 {len(segs)} < 2")
-            seq_url = f"/engine/models/sequences/{_slug(case)}.json"
+            seq_url = f"/engine/models/4DGS/sequences/{_slug(case)}.json"
             seq_total = float(mf.get("duration") or 0)
-            base = "/engine/models/sequences/"
+            base = "/engine/models/4DGS/sequences/"
             seg0_asset = segs[0]["asset"] if segs[0]["asset"].startswith("/") else base + segs[0]["asset"]
             seg0_motion = segs[0]["motion"] if segs[0]["motion"].startswith("/") else base + segs[0]["motion"]
         except Exception as e:  # noqa: BLE001 - 目录要展示失败原因
@@ -230,7 +232,7 @@ def _case_info(item: dict) -> dict:
         "source_mb": round(ply.stat().st_size / 1048576, 1) if ply else 0,
         "onnx": onnx_name if onnx.exists() else None,
         "onnx_mb": round(onnx.stat().st_size / 1048576, 1) if onnx.exists() else 0,
-        "motion": f"/engine/models/{motion.name}" if has_motion else None,
+        "motion": f"/engine/models/4DGS/masters/{motion.name}" if has_motion else None,
         "sequence": seq_url,
         "sequence_error": seq_error,
         "meta": meta,
@@ -241,8 +243,8 @@ def _case_info(item: dict) -> dict:
             (
                 f"/engine/?asset={seg0_asset}&motion={seg0_motion}&duration={seq_total:g}&window={window:g}&seq={seq_url}&orbit=0&name={case}"
                 if seq_url else
-                f"/engine/?asset=/engine/models/{onnx_name}&duration={dur or 8}&orbit=0&name={case}"
-                + (f"&motion=/engine/models/{motion.name}" if has_motion else "")
+                f"/engine/?asset=/engine/models/4DGS/masters/{onnx_name}&duration={dur or 8}&orbit=0&name={case}"
+                + (f"&motion=/engine/models/4DGS/masters/{motion.name}" if has_motion else "")
             )
             + (f"&audio={quote(audio, safe='')}" if audio else "")
             if onnx.exists() else None
@@ -350,10 +352,10 @@ def build_case(body: BuildBody) -> dict:
         raise HTTPException(409, "该案例高清是 .4dv 容器且尚未下载 / 不是 PLY 内核；请先 fetch")
     if not ply:
         raise HTTPException(409, "高清源未下载完成，请先 fetch")
-    dur = _known_duration(body.case, _slug(body.case), case_dir, _MODELS / f"real4dgs-{_slug(body.case)}-hq.onnx")
+    dur = _known_duration(body.case, _slug(body.case), case_dir, _MASTERS / f"real4dgs-{_slug(body.case)}-hq.onnx")
     slug = _slug(body.case)
     npz = _OUT / f"hq-{body.case}.npz"
-    onnx = _MODELS / f"real4dgs-{slug}-hq.onnx"
+    onnx = _MASTERS / f"real4dgs-{slug}-hq.onnx"
     _claim_case(body.case, "构建")
     job = _new_job("build", body.case)
 

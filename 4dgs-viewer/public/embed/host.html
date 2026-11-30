@@ -50,7 +50,7 @@
 
   const $ = (id) => document.getElementById(id);
   const q = new URLSearchParams(location.search);
-  const asset = q.get('asset') || '/engine/models/real4dgs-newjazz-hq.onnx';
+  const asset = q.get('asset') || '/engine/models/4DGS/masters/real4dgs-newjazz-hq.onnx';
   const duration = Number(q.get('duration')) || 30;
   const viewerUrl = q.get('viewer') || '/engine/';
 

@@ -108,7 +108,7 @@ const gsEmbedUrl = (model: string, lib?: LibAsset[]) => {
   const a = model.startsWith("lib:") ? lib?.find((x) => `lib:${x.slug}` === model) : undefined;
   if (a) {
     const q = new URLSearchParams({
-      asset: `/engine/models/${a.onnx}`,
+      asset: `/engine/models/4DGS/masters/${a.onnx}`,
       duration: String(a.duration || 8),
       orbit: "0",
       name: a.case,
@@ -125,7 +125,7 @@ const gsStandaloneUrl = (model: string, lib?: LibAsset[]) => {
   const a = model.startsWith("lib:") ? lib?.find((x) => `lib:${x.slug}` === model) : undefined;
   if (a) {
     const q = new URLSearchParams({
-      asset: `/engine/models/${a.onnx}`,
+      asset: `/engine/models/4DGS/masters/${a.onnx}`,
       duration: String(a.duration || 8),
       orbit: "0",
       name: a.case,

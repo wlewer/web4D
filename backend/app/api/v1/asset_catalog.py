@@ -20,8 +20,8 @@ from app.api.v1 import real4dgs as R
 router = APIRouter(tags=["asset-catalog"])
 
 _PROJECT = Path(__file__).resolve().parents[4]
-_VIS = _PROJECT / "4dgs-viewer" / "public" / "models" / "visionary"
-_GLB = _PROJECT / "4dgs-viewer" / "public" / "models" / "compliant"
+_VIS = _PROJECT / "models" / "4DGS" / "visionary"
+_GLB = _PROJECT / "models" / "3DGS" / "compliant"
 _GRACIA = _PROJECT / "gracia-local"
 
 
@@ -81,7 +81,7 @@ def _visionary(all_items: bool) -> list[dict]:
             continue
         is_avatar = it.get("kind") == "avatar"
         qs = [
-            f"asset=/engine/models/visionary/{slug}.onnx",
+            f"asset=/engine/models/4DGS/visionary/{slug}.onnx",
             f"duration={it.get('duration') or 10}",
             "orbit=0",
             f"name={slug}",
@@ -96,7 +96,7 @@ def _visionary(all_items: bool) -> list[dict]:
             "kind": "avatar" if is_avatar else "4dgs",
             "renderer": "engine",
             "title": it.get("label") or slug,
-            "poster": f"/engine/models/visionary/{slug}.png" if poster.exists() else "",
+            "poster": f"/engine/models/4DGS/visionary/{slug}.png" if poster.exists() else "",
             "url": "/engine/?" + "&".join(qs),
             "duration": it.get("duration") or 10,
             "point_count": None,
@@ -113,7 +113,7 @@ def _visionary(all_items: bool) -> list[dict]:
 
 
 def _gracia(all_items: bool) -> list[dict]:
-    """Gracia 官方 demo（本地已下载的私有流）：mint v6/rigel v4，非高斯容器，原厂 PlayCanvas 渲染。
+    """Gracia 官方 demo（本地已下载的私有流）：mint v6/rigel v4 私有 4DGS 编码，原厂 PlayCanvas 渲染。
     单独分组 + 单独 renderer=iframe，作品墙明确标注，不混入自研高斯引擎。"""
     f = _GRACIA / "demos.json"
     if not f.exists():
@@ -146,7 +146,7 @@ def _gracia(all_items: bool) -> list[dict]:
             "url": f"/gracia/?stream={sid}",
             "duration": 0,
             "point_count": None,
-            "points": "私有流 · mint v6/rigel v4",
+            "points": "私有编码 · mint v6/rigel v4",
             "sh": None,
             "segments": 1,
             "fix": None,
@@ -218,7 +218,7 @@ def _meshes(all_items: bool) -> list[dict]:
             "kind": "mesh-anim" if anim else "mesh",
             "renderer": "three",
             "title": name,
-            "poster": f"/engine/models/compliant/{poster}" if p.exists() else "",
+            "poster": f"/engine/models/3DGS/compliant/{poster}" if p.exists() else "",
             "url": "/engine/assets-lab.html",
             "duration": 0,
             "point_count": None,

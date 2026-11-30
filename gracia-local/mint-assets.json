@@ -1,0 +1,334 @@
+[
+ {
+  "id": "ko",
+  "title": "KO · 格斗",
+  "contentId": "bad37769-874b-4f8f-80d1-a2f287496126",
+  "file": "mint/ko.mint",
+  "bytes": 256298088,
+  "initialTransform": {
+   "scale": {
+    "x": 2.7848034,
+    "y": 2.784804,
+    "z": 2.7848043
+   },
+   "translation": {
+    "x": 0.0007213056,
+    "y": 1.2830416,
+    "z": -2.0126731
+   },
+   "rotation": {
+    "x": 0.9602691,
+    "y": 0.0844739,
+    "z": -0.16481338,
+    "w": 0.20876768
+   }
+  },
+  "audio": false,
+  "note": "Radiant Images 官方采集，11s，官方原声无链接"
+ },
+ {
+  "id": "on-the-court",
+  "title": "球场 · On the Court",
+  "contentId": "1d22e9cf-f5ba-4c6f-adf3-532958693748",
+  "file": "mint/on-the-court.mint",
+  "bytes": 5108202640,
+  "initialTransform": {
+   "scale": {
+    "x": 4.4498596,
+    "y": 4.4498587,
+    "z": 4.4498587
+   },
+   "translation": {
+    "x": -0.20399344,
+    "y": 1.6561961,
+    "z": -1.6595314
+   },
+   "rotation": {
+    "x": 0.9223789,
+    "y": 0.03147729,
+    "z": -0.3772301,
+    "w": 0.07696628
+   }
+  },
+  "audio": false,
+  "note": "Target3D 官方采集，5.1GB（层级≈100，体积大）· 用户决定暂不下载，仅登记不自动拉取"
+ },
+ {
+  "id": "amy-may",
+  "title": "Amy May · 舞者",
+  "contentId": "9ee301ea-fcd4-4041-b82e-ee3c1c461352",
+  "file": "mint/amy-may.mint",
+  "bytes": 2675797559,
+  "initialTransform": {
+   "scale": {
+    "x": 1.5540001,
+    "y": 1.5540001,
+    "z": 1.5540001
+   },
+   "translation": {
+    "x": -0.08567872,
+    "y": 1.3075172,
+    "z": -0.59475327
+   },
+   "rotation": {
+    "x": -0.5920059,
+    "y": -0.40529537,
+    "z": 0.35717022,
+    "w": 0.59807533
+   }
+  },
+  "audio": true,
+  "note": "DNE 官方采集，2.68GB（层级189，体积大）· 用户决定暂不下载，仅登记不自动拉取；官方有原声"
+ },
+ {
+  "id": "wheel-of-wonder",
+  "title": "Wheel of Wonder · 转盘",
+  "contentId": "fb2c0e4a-a38a-4310-be0d-d990f2b32575",
+  "file": "mint/wheel-of-wonder.mint",
+  "bytes": 92880344,
+  "initialTransform": {
+   "scale": {
+    "x": 2.807451,
+    "y": 2.807451,
+    "z": 2.8074508
+   },
+   "translation": {
+    "x": -0.355513,
+    "y": 1.2536244,
+    "z": -1.6994197
+   },
+   "rotation": {
+    "x": -0.0035474428,
+    "y": -0.16834728,
+    "z": 0.9855026,
+    "w": -0.020766448
+   }
+  },
+  "audio": false,
+  "note": "Radiant Images 官方采集，9s，官方预告视频另附"
+ },
+ {
+  "id": "the-swing",
+  "title": "秋千 · The Swing",
+  "contentId": "d5c36405-79bc-43df-89fa-ae49cc142abe",
+  "file": "mint/the-swing.mint",
+  "bytes": 123386888,
+  "initialTransform": {
+   "scale": {
+    "x": 2.7713535,
+    "y": 2.7713535,
+    "z": 2.7713537
+   },
+   "translation": {
+    "x": 0.21287781,
+    "y": 1.2586148,
+    "z": -1.9124757
+   },
+   "rotation": {
+    "x": 0.17740947,
+    "y": -0.064740494,
+    "z": 0.9819049,
+    "w": 0.014044649
+   }
+  },
+  "audio": false,
+  "note": "\"https://www.radiantimages.com/\">Radiant Images 采集 · 整包 mint 可旋转+拖时间轴 · 音频内嵌与否官方未标，不假装有原声",
+  "selected_by": "KO 基准 V6+DYNAMIC+2D+≤512MB"
+ },
+ {
+  "id": "aim-high",
+  "title": "高跃 · Aim High",
+  "contentId": "f4efc4f0-3fe3-4d04-99d4-2805f5f9ee0d",
+  "file": "mint/aim-high.mint",
+  "bytes": 174883312,
+  "initialTransform": {
+   "scale": {
+    "x": 2.1062763,
+    "y": 2.1062765,
+    "z": 2.1062765
+   },
+   "translation": {
+    "x": -0.62060475,
+    "y": 1.2430851,
+    "z": -1.2972008
+   },
+   "rotation": {
+    "x": -0.50164896,
+    "y": 0.015489943,
+    "z": 0.06609402,
+    "w": 0.8624036
+   }
+  },
+  "audio": false,
+  "note": "\"https://www.adventuryxr.io/\">Adventury XR 采集 · 整包 mint 可旋转+拖时间轴 · 音频内嵌与否官方未标，不假装有原声",
+  "selected_by": "KO 基准 V6+DYNAMIC+2D+≤512MB"
+ },
+ {
+  "id": "day-one-fans",
+  "title": "首批粉丝 · Day-One Fans",
+  "contentId": "f653d59f-12ab-4065-92ee-0fbcec2c6789",
+  "file": "mint/day-one-fans.mint",
+  "bytes": 212049696,
+  "initialTransform": {
+   "scale": {
+    "x": 2.2539036,
+    "y": 2.253904,
+    "z": 2.2539036
+   },
+   "translation": {
+    "x": 0.01412987,
+    "y": 1.3144443,
+    "z": -1.662674
+   },
+   "rotation": {
+    "x": -0.24162515,
+    "y": -0.7261535,
+    "z": -0.18916541,
+    "w": 0.61525184
+   }
+  },
+  "audio": false,
+  "note": "\"https://www.radiantimages.com/\">Radiant Images 采集 · 整包 mint 可旋转+拖时间轴 · 音频内嵌与否官方未标，不假装有原声",
+  "selected_by": "KO 基准 V6+DYNAMIC+2D+≤512MB"
+ },
+ {
+  "id": "make-a-wish",
+  "title": "许愿 · Make a Wish",
+  "contentId": "5b1e023e-41c3-4f30-bfd7-2f40566ab3d5",
+  "file": "mint/make-a-wish.mint",
+  "bytes": 400263152,
+  "initialTransform": {
+   "scale": {
+    "x": 2.288902,
+    "y": 2.2889023,
+    "z": 2.288902
+   },
+   "translation": {
+    "x": -0.050824195,
+    "y": 1.2871175,
+    "z": -1.5403605
+   },
+   "rotation": {
+    "x": 0.025451174,
+    "y": 0.29414582,
+    "z": 0.07474953,
+    "w": 0.952493
+   }
+  },
+  "audio": false,
+  "note": "\"https://www.radiantimages.com/\">Radiant Images 采集 · 整包 mint 可旋转+拖时间轴 · 音频内嵌与否官方未标，不假装有原声",
+  "selected_by": "KO 基准 V6+DYNAMIC+2D+≤512MB"
+ },
+ {
+  "id": "awesome-velocity",
+  "title": "Awesome Velocity ",
+  "contentId": "1a249b1d-bb9a-4123-9b9c-3b63d8cd6405",
+  "file": "mint/awesome-velocity.mint",
+  "bytes": 414224360,
+  "initialTransform": {
+   "scale": {
+    "x": 2.109,
+    "y": 2.1090002,
+    "z": 2.109
+   },
+   "translation": {
+    "x": 0.05854591,
+    "y": 1.2446992,
+    "z": -1.2271456
+   },
+   "rotation": {
+    "x": -0.0027554242,
+    "y": -0.35087815,
+    "z": -0.021395057,
+    "w": 0.9361726
+   }
+  },
+  "audio": false,
+  "note": "\"https://www.adventuryxr.io/\">Adventury XR 采集 · 整包 mint 可旋转+拖时间轴 · 音频内嵌与否官方未标，不假装有原声",
+  "selected_by": "KO 基准 V6+DYNAMIC+2D+≤512MB"
+ },
+ {
+  "id": "checking-joints",
+  "title": "关节检查",
+  "contentId": "d22562f8-c303-4591-9e80-0d644c77c842",
+  "file": "mint/checking-joints.mint",
+  "bytes": 419159770,
+  "initialTransform": {
+   "scale": {
+    "x": 2.1090004,
+    "y": 2.1090002,
+    "z": 2.1090002
+   },
+   "translation": {
+    "x": 0.08476235,
+    "y": 1.2054377,
+    "z": -1.4705753
+   },
+   "rotation": {
+    "x": -0.31455025,
+    "y": 0.7932108,
+    "z": 0.37566993,
+    "w": 0.36158937
+   }
+  },
+  "audio": false,
+  "note": "\"https://www.adventuryxr.io/\">Adventury XR 采集 · 整包 mint 可旋转+拖时间轴 · 音频内嵌与否官方未标，不假装有原声",
+  "selected_by": "KO 基准 V6+DYNAMIC+2D+≤512MB"
+ },
+ {
+  "id": "shake-it-till-you-make-it",
+  "title": "尽情舞动",
+  "contentId": "567c607e-cc4d-47d3-ae31-5a64791ea086",
+  "file": "mint/shake-it-till-you-make-it.mint",
+  "bytes": 464477120,
+  "initialTransform": {
+   "scale": {
+    "x": 2.251517,
+    "y": 2.251517,
+    "z": 2.2515173
+   },
+   "translation": {
+    "x": 0.047259748,
+    "y": 1.2943115,
+    "z": -1.7256021
+   },
+   "rotation": {
+    "x": 0.97224677,
+    "y": 0.0052341577,
+    "z": 0.04001241,
+    "w": 0.23045138
+   }
+  },
+  "audio": false,
+  "note": "\"https://www.radiantimages.com/\">Radiant Images 采集 · 整包 mint 可旋转+拖时间轴 · 音频内嵌与否官方未标，不假装有原声",
+  "selected_by": "KO 基准 V6+DYNAMIC+2D+≤512MB"
+ },
+ {
+  "id": "il-pizzaiolo",
+  "title": "披萨师 · Il Pizzaiolo",
+  "contentId": "9a823a69-d1c5-420a-84d2-be644e3920b0",
+  "file": "mint/il-pizzaiolo.mint",
+  "bytes": 553917120,
+  "initialTransform": {
+   "scale": {
+    "x": 2.1143587,
+    "y": 2.1143584,
+    "z": 2.1143584
+   },
+   "translation": {
+    "x": 0.09747115,
+    "y": 1.3914547,
+    "z": -1.6102108
+   },
+   "rotation": {
+    "x": 0.88127524,
+    "y": 0.088485874,
+    "z": -0.42926866,
+    "w": 0.176784
+   }
+  },
+  "audio": false,
+  "note": "Radiant Images 采集 · 整包 mint 可旋转+拖时间轴 · 音频内嵌与否官方未标，不假装有原声",
+  "selected_by": "KO 基准 V6+DYNAMIC+2D+≤512MB"
+ }
+]

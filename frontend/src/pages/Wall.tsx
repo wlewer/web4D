@@ -25,6 +25,11 @@ const NAME_ZH: Record<string, string> = {
   mutant: "变异体", hellwarrior: "地狱战士", trex: "霸王龙", hook: "钩爪", standup: "站立",
   "avatar-0007_07": "神经虚拟人",
   Singer: "歌手", Juggler: "杂耍", Doctor: "医生", Cycling: "骑行", Fashion: "时装",
+  // Gracia 商店整包作品：清单 title 已是中文，这里兜底英文 slug 检索
+  "mint-ko": "格斗", "mint-wheel-of-wonder": "转盘", "mint-the-swing": "秋千",
+  "mint-aim-high": "高跃", "mint-day-one-fans": "首批粉丝", "mint-il-pizzaiolo": "披萨师",
+  "mint-make-a-wish": "许愿", "mint-awesome-velocity": "极速",
+  "mint-checking-joints": "关节检查", "mint-shake-it-till-you-make-it": "尽情舞动",
 };
 const zhName = (id: string, name: string) => NAME_ZH[id] || NAME_ZH[name] || name;
 
@@ -294,7 +299,8 @@ export default function Wall() {
         <b className="text-emerald-300">可操控立体空间（双轴自由）</b>＝可拖拽视角 + 可拖时间轴的 4DGS：
         <b className="text-emerald-300"> 4DV 真实采集 12 例</b>（逐点运动 + μt/σT 时间门控、ONNX+motion.bin 分段流式）、
         <b className="text-amber-300"> Visionary D-NeRF 合成 5 例</b>（标准测试场景，非真实采集）、
-        <b className="text-emerald-300"> Gracia 原厂 5 例</b>（iframe 嵌原厂 PlayCanvas，可旋转+时间轴，4 例带原声）。
+        <b className="text-emerald-300"> Gracia 原厂 5 例</b>（iframe 嵌原厂 PlayCanvas，可旋转+时间轴，4 例带原声）、
+        <b className="text-emerald-300"> Gracia 商店整包</b>（从作品页逐个点进去核实有 Stream in 2D + Play 才收录；只有视频预览+VR 的如 Raw Meets Raw 不收）。
         <b className="text-violet-300"> 骨骼高斯</b>（Neural Avatar）只有逐帧姿势推理，非自由视角，单列不混入 4DGS。
         网格 GLB 属非高斯资产，在「资产实验室」预览，不进本墙。
       </div>

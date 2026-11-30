@@ -462,7 +462,7 @@ export class App {
   /**
    * Load ONNX model (public API)
    */
-  async loadONNXModel(modelPath: string = './models/gaussians3d.onnx', name?: string, staticInference: boolean = true): Promise<void> {
+  async loadONNXModel(modelPath: string = './models/4DGS/masters/gaussians3d.onnx', name?: string, staticInference: boolean = true): Promise<void> {
     if (!this.gpu) {
       throw new Error('App not initialized. Call init() first.');
     }
