@@ -617,6 +617,43 @@ SEED_MODULES: list[dict] = [
         ],
     },
     {
+        "key": "wall-visibility",
+        "name": "作品墙展示总控台",
+        "stage": "landed",
+        "description": (
+            "/real4dgs 资产库升级为作品墙展示总控台：统一 catalog 的每个可上墙资产带显示/隐藏开关，"
+            "关闭后 /wall 网格不再渲染该模型；状态落盘 config/wall-visibility.json（可入库），"
+            "默认全开，配置损坏也降级为全部显示，不让作品墙空白。"
+        ),
+        "open_source_tech": {
+            "libs": ["FastAPI", "Pydantic v2", "React + TS", "Playwright"],
+            "note": (
+                "后端 GET/POST /api/v1/asset-visibility + catalog 每条输出 wall_enabled；"
+                "原子写 tmp 名带 pid+uuid（避开 Windows WinError 32 / Linux 交错写）；"
+                "前端仍以 asset_catalog 单一真源，Wall 过滤 wall_enabled!==false（缺省视为 true）。"
+            ),
+        },
+        "optimization_notes": (
+            "当前 29 个可上墙资产全部可切换；后续可加分组批量开关与按渲染器的展示策略；"
+            "配置为全局单文件，并发由 threading.Lock 串行化，若将来多实例部署需迁到数据库。"
+        ),
+        "changelog": [
+            {
+                "version": "v1.0.0",
+                "summary": "资产库加作品墙展示开关：关后网格不显示，状态持久化并支持一键全部恢复",
+                "tech_notes": (
+                    "①后端 asset_catalog 每条输出 wall_enabled，新增 GET/POST /asset-visibility；"
+                    "写操作校验 id 在可上墙白名单（已隐藏项仍可恢复），threading.Lock + pid/uuid tmp 原子落盘；"
+                    "②前端 Real4DGS 新增展示控制台（29 卡中文名/海报/单项开关/29-29 统计/全部显示），"
+                    "Wall 过滤 x.wall_enabled!==false；"
+                    "③验收 check_wall_visibility.py 20/20（N1-N5 阴性对照：去过滤/去字段/去白名单/固定 tmp/反转语义必红）、"
+                    "probe_wall_visibility.cjs 8/8（关披萨师→墙 29→28 无该卡→恢复→29，自带兜底还原），"
+                    "端到端 API 关闭/恢复实测，全量回归全绿。"
+                ),
+            },
+        ],
+    },
+    {
         "key": "engine-stack-standard",
         "name": "引擎选型与行业标准",
         "stage": "landed",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Hammer, Play, RefreshCw, Database, CircleAlert } from "lucide-react";
+import { Download, Hammer, Play, RefreshCw, Database, CircleAlert, Eye, EyeOff, RotateCcw } from "lucide-react";
 import { crudHttp } from "@/api/crud";
 import PageHeader from "@/components/PageHeader";
 
@@ -39,6 +39,28 @@ interface Job {
   case_info: RealCase | null;
 }
 
+/** 统一资产目录条目（与作品墙同源）：仅取展示开关所需字段。 */
+type CatalogItem = {
+  id: string; group: string; title: string; poster: string;
+  renderer: string; available: boolean; wall_enabled: boolean;
+};
+type Visibility = { disabled: string[]; valid_total: number; shown: number; enabled?: boolean };
+
+/** 与作品墙一致的中文显示名映射：catalog 保留英文 slug，界面只显示中文。 */
+const NAME_ZH: Record<string, string> = {
+  new_jazz: "新爵士", rocket: "火箭", wedding: "婚礼", cat: "猫",
+  timtalk: "说话人", corgi: "柯基", dance_color: "彩色舞蹈", dance: "舞蹈",
+  jazz: "爵士舞", "ysjf-sjg": "荧光舞", shiku_dtwd: "拾光舞台", timtalk_t1: "说话人·T1",
+  mutant: "变异体", hellwarrior: "地狱战士", trex: "霸王龙", hook: "钩爪", standup: "站立",
+  "avatar-0007_07": "神经虚拟人",
+  Singer: "歌手", Juggler: "杂耍", Doctor: "医生", Cycling: "骑行", Fashion: "时装",
+  "mint-ko": "格斗", "mint-wheel-of-wonder": "转盘", "mint-the-swing": "秋千",
+  "mint-aim-high": "高跃", "mint-day-one-fans": "首批粉丝", "mint-il-pizzaiolo": "披萨师",
+  "mint-make-a-wish": "许愿", "mint-awesome-velocity": "极速",
+  "mint-checking-joints": "关节检查", "mint-shake-it-till-you-make-it": "尽情舞动",
+};
+const zhName = (id: string, name: string) => NAME_ZH[id] || NAME_ZH[name] || name;
+
 const chip = "rounded px-1.5 py-0.5 text-[11px]";
 const okChip = `${chip} bg-emerald-400/15 text-emerald-300`;
 const offChip = `${chip} bg-white/5 text-mist-200/70`;
@@ -48,6 +70,11 @@ export default function Real4DGS() {
   const [err, setErr] = useState("");
   const [job, setJob] = useState<Job | null>(null);
   const timer = useRef<number | null>(null);
+  // 作品墙展示控制：统一 catalog（非 three）+ 可见性状态；与下载转码 state 完全隔离。
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [visibility, setVisibility] = useState<Visibility>({ disabled: [], valid_total: 0, shown: 0 });
+  const [visErr, setVisErr] = useState("");
+  const [busy, setBusy] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -59,9 +86,24 @@ export default function Real4DGS() {
     }
   }, []);
 
+  const loadCatalog = useCallback(async () => {
+    try {
+      const [catRes, visRes] = await Promise.all([
+        crudHttp.get<{ items: CatalogItem[] }>("/api/v1/asset-catalog"),
+        crudHttp.get<Visibility>("/api/v1/asset-visibility"),
+      ]);
+      setCatalog(catRes.data.items.filter((x) => x.renderer !== "three"));
+      setVisibility(visRes.data);
+      setVisErr("");
+    } catch (e) {
+      setVisErr(String(e));
+    }
+  }, []);
+
   useEffect(() => {
     load();
-  }, [load]);
+    loadCatalog();
+  }, [load, loadCatalog]);
 
   useEffect(() => () => {
     if (timer.current) window.clearInterval(timer.current);
@@ -91,6 +133,38 @@ export default function Real4DGS() {
       poll(data.job);
     } catch (e) {
       setErr(String(e));
+    }
+  };
+
+  /** 切换单项显隐；后端返回最新全局状态，本地同步该条，避免再次全量拉取。 */
+  const toggleVisible = async (item: CatalogItem) => {
+    setBusy(item.id);
+    try {
+      const { data } = await crudHttp.post<Visibility>("/api/v1/asset-visibility", {
+        id: item.id, enabled: !item.wall_enabled,
+      });
+      setVisibility(data);
+      setCatalog((prev) => prev.map((x) => (x.id === item.id ? { ...x, wall_enabled: data.enabled ?? !item.wall_enabled } : x)));
+      setVisErr("");
+    } catch (e) {
+      setVisErr(String(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  /** 一键恢复全部；逐项 POST 后重新拉取，保证与落盘配置一致。 */
+  const showAll = async () => {
+    setBusy("*");
+    try {
+      for (const item of catalog.filter((x) => !x.wall_enabled)) {
+        await crudHttp.post("/api/v1/asset-visibility", { id: item.id, enabled: true });
+      }
+      await loadCatalog();
+    } catch (e) {
+      setVisErr(String(e));
+    } finally {
+      setBusy("");
     }
   };
 
@@ -212,6 +286,82 @@ export default function Real4DGS() {
           </tbody>
         </table>
       </div>
+
+      {/* 作品墙展示控制：统一 catalog 的显隐总控台，状态落盘 config/wall-visibility.json */}
+      <section className="mt-6 rounded-xl border border-white/5 bg-white/[0.02] p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-medium text-mist-100">作品墙展示控制</div>
+            <div className="text-[11px] text-mist-200/60">
+              关闭的模型不在作品墙网格显示；状态持久保存，刷新后仍生效。
+            </div>
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <span className="rounded bg-emerald-400/15 px-2 py-1 text-[11px] text-emerald-300">
+              {visibility.shown}/{visibility.valid_total} 显示中
+            </span>
+            <button
+              onClick={() => void showAll()}
+              disabled={busy === "*" || visibility.disabled.length === 0}
+              className="flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-xs text-mist-200 transition-colors hover:bg-white/10 disabled:opacity-40"
+              title="恢复全部模型在作品墙显示"
+            >
+              <RotateCcw size={12} /> 全部显示
+            </button>
+          </div>
+        </div>
+
+        {visErr && (
+          <div className="mt-2 flex items-center gap-2 rounded bg-rose-400/10 px-2 py-1.5 text-[11px] text-rose-300">
+            <CircleAlert size={12} /> {visErr}
+          </div>
+        )}
+
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {catalog.map((item) => {
+            const on = item.wall_enabled;
+            return (
+              <div
+                key={item.id}
+                className={`flex items-center gap-2 rounded-lg border p-2 transition-colors ${
+                  on ? "border-white/10 bg-white/[0.03]" : "border-white/5 bg-black/30 opacity-60"
+                }`}
+              >
+                <span className="relative block h-9 w-12 shrink-0 overflow-hidden rounded bg-black">
+                  {item.poster ? (
+                    <img src={item.poster} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  ) : null}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs text-mist-100" title={item.title}>
+                    {zhName(item.id, item.title)}
+                  </span>
+                  <span className="block truncate text-[10px] text-mist-200/50" title={item.group}>
+                    {item.group}
+                  </span>
+                </span>
+                <button
+                  onClick={() => void toggleVisible(item)}
+                  disabled={busy === item.id}
+                  className={`flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors disabled:opacity-40 ${
+                    on
+                      ? "bg-emerald-400/15 text-emerald-300 hover:bg-emerald-400/25"
+                      : "bg-white/5 text-mist-200 hover:bg-white/10"
+                  }`}
+                  title={on ? "关闭后在作品墙网格隐藏该模型" : "开启后在作品墙网格显示该模型"}
+                  aria-label={`${on ? "隐藏" : "显示"} ${zhName(item.id, item.title)}`}
+                >
+                  {on ? <Eye size={12} /> : <EyeOff size={12} />}
+                  {on ? "显示中" : "已隐藏"}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        {catalog.length === 0 && (
+          <div className="mt-3 text-[11px] text-mist-200/50">加载资产清单…</div>
+        )}
+      </section>
 
       {job && (
         <div className="mt-5 rounded-xl border border-white/5 bg-black/30 p-3">

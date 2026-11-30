@@ -5,15 +5,23 @@
   实验室墙列表 / GLB MANIFEST），已出过键名漂移、回滚后 sidecar 过期等事故。
 - 本接口把它们聚合成统一 schema；UI 只读这里。`?renderer=engine|three` 可按渲染器过滤；
   `?all=1` 包含未就绪条目（available=false）。
-- 纯只读、无副作用；不加载 ONNX（大文件），点数/球谐取自 sidecar（其来源已在构建期由 ONNX 实测）。
+- 目录读接口只读；不加载 ONNX（大文件），点数/球谐取自 sidecar（其来源已在构建期由 ONNX 实测）。
+- 作品墙展示可见性单独落盘 config/wall-visibility.json（可入库，非 storage 运行时目录），
+  由 GET/POST /api/v1/asset-visibility 管理；每条 catalog 输出 wall_enabled，作品墙据此过滤。
+  默认全开：配置文件缺失/损坏一律降级为「全部显示」，不会因配置问题让作品墙空白。
 """
 from __future__ import annotations
 
 import json
+import os
 import re
+import threading
+import uuid
+from datetime import date
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from app.api.v1 import real4dgs as R
 
@@ -23,6 +31,37 @@ _PROJECT = Path(__file__).resolve().parents[4]
 _VIS = _PROJECT / "models" / "4DGS" / "visionary"
 _GLB = _PROJECT / "models" / "3DGS" / "compliant"
 _GRACIA = _PROJECT / "gracia-local"
+# 作品墙展示开关的持久化位置：项目根 config/ 不被 .gitignore 忽略，clone 后可入库共享。
+_VISIBILITY = _PROJECT / "config" / "wall-visibility.json"
+_VIS_LOCK = threading.Lock()
+
+
+def _load_disabled() -> set[str]:
+    """读隐藏 id 集合。任何读/解析失败都降级为「全部显示」——配置坏了不能让作品墙空白。"""
+    try:
+        d = json.loads(_VISIBILITY.read_text(encoding="utf-8"))
+        return {str(x) for x in (d.get("disabled") or []) if isinstance(x, str)}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return set()
+
+
+def _save_disabled(disabled: set[str]) -> None:
+    """原子写：tmp 名带 pid+uuid（固定 tmp 名在 Windows 撞 WinError 32 / Linux 交错写）。"""
+    _VISIBILITY.parent.mkdir(parents=True, exist_ok=True)
+    tmp = _VISIBILITY.with_name(f".{_VISIBILITY.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    payload = {"version": 1, "updated": date.today().isoformat(), "disabled": sorted(disabled)}
+    try:
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, _VISIBILITY)
+    finally:
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+
+
+def _wall_ids() -> set[str]:
+    """当前 available 且非 three 的资产 id——可见性开关的合法白名单。
+    注意：不看 wall_enabled，否则已被隐藏的资产不在白名单里，就再也无法重新启用。"""
+    return {x["id"] for x in asset_catalog()["items"] if x["renderer"] != "three"}
 
 
 def _dv_poster(p: str) -> str:
@@ -238,6 +277,10 @@ def _meshes(all_items: bool) -> list[dict]:
 def asset_catalog(renderer: str = "", all: int = 0) -> dict:
     items = (_four_dv(bool(all)) + _visionary(bool(all)) + _gracia(bool(all))
              + _store_mint(bool(all)) + _meshes(bool(all)))
+    # 作品墙展示开关：默认全开；隐藏 id 只影响 wall_enabled，不删条目（资产库仍需列出全部）。
+    disabled = _load_disabled()
+    for x in items:
+        x["wall_enabled"] = x["id"] not in disabled
     if renderer in ("engine", "three", "iframe"):
         items = [x for x in items if x["renderer"] == renderer]
     counts = {
@@ -251,6 +294,44 @@ def asset_catalog(renderer: str = "", all: int = 0) -> dict:
         "mesh": sum(1 for x in items if x["kind"].startswith("mesh")),
     }
     return {"items": items, "counts": counts, "generated_by": "web4d-asset-catalog"}
+
+
+class VisibilityChange(BaseModel):
+    id: str
+    enabled: bool
+
+
+@router.get("/asset-visibility")
+def get_asset_visibility() -> dict:
+    """作品墙展示开关现状：返回隐藏 id 与可上墙资产总数（资产库控制台用）。"""
+    valid = _wall_ids()
+    disabled = sorted(_load_disabled() & valid)  # 过滤已失效 id，避免陈旧配置污染统计
+    return {
+        "version": 1,
+        "disabled": disabled,
+        "valid_total": len(valid),
+        "shown": len(valid) - len(disabled),
+    }
+
+
+@router.post("/asset-visibility")
+def set_asset_visibility(body: VisibilityChange) -> dict:
+    """切换单个资产在作品墙的展示。id 必须在当前可上墙白名单内，杜绝任意 key 注入。"""
+    valid = _wall_ids()
+    if body.id not in valid:
+        raise HTTPException(404, f"资产不在可上墙白名单：{body.id}")
+    with _VIS_LOCK:
+        disabled = _load_disabled()
+        if body.enabled:
+            disabled.discard(body.id)
+        else:
+            disabled.add(body.id)
+        _save_disabled(disabled)
+    kept = sorted(disabled)
+    return {
+        "id": body.id, "enabled": body.enabled, "disabled": kept,
+        "valid_total": len(valid), "shown": len(valid - disabled),
+    }
 
 
 _ = re  # 保留 import 以备 slug 规则扩展

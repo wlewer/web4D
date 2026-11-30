@@ -11,6 +11,8 @@ type CatalogItem = {
   window_seconds?: number; total_seconds?: number; sequence?: string | null;
   sequence_error?: string | null;
   available: boolean;
+  /** 资产库展示开关；缺省视为 true（后端旧版降级时作品墙不空白）。 */
+  wall_enabled?: boolean;
 };
 type Card = {
   id: string; name: string; searchKey: string; group: string; kind: "4dgs" | "avatar" | "stream"; renderer: "engine" | "iframe";
@@ -52,7 +54,7 @@ export default function Wall() {
         const data = (await res.json()) as { items?: CatalogItem[]; counts?: Record<string, number> };
         if (!alive) return;
         const out: Card[] = (data.items ?? [])
-          .filter((x) => x.available && x.renderer !== "three")
+          .filter((x) => x.available && x.wall_enabled !== false && x.renderer !== "three")
           .map((x) => {
           const deg = x.sh?.deg;
           const isIframe = x.renderer === "iframe";
