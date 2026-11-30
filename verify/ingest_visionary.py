@@ -11,7 +11,7 @@ import json
 import shutil
 from pathlib import Path
 
-PUB = Path('4dgs-viewer/public/models/visionary')
+PUB = Path('models/4DGS/visionary')
 MANIFEST = PUB / 'assets.json'
 
 

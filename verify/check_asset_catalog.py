@@ -18,8 +18,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DV = ROOT / "4dv-local"
 MANIFEST = DV / "api" / "v1" / "viewer-4dv.json"
-MODELS = ROOT / "4dgs-viewer" / "public" / "models"
-VIS_DIR = MODELS / "visionary"
+MODELS = ROOT / "models"
+MASTERS = MODELS / "4DGS" / "masters"
+SEQ = MODELS / "4DGS" / "sequences"
+VIS_DIR = MODELS / "4DGS" / "visionary"
 BOOT = ROOT / "4dgs-viewer" / "src" / "web4d-boot.ts"
 PLAYER = ROOT / "frontend" / "src" / "pages" / "Player.tsx"
 
@@ -40,7 +42,7 @@ def main() -> int:
     onnx_count = 0
     for it in items:
         case = it["config_name"]
-        onnx = MODELS / f"real4dgs-{slug(case)}-hq.onnx"
+        onnx = MASTERS / f"real4dgs-{slug(case)}-hq.onnx"
         side = onnx.with_suffix(".meta.json")
         if not onnx.exists():
             continue
@@ -80,7 +82,7 @@ def main() -> int:
                     fails.append(
                         f"[4dv] {case}: sidecar.duration={meta.get('duration')} != 本段窗口 {win}s")
         # 分段流式清单：存在则每段文件必须在、总时长必须等于 timeOption 之和
-        seq_file = MODELS / "sequences" / f"{slug(case)}.json"
+        seq_file = SEQ / f"{slug(case)}.json"
         seq_note = ""
         if seq_file.exists():
             try:
@@ -97,7 +99,7 @@ def main() -> int:
                 for x in sg:
                     for key in ("asset", "motion"):
                         rel = str(x.get(key) or "")
-                        p2 = MODELS / "sequences" / rel.lstrip("/").replace("engine/models/sequences/", "")
+                        p2 = SEQ / rel.lstrip("/").replace("engine/models/4DGS/sequences/", "").replace("engine/models/sequences/", "")
                         if not rel or not p2.exists():
                             fails.append(f"[seq] {case}: 段文件缺失 {key}={rel}")
                 seq_note = f" seq={len(sg)}段/{float(mf.get('duration') or 0):.1f}s"
@@ -165,11 +167,15 @@ def main() -> int:
             cnt = d.get("counts", {})
             rows.append(f"  catalog: total={cnt.get('total')} engine={cnt.get('engine')} three={cnt.get('three')} "
                         f"4dgs={cnt.get('4dgs')} avatar={cnt.get('avatar')} mesh={cnt.get('mesh')}")
-            expect = onnx_count + vis_count + gracia_n + 15
+            mint_n = 0
+            mf = ROOT / "gracia-local" / "mint-assets.json"
+            if mf.exists():
+                mint_n = len(json.loads(mf.read_text(encoding="utf-8")))
+            expect = onnx_count + vis_count + gracia_n + mint_n + 15
             if cnt.get("total") != expect:
                 fails.append(f"[catalog] total={cnt.get('total')} != 本地发现 {expect}")
-            if cnt.get("iframe") != gracia_n:
-                fails.append(f"[catalog] iframe={cnt.get('iframe')} != Gracia 本地流 {gracia_n}")
+            if cnt.get("iframe") != gracia_n + mint_n:
+                fails.append(f"[catalog] iframe={cnt.get('iframe')} != Gracia 流 {gracia_n}+商店 {mint_n}")
             for it in d.get("items", []):
                 if it.get("available") and it.get("renderer") == "engine" and not it.get("url"):
                     fails.append(f"[catalog] {it.get('id')}: available 但 url 为空")

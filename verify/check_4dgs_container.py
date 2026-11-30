@@ -14,8 +14,8 @@
 
 用法：
     python verify/check_4dgs_container.py \
-        --onnx 4dgs-viewer/public/models/native4d-wedding.onnx \
-        --motion 4dgs-viewer/public/models/native4d-wedding.motion.bin \
+        --onnx models/4DGS/container/native4d-wedding.onnx \
+        --motion models/4DGS/container/native4d-wedding.motion.bin \
         --workdir verify/out
 """
 

@@ -8,7 +8,7 @@
             4dgs-viewer/src/io/universal_loader.ts:298-317 (is3dgsPlyFromHeader 关键字)。
   * SPLAT : 4dgs-viewer/src/io/splat_loader.ts:28 (SPLAT_SIZE=32)、:50-70 字段顺序。
 
-产物写到 4dgs-viewer/public/models/compliant/gaussian/；
+产物写到 models/3DGS/compliant/gaussian/；
 阴性对照（截断 / 缺字段）写到 verify/out/audit/gaussian-negative/，**不进资产目录**。
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ import pathlib
 import struct
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUT = ROOT / "4dgs-viewer/public/models/compliant/gaussian"
+OUT = ROOT / "models/3DGS/compliant/gaussian"
 NEG = ROOT / "verify/out/audit/gaussian-negative"
 SH_C0 = 0.28209479177387814
 

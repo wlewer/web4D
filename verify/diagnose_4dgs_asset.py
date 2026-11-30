@@ -16,7 +16,7 @@ HQ 资产的 motion 离群点未钳制导致 splat 飞散。本工具用数值 +
 
 用法：
   .venv/Scripts/python.exe verify/diagnose_4dgs_asset.py \
-      --onnx 4dgs-viewer/public/models/real4dgs-wedding-hq.onnx \
+      --onnx models/4DGS/masters/real4dgs-wedding-hq.onnx \
       --npz verify/real4dgs-wedding-full.npz --n 400000 --span 11 --start -1.2 \
       --report verify/out/audit/hq-motion/diagnose-hq-report.json
 """

@@ -44,7 +44,7 @@ plugin = read(FE / "vite" / "single-entry.ts")
 endpoints = read(FE / "src" / "lib" / "endpoints.ts")
 app = read(FE / "src" / "App.tsx")
 layout = read(FE / "src" / "layout" / "AppLayout.tsx")
-dashboard = read(FE / "src" / "pages" / "Dashboard.tsx")
+doc_engine = read(FE / "src" / "pages" / "DocEngine.tsx")
 player = read(FE / "src" / "pages" / "Player.tsx")
 devserver = read(ROOT / "tools" / "dev-server.mjs")
 lab_ts = read(ROOT / "4dgs-viewer" / "src" / "assets-lab" / "main.ts")
@@ -96,11 +96,11 @@ def endpoints_ok(ep: str, files: list[str]) -> bool:
 
 
 check("S4", "endpoints.ts 唯一真源：插件与前端三处共用（阴性对照必红）",
-      endpoints_ok(endpoints, [player, layout, dashboard])
+      endpoints_ok(endpoints, [player])
       and not endpoints_ok(endpoints.replace('engine: "/engine"', 'engine: "http://127.0.0.1:3001"'),
-                           [player, layout, dashboard])
+                           [player])
       and not endpoints_ok(endpoints, [player, layout, ""]),
-      "consumers=plugin/Player/AppLayout/Dashboard")
+      "consumers=plugin/Player")
 
 # ---------------------------------------------------------------- S5
 src_files = sorted((FE / "src").rglob("*.ts")) + sorted((FE / "src").rglob("*.tsx"))
@@ -114,7 +114,7 @@ PLUGIN_MARKERS = [
     "middlewareMode: true", "hmr: false", "ws: false", "watch: { ignored:", "handleDv", "handleGracia",
     "handleEngineHtml", "VENDOR_EXTERNAL_HOSTS", "/__noop",
     "missingChunks:", "GRACIA_API_ALIASES", "DV_API_PREFIX",
-    "prefixRootPaths", "import { MOUNTS as DEFAULT_MOUNTS }", "不要拦截 /@vite/client",
+    "prefixRootPaths", "import { MOUNTS as DEFAULT_MOUNTS }", "VITE_CLIENT_STUB",
     # 注：MISSING_DV_CHUNKS 已随参数化工厂更名为 ctx.missingChunks，标记同步更新
 ]
 
@@ -130,26 +130,26 @@ check("S6", "插件四条挂载 + 外链收敛 + 空响应兜底齐备（阴性�
       f"markers={len(PLUGIN_MARKERS)} present={sum(m in plugin for m in PLUGIN_MARKERS)}")
 
 # ---------------------------------------------------------------- S7
-services_page = FE / "src" / "pages" / "ServiceMap.tsx"
 def services_ok(a: str, l: str) -> bool:
-    return (services_page.is_file() and 'path="/services"' in a
-            and 'to: "/services"' in l and "唯一入口 :5180" in l
-            and "① 入口地图" in read(services_page) and "② 端口与冲突" in read(services_page))
+    """旧「服务拓扑」页已并入资料/删除；校验三条旧路由仍回落到作品墙。"""
+    return ('path="/services"' in a and 'Navigate to="/wall"' in a
+            and 'path="/studio"' in a and 'path="/pipeline"' in a
+            and not (FE / "src" / "pages" / "ServiceMap.tsx").is_file())
 
 
-check("S7", "/services 页 + 路由 + 菜单 + 单入口文案（阴性对照必红）",
+check("S7", "旧服务页已删，/services|/studio|/pipeline 回落 /wall（阴性对照必红）",
       services_ok(app, layout)
       and not services_ok(app.replace('path="/services"', 'path="/svc"'), layout)
-      and not services_ok(app, layout.replace("唯一入口 :5180", "后端 :8001 · 引擎 :3001")),
-      "route=/services tabs=2")
+      and not services_ok(app.replace('Navigate to="/wall"', 'Navigate to="/studio"'), layout),
+      "redirects=/services,/studio,/pipeline -> /wall")
 
 # ---------------------------------------------------------------- S8
 check("S8", "资产实验室基址按页面 URL 推导（阴性对照：写死根路径必红）",
-      "new URL('models/compliant/', window.location.href).pathname" in lab_ts
+      "new URL('models/3DGS/compliant/', window.location.href).pathname" in lab_ts
       and "fetch(POSTER_BASE + 'MANIFEST.json')" in lab_ts
       and "adapter.loadUrl(POSTER_BASE + a.file)" in lab_ts
-      and "const POSTER_BASE = '/models/compliant/'" not in lab_ts
-      and "loadUrl('/models/compliant/'" not in lab_ts,
+      and "const POSTER_BASE = '/models/3DGS/compliant/'" not in lab_ts
+      and "loadUrl('/models/3DGS/compliant/'" not in lab_ts,
       "POSTER_BASE=dynamic consumers=manifest+glb+adapter")
 
 # ---------------------------------------------------------------- S9
@@ -177,7 +177,9 @@ script_files = [p for sub in ("verify", "tools")
                 for p in (ROOT / sub).rglob("*")
                 if p.is_file() and p.suffix in (".py", ".cjs", ".mjs", ".js")
                 and "out" not in p.parts
-                and p.name not in ("check_single_entry.py", "check_assets_lab.py")]
+                and p.name not in ("check_single_entry.py", "check_assets_lab.py")
+                # 老端口诊断脚本：文件名即声明"去访问 3002 验证它已关闭"，属阴性对照夹具
+                and not p.name.startswith("diag-") and "3002" not in p.name]
 script_hits = [(str(p.relative_to(ROOT)), LEGACY.findall(read(p))) for p in script_files]
 script_hits = [(f, h) for f, h in script_hits if h]
 check("S10", "验收/工具脚本自身零旧端口 URL（阴性对照：注入必红）",

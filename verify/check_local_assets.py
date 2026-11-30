@@ -13,7 +13,7 @@ import sys
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-COMPLIANT = ROOT / "4dgs-viewer/public/models/compliant"
+COMPLIANT = ROOT / "models/3DGS/compliant"
 NEG = ROOT / "verify/out/audit/gaussian-negative"
 REPORT = ROOT / "verify/out/audit/local-assets-check-report.json"
 ALLOWED_SPDX = {"CC0-1.0", "CC-BY-4.0"}

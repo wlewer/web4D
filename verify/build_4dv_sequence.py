@@ -20,7 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DV = ROOT / "4dv-local"
 MANIFEST = DV / "api" / "v1" / "viewer-4dv.json"
-MODELS = ROOT / "4dgs-viewer" / "public" / "models"
+MODELS = ROOT / "models"
+SEQ = MODELS / "4DGS" / "sequences"
 PY = ROOT / ".venv" / "Scripts" / "python.exe"
 
 
@@ -73,7 +74,7 @@ def main() -> int:
         raise SystemExit("该案例没有 timeOption，不属于多段时间片")
     only = {int(x) for x in a.only.split(",") if x.strip()} if a.only else None
 
-    out_dir = MODELS / "sequences" / slug(a.case)
+    out_dir = SEQ / slug(a.case)
     out_dir.mkdir(parents=True, exist_ok=True)
     npz_dir = ROOT / "verify" / "out" / "seq"
 
@@ -138,7 +139,7 @@ def main() -> int:
 
     manifest = {"v": 1, "case": a.case, "slug": slug(a.case),
                 "duration": sum(durs), "segments": segs}
-    mf = MODELS / "sequences" / f"{slug(a.case)}.json"
+    mf = SEQ / f"{slug(a.case)}.json"
     mf.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"manifest -> {mf} ({len(segs)} segs, {manifest['duration']}s)")
     return 0

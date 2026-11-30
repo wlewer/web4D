@@ -633,7 +633,7 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
           // public/models 直读磁盘：子 Vite 的 sirv 在启动时快照目录，资产库新转码的
           // ONNX 不重启就 404（2026-11-18 实测）。这里对模型目录绕过快照，支持 Range。
           if (p.startsWith("/models/")) {
-            const mf = safeJoin(ctx.modelsRoot, resolveModelPath(p));
+            const mf = safeJoin(ctx.modelsRoot, resolveModelPath(p).replace(/^\/models\/?/, ""));
             if (mf && fs.existsSync(mf) && fs.statSync(mf).isFile()) {
               return sendFile(req, res, ctx, mf, mounts.engine, false);
             }

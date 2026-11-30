@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path("D:/HBuilderProjects/web4D")
 VIEWER = ROOT / "4dgs-viewer"
-COMPLIANT = VIEWER / "public/models/compliant"
+COMPLIANT = ROOT / "models/3DGS/compliant"
 OUT = ROOT / "verify/out/audit/asset-lab-static-report.json"
 
 results: list[dict] = []
@@ -153,17 +153,17 @@ ts = read(lab_ts)
 external_refs = re.findall(r'(?:src|href)\s*=\s*["\'](https?://[^"\']+)', html + ts)
 def lab_fetch_ok(code: str) -> bool:
     """单入口下清单/海报基址必须由页面 URL 推导；写死根路径会落进宿主 SPA fallback。"""
-    return ("new URL('models/compliant/', window.location.href).pathname" in code
+    return ("new URL('models/3DGS/compliant/', window.location.href).pathname" in code
             and "fetch(POSTER_BASE + 'MANIFEST.json')" in code
             and "adapter.loadUrl(POSTER_BASE + a.file)" in code
-            and "const POSTER_BASE = '/models/compliant/'" not in code
-            and "loadUrl('/models/compliant/'" not in code)
+            and "const POSTER_BASE = '/models/3DGS/compliant/'" not in code
+            and "loadUrl('/models/3DGS/compliant/'" not in code)
 
 reverted_ts = ts.replace(
-    "new URL('models/compliant/', window.location.href).pathname", "'/models/compliant/'"
-).replace("fetch(POSTER_BASE + 'MANIFEST.json')", "fetch('/models/compliant/MANIFEST.json')")
+    "new URL('models/3DGS/compliant/', window.location.href).pathname", "'/models/3DGS/compliant/'"
+).replace("fetch(POSTER_BASE + 'MANIFEST.json')", "fetch('/models/3DGS/compliant/MANIFEST.json')")
 reverted_adapter = ts.replace("adapter.loadUrl(POSTER_BASE + a.file)",
-                              "adapter.loadUrl('/models/compliant/' + a.file)")
+                              "adapter.loadUrl('/models/3DGS/compliant/' + a.file)")
 check("S6", "实验室页面：清单基址按 URL 推导 / [hidden] 修复 / 零外链 / 署名渲染",
       lab_fetch_ok(ts) and not lab_fetch_ok(reverted_ts) and not lab_fetch_ok(reverted_adapter)
       and "[hidden] { display: none !important; }" in html

@@ -91,3 +91,8 @@ Thumbs.db
 
 # esbuild 缓存（vite 单入口插件运行时生成）
 .tmp-esbuild/
+
+# 统一模型根：>12G 本机资产，不入库；只放行目录约定与索引
+/models/*
+!/models/README.md
+!/models/catalog.json

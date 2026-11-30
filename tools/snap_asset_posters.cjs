@@ -15,7 +15,7 @@
  *   NODE_PATH=/d/HBuilderProjects/web3D/node_modules node tools/snap_asset_posters.cjs
  *
  * 产物：
- *   4dgs-viewer/public/models/compliant/posters/<Name>.png   （15 张）
+ *   models/3DGS/compliant/posters/<Name>.png   （15 张）
  *   verify/out/audit/asset-posters-report.json                （拍摄台账）
  */
 const { chromium } = require('playwright');
@@ -24,7 +24,7 @@ const path = require('path');
 
 const ROOT = 'D:/HBuilderProjects/web4D';
 const BASE = 'http://127.0.0.1:5180/engine/assets-lab.html';
-const OUT = path.join(ROOT, '4dgs-viewer/public/models/compliant/posters');
+const OUT = path.join(ROOT, 'models/3DGS/compliant/posters');
 const REPORT = path.join(ROOT, 'verify/out/audit/asset-posters-report.json');
 const W = 480;
 const H = 360;

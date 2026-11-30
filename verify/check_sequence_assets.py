@@ -16,8 +16,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODELS = ROOT / "4dgs-viewer" / "public" / "models"
-SEQ = MODELS / "sequences"
+MODELS = ROOT / "models"
+SEQ = MODELS / "4DGS" / "sequences"
 
 
 def main() -> int:
@@ -42,8 +42,8 @@ def main() -> int:
             seg_total += 1
             asset = s.get("asset", "")
             motion = s.get("motion", "")
-            onnx_p = (MODELS / "sequences" / asset) if not asset.startswith("/") else Path(asset)
-            mov_p = (MODELS / "sequences" / motion) if not motion.startswith("/") else Path(motion)
+            onnx_p = (SEQ / asset) if not asset.startswith("/") else Path(asset)
+            mov_p = (SEQ / motion) if not motion.startswith("/") else Path(motion)
             tag = f"[{mf_path.stem} {onnx_p.name}]"
             if not onnx_p.exists():
                 fails.append(f"{tag} ONNX 缺失")

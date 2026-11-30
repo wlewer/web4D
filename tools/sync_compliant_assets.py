@@ -7,7 +7,7 @@
   * 只访问 KhronosGroup/glTF-Sample-Assets 官方 raw 文件，白名单驱动，不遍历、不爬取页面。
   * 下载前逐个读官方 metadata.json，SPDX 必须 ∈ ALLOWED_SPDX；任何 CC-BY-NC / LicenseRef-* 直接拒绝。
   * 下载后校验 GLB 头 declared length == 实际字节（残帧必须失败），并解析 JSON chunk 提取能力标签。
-  * 产物全部落在 4dgs-viewer/public/models/compliant/，运行时零外网依赖。
+  * 产物全部落在 models/3DGS/compliant/，运行时零外网依赖。
   * 与 Fab.com 无关：Fab 页面资源禁止自动化抓取（Fab ToS 1.8），本工具不含任何 Fab 逻辑。
 
 用法：
@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUT_DIR = ROOT / "4dgs-viewer/public/models/compliant"
+OUT_DIR = ROOT / "models/3DGS/compliant"
 GLB_DIR = OUT_DIR / "glb"
 GAUSSIAN_DIR = OUT_DIR / "gaussian"
 REPORT_DIR = ROOT / "verify/out/audit"
@@ -374,7 +374,7 @@ def write_attribution(manifest: dict) -> None:
         "assets": items,
         "gaussian_samples": {
             "license": "自建样本，web4D 项目自有，无第三方署名义务",
-            "contract": "4dgs-viewer/public/models/compliant/gaussian/SAMPLES.json",
+            "contract": "models/3DGS/compliant/gaussian/SAMPLES.json",
         },
         "usage_rules": [
             "CC-BY-4.0 资产在展示页必须显示 credit；建议保留本文件随资产一同分发。",

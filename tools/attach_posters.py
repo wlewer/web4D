@@ -14,7 +14,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT_DIR = ROOT / "4dgs-viewer/public/models/compliant"
+OUT_DIR = ROOT / "models/3DGS/compliant"
 MANIFEST = OUT_DIR / "MANIFEST.json"
 POSTERS = OUT_DIR / "posters"
 # 宿主前端 :5180 与引擎 :3001 不同源。把海报镜像成 :5180 的 own-origin 静态资源，
@@ -57,7 +57,7 @@ def main() -> int:
         shutil.copy2(src, mirror / src.name)
         mirrored += 1
     index = {
-        "generated_from": "4dgs-viewer/public/models/compliant/MANIFEST.json",
+        "generated_from": "models/3DGS/compliant/MANIFEST.json",
         "renderer": manifest["poster_policy"]["renderer"],
         "offline_guarantee": manifest["offline_guarantee"],
         "total": len(manifest["assets"]),

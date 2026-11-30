@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "root": "models",
+  "updated": "2026-11-30",
+  "sections": {
+    "3DGS": {
+      "renderer": "three",
+      "dir": "3DGS",
+      "items": [
+        {
+          "id": "compliant",
+          "dir": "3DGS/compliant",
+          "manifest": "3DGS/compliant/MANIFEST.json",
+          "url": "/engine/models/3DGS/compliant/",
+          "note": "Khronos glTF 样例 15 个（glb/），海报 posters/，CC0/CC-BY"
+        }
+      ]
+    },
+    "4DGS": {
+      "renderer": "webgpu",
+      "dir": "4DGS",
+      "items": [
+        {
+          "id": "masters",
+          "dir": "4DGS/masters",
+          "url": "/engine/models/4DGS/masters/",
+          "note": "单文件母版 ONNX + motion.bin + meta.json"
+        },
+        {
+          "id": "sequences",
+          "dir": "4DGS/sequences",
+          "url": "/engine/models/4DGS/sequences/",
+          "note": "全片分段流式；<case>.json 为清单（v=1）"
+        },
+        {
+          "id": "visionary",
+          "dir": "4DGS/visionary",
+          "manifest": "4DGS/visionary/assets.json",
+          "url": "/engine/models/4DGS/visionary/",
+          "note": "Visionary 官方 ONNX"
+        },
+        {
+          "id": "container",
+          "dir": "4DGS/container",
+          "url": "/engine/models/4DGS/container/",
+          "note": "自有 .4dgs 单文件"
+        },
+        {
+          "id": "posters",
+          "dir": "4DGS/posters",
+          "url": "/engine/models/4DGS/posters/",
+          "note": "4D 海报"
+        }
+      ]
+    }
+  },
+  "vendorRuntime": {
+    "dv": "4dv-local（/dv）",
+    "gracia": "gracia-local（/gracia）"
+  }
+}

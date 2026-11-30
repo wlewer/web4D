@@ -24,8 +24,9 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-COMPLIANT = ROOT / "4dgs-viewer/public/models/compliant"
-FRONTEND = ROOT / "frontend/public/models/compliant"
+COMPLIANT = ROOT / "models/3DGS/compliant"
+FRONTEND = COMPLIANT
+POSTER_URL = "http://127.0.0.1:5180/engine/models/3DGS/compliant/posters/"
 REPORT = ROOT / "verify/out/audit/asset-posters-report.json"
 OUT = ROOT / "verify/out/audit/asset-posters-check-report.json"
 
@@ -92,13 +93,19 @@ def main() -> int:
           f"最低占比={lo*100:.2f}% 最少颜色={min((c for _, c, _ in stats.values()), default=0)} bad={bad}")
 
     # ---------------------------------------------------------------- P3
-    mirror = FRONTEND / "posters"
-    mirror_pngs = sorted(mirror.glob("*.png")) if mirror.is_dir() else []
-    mismatched = [
-        p.name for p in pngs
-        if not (mirror / p.name).is_file()
-        or hashlib.md5(p.read_bytes()).hexdigest() != hashlib.md5((mirror / p.name).read_bytes()).hexdigest()
-    ]
+    # :5180 实际响应 MD5 必须与磁盘真源一致（迁移后不再维护第二份拷贝）
+    import urllib.request
+    mirror_pngs = []
+    mismatched = []
+    for p in pngs:
+        try:
+            data = urllib.request.urlopen(POSTER_URL + p.name, timeout=10).read()
+        except Exception as e:  # noqa: BLE001
+            mismatched.append(p.name + ": " + str(e)[:40])
+            continue
+        mirror_pngs.append(p.name)
+        if hashlib.md5(p.read_bytes()).hexdigest() != hashlib.md5(data).hexdigest():
+            mismatched.append(p.name)
     idx = read_json(FRONTEND / "INDEX.json") if (FRONTEND / "INDEX.json").is_file() else {}
     expected_stats = {
         "total": len(assets),
@@ -110,7 +117,7 @@ def main() -> int:
     stats_ok = all(idx.get(k) == v for k, v in expected_stats.items())
     idx_names = {a["name"] for a in idx.get("assets", [])}
     idx_ok = idx_names == {a["name"] for a in assets} and len(idx.get("assets", [])) == 15
-    check("P3", ":5180 海报镜像 MD5 一致，INDEX.json 统计与资产真源一致",
+    check("P3", ":5180 海报响应 MD5 与真源一致，INDEX.json 统计与资产真源一致",
           len(mirror_pngs) == 15 and not mismatched and stats_ok and idx_ok,
           f"mirror={len(mirror_pngs)} hashMismatch={mismatched} stats={ {k: idx.get(k) for k in expected_stats} } idxAssetsOk={idx_ok}")
 
