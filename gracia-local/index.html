@@ -320,6 +320,11 @@
 
     const ENV_RELIGHT_POWER = 0.85;
 
+    // 【红线】所有 HDR 天空必须用 DOME + projected:true。
+    // 曾把 Sunset / Rosendal Sunset 设成 SKYTYPE_INFINITE（且无 projected），
+    // 结果 4DGS splats（postrender:World 绘制）被 INFINITE 天空层挡住 → 模型完全消失，
+    // 且状态/时间轴/网络全绿无任何报错（数据+代码共同决定的静默 bug）。
+    // 切回 DOME + projected 后 shadow catcher 接管地面，人物与倒影都正常。
     const SKY_PRESETS = {
         'None': { url: null },
         'Street Dome': {
@@ -334,7 +339,7 @@
         },
         'Sunset': {
             url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/industrial_sunset_puresky_2k.hdr',
-            type: pc.SKYTYPE_INFINITE,
+            type: pc.SKYTYPE_DOME, projected: true,
             scale: [200, 200, 200],
             tripodY: 0.05,
             exposure: 0.3,
@@ -343,7 +348,7 @@
         },
         'Rosendal Sunset': {
             url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rosendal_park_sunset_puresky_2k.hdr',
-            type: pc.SKYTYPE_INFINITE,
+            type: pc.SKYTYPE_DOME, projected: true,
             exposure: 0.3,
             keyLightAngles: [50, -58, 0],
             sh12: [3.211246, 2.634884, 3.544908, 0.110529, 0.168965, 0.314848, 1.442866, 0.91051, 0.957969, -1.074337, -0.670756, -0.701855],

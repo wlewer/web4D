@@ -411,6 +411,19 @@ SEED_MODULES: list[dict] = [
                     "probe_pedestal_toggle 运行时 5/5 + probe_wall_pedestal_click 作品墙 iframe 6/6，全绿。"
                 ),
             },
+            {
+                "version": "v0.2.1",
+                "summary": "修复切 Sunset/Rosendal 天空后 4DGS 静默消失（SKYTYPE_INFINITE 层序遮挡）",
+                "tech_notes": (
+                    "用户报切日落后模型不见：HDR 正常、时间轴在走、console/网络全绿但高斯全无。"
+                    "矩阵截图隔离出 DOME+projected 三预设正常 / INFINITE 两预设消失；"
+                    "进一步只改 app.scene.sky.type=INFINITE→DOME 人物立刻出现，锁定根因为 "
+                    "INFINITE 天空层盖住 postrender:World 的 splats（原版即有，此前用「无」未触发）。"
+                    "两预设改 SKYTYPE_DOME + projected:true 并加红线注释；"
+                    "验收 check_gracia_sky_type 20/20（注入 INFINITE 必红）+ "
+                    "check_sky_sunset_pixels 5/5（红衣像素 1759→834）。"
+                ),
+            },
         ],
     },
     {

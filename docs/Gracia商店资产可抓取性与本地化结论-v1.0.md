@@ -315,3 +315,36 @@ Aim High 下载在 99.7%（174,883,312 B）后连续 416，`.part` 续传仍卡�
 **验收**：`verify/check_gracia_pedestal.py` 静态 15/15（含 N1-N4 阴性对照：删按钮/回退天空分支/删用户优先/删点击绑定必红）；`verify/probe_pedestal_toggle.cjs` headed Chrome 运行时 5/5——初始 visible=true → 点击后 false（人物悬浮、圆盘消失）→ 切"日落"天空仍 false → 再点恢复 true，无 JS 错误；`verify/probe_wall_pedestal_click.cjs` **作品墙 iframe 内 6/6**——按钮坐标 (547,25)，父页面 `elementFromPoint` 命中 IFRAME 证明未被 header 遮挡，点击后圆盘隐藏。截图 `pedestal-on.png` / `pedestal-off.png` / `wall-pedestal-off.png`。
 
 结论：作品墙内点顶部「环境光」面板右侧的 `◎`（隐藏地台）/ `◌`（显示地台）即可切换，不依赖网络、不影响 4DGS 本体。
+
+### 12.7 切「日落」后 4DGS 模型消失：SKYTYPE_INFINITE 静默遮挡（2026-11-30）
+
+用户报「切换日落的时候模型不见了」。复现：`?mint=aim-high` 隐藏地台后切 Sunset →
+**HDR 天空正常、4DGS 人物完全消失**，但 `__graciaDebug()` 时间轴在走、console 无错误、网络无 4xx——
+又一条「状态全绿但画面错」的静默 bug。
+
+**隔离取证**（`verify/probe_sky_matrix.cjs` + `verify/probe_sky_isolate.cjs`，截图在 `pick-three/sky-matrix/`、`sky-isolate/`）：
+
+| 天空 | type | projected | 4DGS |
+|---|---|---|---|
+| Street Dome / Night / Sunrise | DOME | true | ✅ 人物+影子+背景 |
+| Sunset / Rosendal Sunset（修前） | **INFINITE** | false | ❌ 人物消失 |
+| 修后 Sunset / Rosendal | DOME + projected:true | true | ✅ 人物+倒影 |
+
+隔离实验逐步还原：切 Sunset 后仅把 `app.scene.sky.type` 从 infinite 改成 dome，
+人物**立刻出现**（`sky-isolate/1-type-dome.png`）——根因 100% 是 `SKYTYPE_INFINITE`：
+INFINITE 天空层绘制在 `postrender:World` 的 splats 之后，把高斯完全盖住。
+
+**修法**：`gracia-local/index.html` 的 `SKY_PRESETS` 里 Sunset / Rosendal Sunset 改为
+`type: pc.SKYTYPE_DOME, projected: true`，并在预设上方写红线注释（防改回 INFINITE）。
+原版 `playcanvas.orig.html` 就有这个 bug，只是此前一直用「无」天空没触发。
+
+**验收**：
+- `verify/check_gracia_sky_type.py` **20/20**：5 个 HDR 预设逐个 DOME+projected，
+  N1 注入 INFINITE 必红、N2 当前无 INFINITE。
+- `verify/probe_sky_sunset_visible.cjs` 运行时：切 Sunset 后 `sky=日落`、`isPlaying=true`、无 JS 错误，
+  存 `sunsetfix-before/after.png`。
+- `verify/check_sky_sunset_pixels.py` **5/5**：PIL 统计中部红衣像素 切换前 1759 → 切换后 834（>35%），
+  证明人物未消失（阴性由静态 N1 承担，不依赖会被覆盖的截图文件）。
+
+**已知边界**：矩阵探针里连续快速切多个 HDR 时，Rosendal 的背景 HDR 偶尔没渲染出来（人物与影子正常），
+疑为异步 `asset.on('load')` 回调乱序的独立竞态；本次只修「模型消失」，未扩大到该时序问题。
