@@ -5,6 +5,9 @@
 - **不是测试目录**：`tests/` 是它自己的验收；`dry_run=1` 只是无 GPU 时的控制面闭环模式，产物会被后端拒绝。
 - **接入口**：后端 `WEB4D_GPU_WORKER_URL` + `WEB4D_GPU_WORKER_TOKEN`；端口 8010；硬件基线 RTX 4090 24GB。
 
+> 定位/是否启用/商业角色：见 [`docs/gpu-worker定位与处置方案-v1.0.md`](../docs/gpu-worker定位与处置方案-v1.0.md)。
+> 它不是 4DGS 生成器：产物是 **多视角视频矩阵**，不是 `.onnx/.4dgs` 高斯。
+
 # Web4D GPU Worker
 
 该服务把重推理收口为异步 HTTP 任务，避免 Web4D API 进程直接加载 4D 模型。
