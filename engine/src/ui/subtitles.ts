@@ -62,7 +62,9 @@ export class SubtitleOverlay {
 
   constructor(private url: string, private getTime: () => number | null) {
     injectStyle();
-    this.mode = (localStorage.getItem(MODE_KEY) as Mode) || 'both';
+    let saved = '';
+    try { saved = localStorage.getItem(MODE_KEY) || ''; } catch { /* 沙箱 iframe 禁用存储 */ }
+    this.mode = (saved as Mode) || 'both';
     if (!MODE_ORDER.includes(this.mode)) this.mode = 'both';
 
     this.root = document.createElement('div');
@@ -82,7 +84,7 @@ export class SubtitleOverlay {
     this.btn.onclick = (e) => {
       e.stopPropagation();
       this.mode = MODE_ORDER[(MODE_ORDER.indexOf(this.mode) + 1) % MODE_ORDER.length];
-      localStorage.setItem(MODE_KEY, this.mode);
+      try { localStorage.setItem(MODE_KEY, this.mode); } catch { /* ignore */ }
       this.btn.textContent = MODE_LABEL[this.mode];
       this.active = -2;
       this.render();

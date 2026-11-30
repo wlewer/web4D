@@ -731,7 +731,8 @@
 
     const SUB_ORDER = ['both', 'zh', 'en', 'off'];
     const SUB_LABEL = { both: '双语', zh: '中', en: 'EN', off: '关' };
-    let subMode = localStorage.getItem('web4d.subtitles.mode') || 'both';
+    let subMode = 'both';
+    try { subMode = localStorage.getItem('web4d.subtitles.mode') || 'both'; } catch { /* 沙箱 */ }
     if (!SUB_ORDER.includes(subMode)) subMode = 'both';
     let subCues = [], subActive = -2, subUrl = '';
     const subRoot = $('subsOv'), subZh = subRoot.querySelector('.sz'), subEn = subRoot.querySelector('.se');
@@ -739,7 +740,7 @@
     $('subsMode').onclick = (e) => {
         e.stopPropagation();
         subMode = SUB_ORDER[(SUB_ORDER.indexOf(subMode) + 1) % SUB_ORDER.length];
-        localStorage.setItem('web4d.subtitles.mode', subMode);
+        try { localStorage.setItem('web4d.subtitles.mode', subMode); } catch { /* ignore */ }
         $('subsMode').textContent = SUB_LABEL[subMode];
         subActive = -2; tickSubs();
     };
