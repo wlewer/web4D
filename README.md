@@ -30,6 +30,7 @@ node scripts/build-engine-bundle.mjs
 商业与能力文档：
 
 - [`docs/4DGS商业价值与落地路线-v1.0.md`](docs/4DGS商业价值与落地路线-v1.0.md) — 最大价值在 4D 播放/嵌入 SDK + 行业项目，3DGS 只做底座
+- [`docs/商业化落地与引流内容规划-v1.0.md`](docs/商业化落地与引流内容规划-v1.0.md) — 0→1 试点报价、30 天 SOW、六条平台视频脚本、90 天日历
 - [`docs/gpu-worker定位与处置方案-v1.0.md`](docs/gpu-worker定位与处置方案-v1.0.md) — 可选“视频→多视角视频” sidecar，默认冻结不部署
 - [`docs/音频双语字幕方案-v1.0.md`](docs/音频双语字幕方案-v1.0.md) — 离线 ASR/翻译与播放器同步
 
