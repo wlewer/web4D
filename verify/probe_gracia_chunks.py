@@ -53,4 +53,4 @@ valid = [i for i, st, cr in res if st in (200, 206)]
 print('VALID RANGE:', min(valid) if valid else None, '-', max(valid) if valid else None,
       'count=', len(valid))
 json.dump({str(i): u for i, u in urls.items() if i in valid},
-          open(r'D:/HBuilderProjects/web4D/verify/gracia_chunk_urls.json', 'w'), indent=1)
+          open(r'D:/HBuilderProjects/web4D/verify/fixtures/gracia_chunk_urls.json', 'w'), indent=1)

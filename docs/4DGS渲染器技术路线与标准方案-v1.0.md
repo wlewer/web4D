@@ -352,7 +352,7 @@ motion.bin 每点 3×u32 = 12 B
 
 ### 12.2 P4 容器格式：`.4dgs` v0.1
 
-规范正文：`spec/4dgs-container-v0.1.md`
+规范正文：`docs/spec/4dgs-container-v0.1.md`
 参考实现：`tools/4dgs/4dgs_ref.py`（Python）+ `engine/src/io/4dgs_container.ts`（TypeScript）
 
 | 决策 | 内容 | 理由 |

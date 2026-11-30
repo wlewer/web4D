@@ -28,7 +28,7 @@ web4D/
 ├─ tools/                   # 维护型 CLI（转码/下载/海报）
 ├─ verify/                  # 门禁与取证脚本；运行产物统一进 verify/out（ignored）
 ├─ docs/                    # 规范与审计
-├─ spec/                    # 容器/格式规范
+├─ docs/spec/               # 容器/格式规范
 ├─ scripts/                 # 构建与发布（build-engine-bundle.mjs）
 ├─ start-4dgs.bat / docker-compose.yml / README* / CODEBUDDY.md
 ```

@@ -28,16 +28,16 @@
 
 | 层 | 状态 | 证据 |
 |---|---|---|
-| **格式解码** | ✅ 解决 | 4DV `.c.ply` = chunk(28×f32) + vertex(6×u32)；`packed_time` 位布局经原厂 WASM 真值校准 R²=1.000000。见 `docs/4DGS研究格式.md:21-89` |
+| **格式解码** | ✅ 解决 | 4DV `.c.ply` = chunk(28×f32) + vertex(6×u32)；`packed_time` 位布局经原厂 WASM 真值校准 R²=1.000000。见 `docs/4DGS研究格式-v1.0.md:21-89` |
 | **4D 语义** | ✅ 解决 | `pos(t)=pos0+motion·(t−μT)`、`w(t)=exp(−0.5(t−μT)²/σ²)`，照抄原厂 WGSL。见同文档 `:68-74` |
 | **本地渲染** | ✅ 接线完成 | ONNX 契约 `gaussian_f16[N,10]+color_sh[N,48]+num_points`；婚礼 HQ 可见点随 t 变化 66k→86k→65k、位置单调漂移 1.29、无 NaN（`CODEBUDDY.md:160`）；native4d 走 GPU compute，不逐帧推理 |
 | **真实画质** | ⚠️ **未做视觉终验** | 无头 SwiftShader 不是 WebGPU 真环境。`verify/render_onnx_preview.py` 只能证伪取景/完整性/飞散，**不能证明 splat 画质**。必须在桌面 Chrome + WebGPU 用 `?model=hq` / `?model=rocket` 看图 |
 
 **关于「4DV 的 4D 是不是真的」——必须把技术、格式、具体资产三层分开（v1.1 修正）**：
 
-1. **4DV.ai 的技术是真 4DGS，不是营销词**：创始人 Jiaming Sun 是 FreeTimeGS（CVPR'25）共同作者；官方用 60 相机阵列 + **连续时空高斯表示**，splat 自带 motion 随时间移动、可任意时刻插值（"无限慢动作"）。这正是本引擎逆向出的 `pos(t)=pos0+motion·(t−μT)` + σT 门控（`docs/4DGS研究格式.md:68-74`）。行业资料（radiancefields.com/platforms/4dv-ai、CineD NAB 2026 报道）一致确认。
+1. **4DV.ai 的技术是真 4DGS，不是营销词**：创始人 Jiaming Sun 是 FreeTimeGS（CVPR'25）共同作者；官方用 60 相机阵列 + **连续时空高斯表示**，splat 自带 motion 随时间移动、可任意时刻插值（"无限慢动作"）。这正是本引擎逆向出的 `pos(t)=pos0+motion·(t−μT)` + σT 门控（`docs/4DGS研究格式-v1.0.md:68-74`）。行业资料（radiancefields.com/platforms/4dv-ai、CineD NAB 2026 报道）一致确认。
 2. **本地婚礼资产坐实真形变**：`verify/real4dgs-wedding-full.npz` 逐点统计 —— **83.01% 点 motion 非零**（p50=0.199、p99=1.95），σT 中位 0.05s 紧门控。这是真逐点 4D，不是相机动画。
-3. **但火箭这个具体资产的主动态是相机轨迹**：`verify/rocket-full.npz` 统计 —— motion 非零仅 36.63%、**p50=0**、σT **65.67% 恒活跃**（≈22026）；原厂 `rocket_18_nosh_settings.json` 的 `animTracks[0].name = "cameraAnim"`，34s 相机 position 从 −251 扫到 +250。`verify/real4dgs-rocket-hq-report.json` 证实 80 万点 / span34 / 取景 center(0,38,0) extent136 / dt_clamp100；报告不含 `zero_motion` 字段，该参数只能从 `docs/4DGS研究格式.md:264-269` 复现命令确认。
+3. **但火箭这个具体资产的主动态是相机轨迹**：`verify/rocket-full.npz` 统计 —— motion 非零仅 36.63%、**p50=0**、σT **65.67% 恒活跃**（≈22026）；原厂 `rocket_18_nosh_settings.json` 的 `animTracks[0].name = "cameraAnim"`，34s 相机 position 从 −251 扫到 +250。`verify/real4dgs-rocket-hq-report.json` 证实 80 万点 / span34 / 取景 center(0,38,0) extent136 / dt_clamp100；报告不含 `zero_motion` 字段，该参数只能从 `docs/4DGS研究格式-v1.0.md:264-269` 复现命令确认。
 
 > **v1.0 表述纠正**：上一版写「火箭不是真 4D」过于绝对，容易误导成"4DV 的技术是假 4D"。准确说法是：**4DV 的格式与技术是真 4DGS；火箭资产用这个真 4DGS 格式存了一个以相机运动为主的场景**，其逐点形变弱且含极端离群点（原始 motion max 144 世界单位/秒），本地导出才选 `--zero-motion` 让画面可用。7 段 `pos0` bbox 完全相同、Y_p50 不随段序递增，可见点随 t 从 36.5 万→19.6 万（塔架常驻、火箭本体门控消失）。
 
@@ -104,7 +104,7 @@
 | GLB / glTF | ❌（架构决策） | — | 由实验室 Three.js WebGL 渲染，不进主画布；网格动画（CesiumMan/Fox 等）走这条路 |
 | `.mint`（Gracia） | ❌ | ❌ L2 | 范式不兼容，需从解码帧重做 3DGS（研究级 + IP 风险） |
 
-**真源**：`engine/src/io/universal_gaussian_loader.ts:16-22, 52-58`（7 种分发）+ `spec/4dgs-container-v0.1.md:408-424`（L0/L1/L2 分级）。
+**真源**：`engine/src/io/universal_gaussian_loader.ts:16-22, 52-58`（7 种分发）+ `docs/spec/4dgs-container-v0.1.md:408-424`（L0/L1/L2 分级）。
 
 ---
 

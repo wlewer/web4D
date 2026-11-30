@@ -18,6 +18,9 @@ node --experimental-strip-types verify/check_sequence_timeline.mjs || fail=1
 step "contract: segment assets (onnx/motion/sidecar/manifest)"
 $PY verify/check_sequence_assets.py || fail=1
 
+step "layout: 根目录/命名/产物边界"
+$PY verify/check_repo_layout.py || fail=1
+
 step "python: syntax"
 $PY -m py_compile verify/build_4dv_sequence.py verify/clip_window_npz.py \
   verify/make_real4dgs_onnx.py verify/check_sequence_assets.py \

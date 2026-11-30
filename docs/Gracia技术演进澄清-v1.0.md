@@ -26,7 +26,7 @@
   ```
   分片头 `SANT\x01`，`header.json` 是 base64 二进制块（rigel 网络/帧索引映射），`GraciaWebCore.js` 做 AI 推理。
 - 内容标题 `"Vivid & Translucent 2.0"`、描述 "our earlier demo, retrained to push quality further"——**earlier demo**，即老一代。
-- 判定来自 `docs/4DGS研究格式.md:93-119`（经本地文件取证），**对这份资产有效**。
+- 判定来自 `docs/4DGS研究格式-v1.0.md:93-119`（经本地文件取证），**对这份资产有效**。
 
 ### 1.2 2026 年新 demo：已经是真 4DGS
 

@@ -5,7 +5,7 @@ import json
 import numpy as np
 from pathlib import Path
 
-TRUTH = Path(__file__).with_name("4dv-sh-truth-wedding.json")
+TRUTH = Path(__file__).parent / "fixtures" / "4dv-sh-truth-wedding.json"
 S = 8.0 / 255.0
 
 

@@ -245,7 +245,7 @@ web4D/
   **dump 打印的是渲染器每帧真正读到的 transform，不是"以为写进去的值"** —— 这是朝向问题最快的证据。
 
 **验证**
-- `verify/check-rotation-math.mjs` 15 项全过，含「X+90°×4 = identity」「预设正交性」「auto 只取反 Y」，以及**阴性对照**（故意用行主序乘法必须与列主序结果不同，否则测试无区分力）。
+- `verify/check_rotation_math.mjs` 15 项全过，含「X+90°×4 = identity」「预设正交性」「auto 只取反 Y」，以及**阴性对照**（故意用行主序乘法必须与列主序结果不同，否则测试无区分力）。
 - `render_onnx_preview.py` 加 `--gain`（密集场景默认 0.32 会过曝成白块，婚礼用 0.06~0.12）与无输入 ONNX 支持（native4d 把 time 烘成常量）。
 
 **Gitee 仓库（https://gitee.com/kk357924266/web4D）**
@@ -256,7 +256,7 @@ web4D/
 
 ### 2026-11-15 · v0.9.3 `.4dgs` 容器规范 v0.1（P2 IR + P4 标准化）
 - **先回审 P1**（不允许跳过）：重跑 `check_native4d.py` 与 §11.2 同值（活跃点 75,925→63,399、位移 1.15）。同时修正一处判断错误——「按 `w(t)` 剔除」**已在 shader 完成**：`preprocess.wgsl:474` 在 `w<gate` 时 `return`，早于 `:625` 的 `atomicAdd(keys_size)`，故被剔除点不占排序/绘制槽位。P3 真正剩余的是「LOD 分级 + `CHNK` 时间分块」。
-- 已落地：`spec/4dgs-container-v0.1.md`——32 B 头（magic `"4DGS"` / vmaj vmin / flags / N / shDegree / posEnc / timeEnc / alignLog2 / t0 / duration / nSec / tocOff）+ 32 B×n TOC（fourcc / codec / raw / stored / offset u64 / crc32）+ 64 B 对齐 section。三条硬原则：**超集不新造**（3D 解码器忽略时间 section 得到 `t=μt` 的合法静态场）、**静态零损失**（f32 原样，不量化）、**时间通道=GPU 精度**（f16，可字节级重组 `motion.bin`）。
+- 已落地：`docs/spec/4dgs-container-v0.1.md`——32 B 头（magic `"4DGS"` / vmaj vmin / flags / N / shDegree / posEnc / timeEnc / alignLog2 / t0 / duration / nSec / tocOff）+ 32 B×n TOC（fourcc / codec / raw / stored / offset u64 / crc32）+ 64 B 对齐 section。三条硬原则：**超集不新造**（3D 解码器忽略时间 section 得到 `t=μt` 的合法静态场）、**静态零损失**（f32 原样，不量化）、**时间通道=GPU 精度**（f16，可字节级重组 `motion.bin`）。
 - 已落地：`tools/4dgs/4dgs_ref.py`（Python 参考编解码器，`pack/unpack/motionbin/dump/verify`）+ `engine/src/io/4dgs_container.ts`（浏览器侧**独立** TS 解码器，自带 CRC32 表、`DecompressionStream` 解压、`toMotionBin()`）。
 - 已落地：`verify/check_4dgs_container.py` 13 项全绿——可重现（两次打包 sha256 同）、`POS0/COV6/OPAC` **逐位相同**、`SH0C` 最大误差 `4.88e-04`（f16 ulp 内）、容器 → `motion.bin` **逐字节相同**（4,800,000 B）、剥掉时间通道仍可读、**7 项阴性对照全拒绝**（CRC/截断/num_points+1/未知 fourcc/codec=2/flags 单向/三元组残缺）。
 - 已落地：`verify/check_4dgs_ts.mjs` 双实现对照——文件 sha256、TOC 全字段、`motion_bin` sha256、`pos0/opac/sh` 字节 sha256 全等；婚礼 400k 与火箭 800k 两个资产均通过。**只有一份实现时任何布局都能"跑通"，双实现对得上才算规范确定。**
@@ -271,7 +271,7 @@ web4D/
 - 已落地：`tools/4dgs/sequence_fit.py`——逐帧 3DGS PLY（4DGaussians `time_XXXXX.ply` / 4DGT / Instant4D）→ 加权矩估计反解 `motion/muT/σT`（μt=加权时间质心、motion=加权 LS 斜率、σt²=加权二阶中心矩，无初值无迭代）+ 静态属性取每点最可见帧；拆出纯数组核 `fit_kinematics()` 便于内存内做采样密度实验。
 - 已落地：`verify/check_platform_import.py`——A 直映（POS0/OPAC 误差 0）、A′ **公式一致性**（容器公式 vs FreeTimeGS 文档公式，9 时刻×2 万点，`max|Δpos|=1.5e-3`）、A2 真实资产闭环（婚礼 400k `.4dgs→.ftgs.ply→.4dgs`：POS0/MOTN/MUT0/SGMT/SH0C **逐位相同**、Σ `1.7e-7`、motion.bin 逐字节）、C 序列拟合（motion 0.02%/μt 0.02%/σt 1.1%）、C2 帧数扫描、C3 真实资产采样律、D 四项阴性对照（帧序打乱 σt 367.8%／时长单位误用 μt 偏 1.495s／`time_units=seconds` 拒绝／opacity 二次 sigmoid Δ=0.237）。
 - **两条被数据推翻的估计**：① σt 可辨识需 **12 帧**（K=6→49%、K=8→14.4%、K=12→1.3%），`MIN_FRAMES_FOR_SIGMA` 由 6 改为 12，低于直接拒绝；② 序列拟合真限制是**采样密度**：真实婚礼 σT 中位 0.045s/时长 11s，K=16（帧间隔 0.688s）σt 误差 31.7%、motion 100%，K=256（0.043s）才降到 1.4% → **K ≳ 4×duration/σt**。「逐帧导出再压 4D」掉质量是采样没含信息，不是算法不行。
-- 规范补强：`spec/4dgs-container-v0.1.md` 新增 §5.2 **SH 列序**（通道块优先，与 3DGS PLY 逐列相同，可整块 memcpy；反例：系数优先会静默错色且无法被校验发现）、§7.1 **平台支持矩阵**（L0 直映／L1 拟合／L2 不支持，含 Gracia 明确 L2）、§7.2 `.ftgs.ply` 字段映射与两处刻意不照抄（`opacity_floor` 留渲染侧、`use_velocity=0` 写零而非省三元组）、§7.3 采样律、§7.4 可辨识性硬边界；§8 增判据 F/G/H 与阴性对照 E8–E11；§9 增「只读 README 字段表独立实现，未复制 AGPL 代码」；§10 增 Q8–Q10。
+- 规范补强：`docs/spec/4dgs-container-v0.1.md` 新增 §5.2 **SH 列序**（通道块优先，与 3DGS PLY 逐列相同，可整块 memcpy；反例：系数优先会静默错色且无法被校验发现）、§7.1 **平台支持矩阵**（L0 直映／L1 拟合／L2 不支持，含 Gracia 明确 L2）、§7.2 `.ftgs.ply` 字段映射与两处刻意不照抄（`opacity_floor` 留渲染侧、`use_velocity=0` 写零而非省三元组）、§7.3 采样律、§7.4 可辨识性硬边界；§8 增判据 F/G/H 与阴性对照 E8–E11；§9 增「只读 README 字段表独立实现，未复制 AGPL 代码」；§10 增 Q8–Q10。
 - 回归：三套脚本全绿（容器 / 双实现 / 平台导入）+ `engine npx tsc --noEmit` 通过。
 - **未完成**：跨引擎读通 demo（把 `.ftgs.ply` 喂 FreeTimeGS 自带 `player/`，格式已对齐未跑）；`SPZ4` 自动生成（Q8）；import 自动校验采样律（Q9）；引擎直读 `.4dgs`（核心路径）；真机 GPU 三项；Gitee push（token 过期 403）。
 
@@ -285,7 +285,7 @@ web4D/
 - **重大外部发现：TSOG v1 存在**。`vendors/FreeTimeGS/player/docs/TSOG-SPEC.md` = TSOG Version 1，Specification release **1.0.0（2026-10-12）**，OpsiClear-4DGS 独立维护（Apache-2.0），带 MUST/MUST NOT/SHOULD 条款，规定「Xiaomi v4 Gaussian encoding 的受支持子集 + 播放默认值 + 内嵌音轨」。其 §6.3+§7 时间模型与本容器**逐项同构**（`center↔μt/D`、`sigma↔σt/D`、`baseAlpha↔OPAC`、`velocity↔MOTN·D`、`position↔POS0`）——**独立团队、完全不同的编码，表达同一个数学结构**，是对容器时间模型最有力的外部佐证。
 - **它不推翻容器，而是改变定位**：TSOG 的属性图必须**无损 WebP(VP8L)**，但 `scales`/`sh0` 走 **codebook（≤256 级）**、`means` 16 位、`quats` 8 位/分量 → **必然有损**。故：**`.4dgs` 做母版（authoring/验收基准），TSOG v1 做分发（小、有生态）**，与 `.spz` 之于 glTF 同理。
 - **三个已记档的坑**：① opacity 三种表示并存（`OPAC` 线性 / `.ftgs.ply` logit / TSOG `A/255` 线性且**明文禁止 sigmoid**）；② TSOG quats 不是四分量（省略绝对值最大分量，A 通道 252..255 记省略下标，缺失由 `sqrt(1-Σkept²)` 还原）；③ TSOG 是 **Y-up**，导出时**不能套渲染侧 `FIX_TABLE`（`diag(1,-1,1)`）**——那是显示补偿，不是资产属性，混用会整体上下翻转。
-- 规范同步：`spec/4dgs-container-v0.1.md` 新增 §1 TSOG 行、**§6.4 `min_duration` 陷阱**、§7.1 矩阵 TSOG 行（L1 导出）、**§7.5 母版/分发两层关系**、§8.1 判据 I/I′/I″、§8.2 阴性对照 E12/E13、§8.3 复现命令、§9 TSOG 合规声明、§10 Q11–Q13。路线文档新增 §14。
+- 规范同步：`docs/spec/4dgs-container-v0.1.md` 新增 §1 TSOG 行、**§6.4 `min_duration` 陷阱**、§7.1 矩阵 TSOG 行（L1 导出）、**§7.5 母版/分发两层关系**、§8.1 判据 I/I′/I″、§8.2 阴性对照 E12/E13、§8.3 复现命令、§9 TSOG 合规声明、§10 Q11–Q13。路线文档新增 §14。
 - 回归：容器验收 / 双实现 / 平台导入 / 跨引擎（婚礼+火箭+sigma 边界）四套全绿，`engine` `tsc --noEmit` 退出码 0。
 - 未完成：TSOG 导出器（条款已核对，Pillow `webp=True` 但需强制 VP8L；核心是 codebook 聚类 + quats 省略分量编码）；引擎直读 `.4dgs`/`.ftgs.ply`（需 `PointCloud` 外部属性缓冲入口，核心路径）；P3 LOD+`CHNK`；真机 GPU；Gitee push。
 
@@ -570,9 +570,9 @@ web4D/
 
 ## v0.9.29 真实 4DGS 能力审计 + 镜头稳定性修复（用户质询「到底有没有解决真实4D高斯、飘逸乱动」）
 
-- **诚实结论**：真实 4DGS 的**数据链 + 渲染链已经打通**——4DV `.c.ply` 位布局与 WGSL 语义经原厂真值校准 R²=1.0（`docs/4DGS研究格式.md` §1.4）；婚礼 HQ 40 万点是真运动 + 真时间门控（可见点随 t 变化、位置单调漂移）；`native4d-wedding` 走 GPU compute 求值，不逐帧推理。但**真实画质在无头环境不可证**：离线投影只能证伪取景/完整性/飞散，splat 拉丝与门控闪烁必须在桌面 Chrome + WebGPU 看图。火箭必须诚实标注 `--zero-motion`：原始是**静态塔架 + 官方 34s 相机环绕**，不是物体形变；时间维只由 σT 门控表达。
-- **本地资产真实清单（诚实分级，勿再笼统称「都支持」）**：①有效画质 = `real4dgs-wedding-hq.onnx`(40万/177.6MB，`--dt-clamp 100 --sigma-clamp 0 --max-scale 0 --span 11 --start -1.2`)、`native4d-wedding.onnx`+`motion.bin`(40万/177.6+4.8MB)、`native4d-wedding.4dgs`(19.2MB 单文件)；②几何有效但非真运动 = `real4dgs-rocket-hq.onnx`(80万/355MB，`verify/real4dgs-rocket-hq-report.json` 证实 span34/norm 136/dt_clamp100，**但报告不含 zero_motion 字段**，只能从 `docs/4DGS研究格式.md:264-269` 复现命令确认)；③降级对照、无效画质 = `real4dgs-wedding*.onnx`(12万/53MB/dt_clamp0.2)；④程序合成 = `web4d-4dgs.onnx`(2.4万)；⑤微型样本 = `compliant/gaussian/sample-8points.{ply,splat}`(8 点)。**静态高斯缺真实采集案例**是诚实缺口。
-- **社区格式边界（最易虚报处）**：`spec/4dgs-container-v0.1.md` §7.1 的 L0/L1 是**离线转换链能力**，不等于浏览器直接打开。`UniversalGaussianLoader` 只分发 `.ply/.compressed.ply/.ksplat/.splat/.spz/.sog/.4dgs`（+`.onnx` 独立分支）。`.ftgs.ply`(FreeTimeGS 零损失直映) 与 `.tsog`(有损分发) 仅有 Python 工具链，必须以 `.4dgs`/`.onnx` 落地后才能渲染；`.ftgs.ply` 以 `.ply` 结尾会被 PLYLoader 当静态读、**时间维丢失**。Gracia `.mint` 是 L2 不支持（神经体渲染非高斯，原厂 iframe 保留）。
+- **诚实结论**：真实 4DGS 的**数据链 + 渲染链已经打通**——4DV `.c.ply` 位布局与 WGSL 语义经原厂真值校准 R²=1.0（`docs/4DGS研究格式-v1.0.md` §1.4）；婚礼 HQ 40 万点是真运动 + 真时间门控（可见点随 t 变化、位置单调漂移）；`native4d-wedding` 走 GPU compute 求值，不逐帧推理。但**真实画质在无头环境不可证**：离线投影只能证伪取景/完整性/飞散，splat 拉丝与门控闪烁必须在桌面 Chrome + WebGPU 看图。火箭必须诚实标注 `--zero-motion`：原始是**静态塔架 + 官方 34s 相机环绕**，不是物体形变；时间维只由 σT 门控表达。
+- **本地资产真实清单（诚实分级，勿再笼统称「都支持」）**：①有效画质 = `real4dgs-wedding-hq.onnx`(40万/177.6MB，`--dt-clamp 100 --sigma-clamp 0 --max-scale 0 --span 11 --start -1.2`)、`native4d-wedding.onnx`+`motion.bin`(40万/177.6+4.8MB)、`native4d-wedding.4dgs`(19.2MB 单文件)；②几何有效但非真运动 = `real4dgs-rocket-hq.onnx`(80万/355MB，`verify/real4dgs-rocket-hq-report.json` 证实 span34/norm 136/dt_clamp100，**但报告不含 zero_motion 字段**，只能从 `docs/4DGS研究格式-v1.0.md:264-269` 复现命令确认)；③降级对照、无效画质 = `real4dgs-wedding*.onnx`(12万/53MB/dt_clamp0.2)；④程序合成 = `web4d-4dgs.onnx`(2.4万)；⑤微型样本 = `compliant/gaussian/sample-8points.{ply,splat}`(8 点)。**静态高斯缺真实采集案例**是诚实缺口。
+- **社区格式边界（最易虚报处）**：`docs/spec/4dgs-container-v0.1.md` §7.1 的 L0/L1 是**离线转换链能力**，不等于浏览器直接打开。`UniversalGaussianLoader` 只分发 `.ply/.compressed.ply/.ksplat/.splat/.spz/.sog/.4dgs`（+`.onnx` 独立分支）。`.ftgs.ply`(FreeTimeGS 零损失直映) 与 `.tsog`(有损分发) 仅有 Python 工具链，必须以 `.4dgs`/`.onnx` 落地后才能渲染；`.ftgs.ply` 以 `.ply` 结尾会被 PLYLoader 当静态读、**时间维丢失**。Gracia `.mint` 是 L2 不支持（神经体渲染非高斯，原厂 iframe 保留）。
 - **「飘逸/乱动」三根因与修复（file:line 可复核）**：①所有资产默认 `autoOrbit:true`（web4d-boot.ts:62-111）→ 真运动叠加每帧相机环绕＝双重运动；修复为只有 `proc`(合成)与 `rocket`(静态+官方相机动画) 保留 true。②旧 `pauseAutoOrbit()` 只按 pointerdown 定时 3.5s（旧 :558）→ 拖拽超 3.5s 仍按住时环绕抢回，与 `CameraController.update()`(controller.ts:96-129) 同时写 `cam.positionV`；修复为 `orbitHeld` 按住即无限让位、pointerup/pointercancel 松手后 1200ms 惯性衰减再恢复、只认画布指针。③加载后 60/600ms 无条件 `applyCamera()`（旧 :993-997）→ 用户接管仍被拉回；修复为 `userTookControl` 守卫 + resetView 显式交还。另加内置资产 `?orbit=0/1` 覆盖开关，按钮文案跟随真实状态。行业固有时间门控闪烁另计；`docs/功能与操控性能审计-v1.0.md:370-383` 已用反算证伪「motion 离群点甩飞」是主因（可见且位移>0.2 仅 9/40 万）。
 - **验收与纪律**：新增 `verify/check_orbit_stability.py` **19/19**（15 判据 + 4 项阴性对照）。阴性对照抓出判据自身漏洞：把守卫注释掉后子串仍在文本里，`in` 判断误绿 → 改行首正则 `^\s*if \(orbitHeld\) return;` 后必红。双侧 tsc 0、check_embed_protocol 56/56（engine=0.9.29）、check_assets_lab 13/13、check_single_entry 11/11。**用户取消了后台 dev-server 任务，全程未重启**（运行时视觉验证留待用户桌面 Chrome）。台账 → v0.9.29。
 
@@ -641,3 +641,13 @@ web4D/
 - **UI 合并（零后端改动）**：`Real4DGS.tsx` 一次并拉 catalog + visibility + cases，按 `dv-<slug>` 对齐 29 项统一目录与 12 条 4DV 台账；「卡片墙 / 技术清单」双视图共用同一份筛选/搜索结果，显隐开关内嵌到卡与行，不再上下堆两套布局；下载/转码/官方/播放入口随行保留。
 - **紧凑化**：页头说明压到一行；标题 + 统计 + 来源筛选 + 搜索 + 字段说明 + 视图切换 + 全部显示合并到单行工具栏；卡片海报 16:10→16:9，源数据并入海报信息行，底部只留一行按钮。
 - **验收**：`check_asset_library_layout.py` 17/17（N1–N6 阴性对照）、`probe_asset_library_layout.cjs` 9/9（截图 `verify/out/asset-library-layout/`）、`check_wall_visibility.py` 20/20、`probe_wall_visibility.cjs` 8/8、tsc + vite build 通过；`config/wall-visibility.json` 终态 `disabled: []`。台账 `wall-visibility` → v1.1.0，文档 `docs/资产库展示总控台-v1.0.md` §7。
+
+## v0.9.44 荧光舞资产去降级 + 作品墙悬浮动态预览（用户「点进去模糊没动画 / 模型没拷全吗」）
+
+- **结论**：资产完整（339MB/80万点/deg3 SH），模糊无动画是转码参数问题。两条链路：网格悬浮=官方视频抽帧（清晰），点进去=自研引擎渲染 ONNX 高斯（旧参数稀疏散点）。
+- **三条根因**：①`T_START=-10` 而 muT 主体 0~4.125s → 前 70% 时间轴空窗；②`robust` 全场景归一化把人物压小 + 0.8% muT=-10/opacity=1 哨兵点散满全画面；③σT 中位 0.0176s → 每帧仅 2.5%~6.8% 点过门控（约 3千点，无法成像）。
+- **修复**：A/B 六组参数后选 `--span 4.2 --start 0 --focus 6 --opacity-gain 3 --sigma-clamp 0.01` 重转；可见点 3千→9.7万、帧间差 0.116→2.025，t=0.1/t=0.9 打斗姿态明显不同。catalog 时长从 meta.json 自动读 4.2s，URL 同步。
+- **顺带修真 bug**：转码脚本非 compact 模式 `Cast(color_f32)` 排在生成节点前 → onnx.checker 拓扑序错误（compact 分支正常，典型修一半），改 `nodes[-1:-1]` 插入有序链。
+- **悬浮预览**：29 个 480×360 animated WebP（2.41MB）落 `frontend/public/previews/`，catalog 带 `preview` 字段；Wall 卡片 hover/focus 挂动画层，5 秒退回海报，离开卸载，点击仍进播放器。黑场坑：官方片头约 1s 黑 + 分离 video/逐帧 seek 取黑帧 → 挂 DOM 可见 video 静音播放 + 亮度自适应跳黑。
+- **验收**：`check_ysjf_fix.py` 13/13、`check_real4dgs_transcoder.py` 7/7（含真跑 checker）、`check_hover_preview.py` 22/22、`probe_ysjf_player.cjs` 5/5、`probe_hover_preview.cjs` 13/13、`run_quality_gates.sh` 8/8、tsc+build 通过。台账 `gs-render-source`→v0.9.44、`wall-visibility`→v1.2.0；文档 `docs/荧光舞资产去降级与悬浮动态预览-v1.0.md`。
+- **诚实边界**：画质结论来自无头离线投影，未做桌面真 WebGPU 视觉终验；中间产物 1.7G→340M（只留回滚备份与证据 PNG）。

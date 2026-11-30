@@ -10,10 +10,10 @@
 engine/      4DGS 引擎（WebGPU + ONNX Runtime）+ 嵌入 SDK；交付物 = dist-bundle/
 frontend/    控制台（React + Vite，单入口 :5180，开发宿主，不迁移）
 backend/     开发期 FastAPI（资产目录/构建链）
-gpu-worker/  视频→多视角 GPU worker
+gpu-worker/  可选 GPU 推理 sidecar（4DAnyone；默认不启动，非测试目录）
 models/      统一模型根（3DGS/、4DGS/，gitignored）
 runtime/     本机运行时（4dv/、gracia/、gpu-jobs/，gitignored）
-tools/       维护型 CLI；verify/ 门禁与取证；docs/ 规范；spec/ 容器格式
+tools/       维护型 CLI；verify/ 门禁与取证；docs/ 规范（容器规范在 docs/spec/）
 scripts/     构建发布（build-engine-bundle.mjs）
 ```
 
@@ -24,7 +24,8 @@ node scripts/build-engine-bundle.mjs
 # → engine/dist-bundle/ 54.3MiB，manifest.json 记录版本/commit/协议/sha256
 ```
 
-详见 [`docs/工程结构与web3D迁移方案-v1.0.md`](docs/工程结构与web3D迁移方案-v1.0.md) 与 [`models/README.md`](models/README.md)。
+根目录白名单与命名/生命周期规则见 [`docs/工程规范-目录边界与文件命名-v1.0.md`](docs/工程规范-目录边界与文件命名-v1.0.md)，
+由 `python verify/check_repo_layout.py` 强制。迁移方案见 [`docs/工程结构与web3D迁移方案-v1.0.md`](docs/工程结构与web3D迁移方案-v1.0.md)。
 
 ---
 
@@ -115,7 +116,7 @@ start-4dgs.bat
 
 ### 各平台的模型怎么进来
 
-`.4dgs` 容器的定位是「各平台 4DGS 产物的共同汇点」。保真等级分三档，**不支持就明确拒绝**（详见 `spec/4dgs-container-v0.1.md` §7.1）：
+`.4dgs` 容器的定位是「各平台 4DGS 产物的共同汇点」。保真等级分三档，**不支持就明确拒绝**（详见 `docs/spec/4dgs-container-v0.1.md` §7.1）：
 
 | 来源 | 命令 | 等级 |
 |---|---|---|
@@ -205,7 +206,7 @@ python tools\4dgs\4dgs_ref.py brand a.4dgs --expect d642a93e514ebf10b22d8d920cbc
 `bind` 是「除 `BRND` 外所有 section 的 `fourcc + crc32` 的 CRC32」，所以水印**不能搬到别的
 资产上**（会失配），改了内容却没重算也会暴露。但要清楚它**不是防伪**：算法公开、无密钥，
 任何人都能伪造。它的价值是溯源与统计，不是授权——真要防伪得上非对称签名（规范里 `sig` 键
-已预留）。完整边界见 `spec/4dgs-container-v0.1.md` §5.3.4。
+已预留）。完整边界见 `docs/spec/4dgs-container-v0.1.md` §5.3.4。
 
 ---
 
@@ -271,9 +272,9 @@ node scripts/check-upstream.mjs   # 上游落后多少 commit / 我们改了哪�
 
 关键文档：
 
-- `spec/4dgs-container-v0.1.md` — **`.4dgs` 容器规范**（字节布局、时间语义、与 SPZ v4 / glTF 的关系、一致性判据）
+- `docs/spec/4dgs-container-v0.1.md` — **`.4dgs` 容器规范**（字节布局、时间语义、与 SPZ v4 / glTF 的关系、一致性判据）
 - `docs/4DGS渲染器技术路线与标准方案-v1.0.md` — 标准现状、路线选型、分阶段方案与验收判据
-- `docs/4DGS研究格式.md` — 三种格式位布局、ONNX 契约、映射表
+- `docs/4DGS研究格式-v1.0.md` — 三种格式位布局、ONNX 契约、映射表
 - `docs/4DGS渲染源接线与宿主桥接-v2.1.md` — 渲染源注册、宿主桥接、坐标系排查
 
 ---
@@ -286,7 +287,7 @@ cd frontend && npm run typecheck
 
 # 引擎类型 + 坐标/矩阵自检
 cd ..\engine && npx tsc --noEmit
-cd .. && node verify\check-rotation-math.mjs
+cd .. && node verify\check_rotation_math.mjs
 
 # 原生 4D 求值正确性（CPU 复现 GPU 公式，含阴性对照）
 .venv\Scripts\python.exe verify\check_native4d.py `

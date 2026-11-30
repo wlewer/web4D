@@ -1,6 +1,7 @@
 # Web4D 一键启动：后端(FastAPI) + 前端(React/Nginx)
 # 用法：docker compose up --build
-# 前端 http://localhost:5173 ｜ 后端 http://localhost:8000/api/v1
+# 前端 http://localhost:5180 ｜ 后端仅内部 8001（不得占用 web3D 的 5173/8000）
+# 注意：静态镜像只托管控制台 dist，不含 :5180 单入口的 /engine /dv /gracia 托管；
 services:
   backend:
     build: ./backend
@@ -9,7 +10,7 @@ services:
       - WEB4D_DATABASE_URL=sqlite+aiosqlite:////app/data/web4d.db
       - WEB4D_STORAGE_ROOT=/app/storage
     ports:
-      - "8000:8000"
+      - "8001:8000"
     volumes:
       - backend_storage:/app/storage
       - backend_data:/app/data
@@ -18,7 +19,7 @@ services:
   frontend:
     build: ./frontend
     ports:
-      - "5173:80"
+      - "5180:80"
     depends_on:
       - backend
     restart: unless-stopped

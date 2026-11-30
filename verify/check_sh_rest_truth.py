@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import decode_4dv_ply as D
 
 PLY = Path(r"D:/HBuilderProjects/web4D/runtime/4dv/4dgs/demo/wedding/200w+sh2_v2/00.c.ply")
-TRUTH = Path(__file__).with_name("4dv-sh-truth-wedding.json")
+TRUTH = Path(__file__).parent / "fixtures" / "4dv-sh-truth-wedding.json"
 N = 400
 
 

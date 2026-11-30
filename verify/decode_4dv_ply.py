@@ -204,7 +204,7 @@ def decode(path, sample=None, seed=20261115, color_mode="sh"):
     opacity = rgba[:, 3]
     motion = ch[:, 18:21] + q_motion * (ch[:, 21:24] - ch[:, 18:21])
 
-    # packed_time 位布局 —— 已用原厂 WASM 解码真值逐点校准（verify/4dv-decode-truth.json）
+    # packed_time 位布局 —— 已用原厂 WASM 解码真值逐点校准（verify/fixtures/4dv-decode-truth.json）
     #   bits[ 0:11] 恒 0（保留 / 生命周期标志位）
     #   bits[11:21] 10bit -> muT    = mix(min_time,      max_time,      q10)
     #   bits[21:32] 11bit -> logσT = mix(min_time_scale,max_time_scale,q11)

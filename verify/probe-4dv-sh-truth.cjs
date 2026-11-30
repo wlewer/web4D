@@ -5,7 +5,7 @@
  *   2) route 注入 Be5bLcal.js，在 Gc() 入口保存 properties 对象引用；
  *   3) 轮询快照，直到 sh1to3Data 出现非零（parseSHData 在顶点解析之后执行，
  *      旧探针 hit>=4 会在 SH 未填充时就清掉定时器 —— 这里改为"等到非零"）。
- * 输出 verify/4dv-sh-truth-wedding.json
+ * 输出 verify/fixtures/4dv-sh-truth-wedding.json
  */
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -13,7 +13,7 @@ const fs = require('fs');
 const URL_ = 'http://127.0.0.1:5180/dv/viewer/wedding?nowheel&lang=en&showdemo=4dv&autostart=1';
 const JS_PATH = 'D:/HBuilderProjects/web4D/runtime/4dv/viewer/js/Be5bLcal.js';
 const MANIFEST = 'D:/HBuilderProjects/web4D/runtime/4dv/api/v1/viewer-4dv.json';
-const OUT = 'D:/HBuilderProjects/web4D/verify/4dv-sh-truth-wedding.json';
+const OUT = 'D:/HBuilderProjects/web4D/verify/fixtures/4dv-sh-truth-wedding.json';
 
 const ANCHOR = 'async function Gc(e, x, { numSplats: t, is4D: a, shBands: n, elements: r }, s, o, i, c, A, d, l) {';
 

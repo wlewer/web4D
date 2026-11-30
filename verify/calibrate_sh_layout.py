@@ -1,6 +1,6 @@
 """逆向 4DV 高清档 element sh（24×uchar f_rest）布局，用原厂 WASM 真值逐点对账。
 
-真值来源：verify/4dv-sh-truth-wedding.json
+真值来源：verify/fixtures/4dv-sh-truth-wedding.json
   raw  = parseSHData 的输入，每点 24 字节
   o1   = sh1to3Data 前 4*400 个 u32：[scale(f32), sh1, sh2, sh3] 每点
   o2   = sh4to7Data 前 4*400 个 u32：[sh4..sh7] 每点
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-TRUTH = Path(__file__).with_name("4dv-sh-truth-wedding.json")
+TRUTH = Path(__file__).parent / "fixtures" / "4dv-sh-truth-wedding.json"
 
 
 def unpack111011s(u):

@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import decode_4dv_ply as D
 
 PLY = r"D:/HBuilderProjects/web4D/runtime/4dv/4dgs/demo/wedding/100w+sh0_v2/00.c.ply"
-TRUTH = r"D:/HBuilderProjects/web4D/verify/4dv-decode-truth.json"
+TRUTH = r"D:/HBuilderProjects/web4D/verify/fixtures/4dv-decode-truth.json"
 
 f16 = lambda a: np.asarray(a, dtype=np.uint16).view(np.float16).astype(np.float64)
 

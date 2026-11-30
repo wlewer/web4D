@@ -8,7 +8,7 @@ const fs = require('fs');
 const NAME = process.argv[2] || 'wedding';
 const URL_ = `http://127.0.0.1:5180/dv/viewer/${NAME}?nowheel&lang=en&showdemo=4dv`;
 const JS_PATH = 'D:/HBuilderProjects/web4D/runtime/4dv/viewer/js/Be5bLcal.js';
-const OUT = 'D:/HBuilderProjects/web4D/verify/4dv-decode-truth.json';
+const OUT = 'D:/HBuilderProjects/web4D/verify/fixtures/4dv-decode-truth.json';
 
 const ANCHOR = 'async function Gc(e, x, { numSplats: t, is4D: a, shBands: n, elements: r }, s, o, i, c, A, d, l) {';
 

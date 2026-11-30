@@ -1,3 +1,10 @@
+## 状态（先读）
+
+- **是什么**：把 4DAnyone 等重推理从主 API 剥离的异步 GPU sidecar（提交任务→轮询→下载 video-matrix ZIP）。
+- **默认不启动**：`start-4dgs.bat` 只起 5180/8001；本机没有 GPU 时后端 `WEB4D_GPU_WORKER_URL` 为空，4DAnyone 引擎不可用。
+- **不是测试目录**：`tests/` 是它自己的验收；`dry_run=1` 只是无 GPU 时的控制面闭环模式，产物会被后端拒绝。
+- **接入口**：后端 `WEB4D_GPU_WORKER_URL` + `WEB4D_GPU_WORKER_TOKEN`；端口 8010；硬件基线 RTX 4090 24GB。
+
 # Web4D GPU Worker
 
 该服务把重推理收口为异步 HTTP 任务，避免 Web4D API 进程直接加载 4D 模型。

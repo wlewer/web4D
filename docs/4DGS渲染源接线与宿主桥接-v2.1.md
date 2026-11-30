@@ -548,7 +548,7 @@ __web4dSetPreset('x180')     // 脚本化切换预设
 
 ### 12.5 数学自检
 
-`verify/check-rotation-math.mjs`（15 项，含阴性对照）：
+`verify/check_rotation_math.mjs`（15 项，含阴性对照）：
 
 - 列主序乘法约定：`mul4(R,I)=R`、`mul4(I,R)=R`
 - 累加：`X +90° × 4 = identity`、`Z +90° × 2 = Z 180°`

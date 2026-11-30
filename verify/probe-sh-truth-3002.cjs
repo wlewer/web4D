@@ -1,14 +1,14 @@
 /**
  * SH 真值探针（走 :3002 原厂镜像，demo 可正常装载）。
  * 前置：100w+sh0_v2 两段已被临时替换为 200w+sh2_v2 同名文件（见 swap 脚本）。
- * 输出 verify/4dv-sh-truth-wedding.json
+ * 输出 verify/fixtures/4dv-sh-truth-wedding.json
  */
 const { chromium } = require('playwright');
 const fs = require('fs');
 
 const JS_PATH = 'D:/HBuilderProjects/web4D/runtime/4dv/viewer/js/Be5bLcal.js';
 const URL_ = process.env.PROBE_URL || 'http://127.0.0.1:3002/viewer/wedding?nowheel&lang=en&showdemo=4dv&autostart=1';
-const OUT = 'D:/HBuilderProjects/web4D/verify/4dv-sh-truth-wedding.json';
+const OUT = 'D:/HBuilderProjects/web4D/verify/fixtures/4dv-sh-truth-wedding.json';
 const ANCHOR = 'async function Gc(e, x, { numSplats: t, is4D: a, shBands: n, elements: r }, s, o, i, c, A, d, l) {';
 
 const HOOK = `
