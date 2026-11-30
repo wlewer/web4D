@@ -29,34 +29,36 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.goto(`${BASE}/wall`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await sleep(2800);
   };
-  const snap = async () => page.evaluate((name) => {
-    const btns = [...document.querySelectorAll('.grid button[title]')];
+  // 作品墙网格是 button[title]；资产库统一布局后同一网格里还有转码/播放按钮，
+  // 因此只在 wall 页统计卡片，library 页只统计显隐开关，避免把操作按钮误算成卡片。
+  const snap = async (isWall) => page.evaluate(({ name, isWall }) => {
+    const wallBtns = isWall ? [...document.querySelectorAll('.grid button[title]')] : [];
     const libBtns = [...document.querySelectorAll('button[aria-label]')].filter(b =>
       /^(隐藏|显示) /.test(b.getAttribute('aria-label') || ''));
     return {
-      wallCards: btns.length,
-      wallHasTarget: btns.some(b => (b.textContent || '').includes(name)),
+      wallCards: wallBtns.length,
+      wallHasTarget: wallBtns.some(b => (b.textContent || '').includes(name)),
       libToggles: libBtns.length,
       targetToggle: libBtns.find(b => (b.getAttribute('aria-label') || '').includes(name))?.getAttribute('aria-label') || null,
       sectionTitle: [...document.querySelectorAll('div')].some(d => d.textContent?.trim() === '作品墙展示控制'),
     };
-  }, TARGET);
+  }, { name: TARGET, isWall });
 
   const report = {};
   try {
     // 1) 资产库初始态
     await goLibrary();
-    report.libraryBefore = await snap();
+    report.libraryBefore = await snap(false);
     await page.screenshot({ path: `${OUT}/library-before.png`, fullPage: true });
 
     // 2) 关闭目标
     await page.locator(`button[aria-label^="隐藏 ${TARGET}"]`).first().click({ timeout: 8000 });
     await sleep(1000);
-    report.afterToggle = await snap();
+    report.afterToggle = await snap(false);
 
     // 3) 作品墙：应少一张且无目标
     await goWall();
-    report.wallHidden = await snap();
+    report.wallHidden = await snap(true);
     await page.screenshot({ path: `${OUT}/wall-hidden.png`, fullPage: true });
 
     // 4) 回资产库恢复（ Placeholder：若中途失败，finally 里也会兜底恢复）
@@ -66,7 +68,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
     // 5) 作品墙恢复
     await goWall();
-    report.wallRestored = await snap();
+    report.wallRestored = await snap(true);
     await page.screenshot({ path: `${OUT}/wall-restored.png`, fullPage: true });
 
     const b = report.libraryBefore, h = report.wallHidden, r = report.wallRestored;
@@ -74,9 +76,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       '资产库有展示控制台': b.sectionTitle === true && b.libToggles >= 20,
       '初始目标为显示中': b.targetToggle?.startsWith('隐藏') === true,
       '关闭后按钮变为显示': report.afterToggle.targetToggle?.startsWith('显示') === true,
-      '作品墙卡片减一': h.wallCards === b.wallCards - 1,
+      '作品墙卡片减一': h.wallCards === b.libToggles - 1,
       '作品墙无目标卡片': h.wallHasTarget === false,
-      '恢复后卡片数还原': r.wallCards === b.wallCards,
+      '恢复后卡片数还原': r.wallCards === b.libToggles,
       '恢复后目标卡片回来': r.wallHasTarget === true,
       '无JS错误': errs.length === 0,
     };

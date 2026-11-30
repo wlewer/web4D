@@ -624,6 +624,8 @@ SEED_MODULES: list[dict] = [
             "/real4dgs 资产库升级为作品墙展示总控台：统一 catalog 的每个可上墙资产带显示/隐藏开关，"
             "关闭后 /wall 网格不再渲染该模型；状态落盘 config/wall-visibility.json（可入库），"
             "默认全开，配置损坏也降级为全部显示，不让作品墙空白。"
+            "v1.1.0 起把原「12 条 4DV 转码台账 + 29 卡显隐网格」两套上下布局合并为一个单行工具栏 + 双视图"
+            "（卡片墙 / 技术清单），同一份 catalog 渲染，源数据/引擎资产/时长/球谐字段保留在技术清单并可查释义。"
         ),
         "open_source_tech": {
             "libs": ["FastAPI", "Pydantic v2", "React + TS", "Playwright"],
@@ -649,6 +651,24 @@ SEED_MODULES: list[dict] = [
                     "③验收 check_wall_visibility.py 20/20（N1-N5 阴性对照：去过滤/去字段/去白名单/固定 tmp/反转语义必红）、"
                     "probe_wall_visibility.cjs 8/8（关披萨师→墙 29→28 无该卡→恢复→29，自带兜底还原），"
                     "端到端 API 关闭/恢复实测，全量回归全绿。"
+                ),
+            },
+            {
+                "version": "v1.1.0",
+                "summary": "资产库合并双布局：卡片墙 / 技术清单双视图 + 单行工具栏紧凑化",
+                "tech_notes": (
+                    "用户反馈上下两套布局浪费空间。①Real4DGS.tsx 一次并拉 catalog + visibility + real4dgs/cases，"
+                    "按 dv-<slug> 把 12 条 4DV 转码台账对齐到 29 项统一目录，未转码案例补只读行，"
+                    "下载/转码/官方/播放入口全部随行保留，播放链接仍带点数与 deg/SH 来源；"
+                    "②显隐开关内嵌到每张卡/每一行，不再单独占一整块；卡片海报信息行合并点数/时长/球谐/源数据，"
+                    "底部只留一行按钮，海报 16:10→16:9；③标题、统计、来源筛选、搜索、字段说明、视图切换、"
+                    "全部显示合并到单行工具栏，页头说明压到一行；④技术字段释义做成可展开卡片，"
+                    "回答「源数据/引擎资产/时长/球谐干嘛用」；"
+                    "⑤验收 check_asset_library_layout.py 17/17（N1-N6 阴性对照：去双视图/去选中态/去字段说明/"
+                    "去台账对齐/恢复两行页脚/拆回两行工具栏必红）、probe_asset_library_layout.cjs 9/9"
+                    "（默认卡片墙→清单→筛选→搜索→切回，截图 out/asset-library-layout/）、"
+                    "check_wall_visibility.py 20/20 与 probe_wall_visibility.cjs 8/8 仍全绿，"
+                    "config/wall-visibility.json 终态 disabled=[] 无测试残留。"
                 ),
             },
         ],
