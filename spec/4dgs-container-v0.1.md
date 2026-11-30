@@ -2,7 +2,7 @@
 
 > 状态：**草案 / Draft，可被参考实现完整读写**
 > 版本：0.1（2026-11-15）
-> 参考实现：`tools/4dgs/4dgs_ref.py`（Python 容器）、`tools/4dgs/ftgs_ply.py`（FreeTimeGS 互通）、`tools/4dgs/sequence_fit.py`（逐帧序列拟合）、`4dgs-viewer/src/io/4dgs_container.ts`（TypeScript）
+> 参考实现：`tools/4dgs/4dgs_ref.py`（Python 容器）、`tools/4dgs/ftgs_ply.py`（FreeTimeGS 互通）、`tools/4dgs/sequence_fit.py`（逐帧序列拟合）、`engine/src/io/4dgs_container.ts`（TypeScript）
 > 一致性判据：`verify/check_4dgs_container.py`、`verify/check_4dgs_ts.mjs`、`verify/check_platform_import.py`
 
 ---
@@ -319,7 +319,7 @@ word2 = pack2x16(sigma_t, 0)
 
 即每点 3 × u32 = 12 B。`pack2x16` = 两个 IEEE-754 binary16 顺序拼进一个 u32（小端）。
 
-> 该契约与 `4dgs-viewer/src/shaders/preprocess.wgsl` 的 `read_motion_kinematics()` 逐字对应。
+> 该契约与 `engine/src/shaders/preprocess.wgsl` 的 `read_motion_kinematics()` 逐字对应。
 > 验收判据：容器重组结果与流水线产物 `native4d-wedding.motion.bin` **逐字节相同**（`4,800,000 B` = 400,000 × 12）。
 
 ### 6.2 → ONNX Gaussian Generator（降级视图）
@@ -675,8 +675,8 @@ pos     = position + velocity * (t - center)    # velocity 单位 = scene/归一
 ```bash
 # 打包 + 正向判据 + 阴性对照
 .venv/Scripts/python.exe verify/check_4dgs_container.py \
-  --onnx 4dgs-viewer/public/models/native4d-wedding.onnx \
-  --motion 4dgs-viewer/public/models/native4d-wedding.motion.bin
+  --onnx engine/public/models/native4d-wedding.onnx \
+  --motion engine/public/models/native4d-wedding.motion.bin
 
 # 双实现对照（依赖上一步产出的 container-summary.json）
 node verify/check_4dgs_ts.mjs
@@ -722,11 +722,11 @@ node verify/check_ftgs_official_player.mjs \
 |---|---|
 | 本规范文本 | 随项目以 **Apache-2.0** 提供，欢迎实现与提案 |
 | 参考实现 | 纯自研，**未复制**任何 AGPL / CC BY-NC 代码 |
-| FreeTimeGS | **只引用论文定义的数学式 (1)~(4)**，不 vendor 代码。`vendors/FreeTimeGS` 仅供参阅，`4dgs-viewer/src` 零引用 |
+| FreeTimeGS | **只引用论文定义的数学式 (1)~(4)**，不 vendor 代码。`vendors/FreeTimeGS` 仅供参阅，`engine/src` 零引用 |
 | FreeTimeGS `.ftgs.ply` v1 | 仅依据其 README **公开的字段表与公式**独立实现读写器（`tools/4dgs/ftgs_ply.py`，含自研 binary PLY 编解码），**未复制任何上游代码**。文件格式属事实性接口，不受 AGPL 代码许可约束 |
 | 4DGT | CC BY-NC 4.0，禁商用，同样零引用 |
 | TSOG v1 | 仅阅读其**公开发布的规范文本**（`vendors/FreeTimeGS/player/docs/TSOG-SPEC.md`）以确认语义同构与字段规则，**未复制任何实现代码**；导出器按规范公式从零实现，验收时**调用**其官方 CLI（Apache-2.0）作为第三方判据。该规范自身声明基于 **Xiaomi Research** 的 v4 Gaussian encoding，本仓库不分发任何 Xiaomi 代码或资产 |
-| 底层渲染内核 | Visionary（Apache-2.0，上游 commit `76a2b93`），改动清单见 `4dgs-viewer/src/UPSTREAM.md` |
+| 底层渲染内核 | Visionary（Apache-2.0，上游 commit `76a2b93`），改动清单见 `engine/src/UPSTREAM.md` |
 | 测试资产 | 婚礼/火箭数据版权归 4DV.ai，**仅本机技术验证，不入库、不再分发、不得商用** |
 
 ---
