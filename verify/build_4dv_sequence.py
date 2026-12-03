@@ -33,6 +33,23 @@ def _case_dir_name(case: str) -> str:
     return {"timtalk": "tim_talking", "ysjf-sjg": "nunchaku"}.get(case, case)
 
 
+def tier_layout(case_slug: str, tier: str) -> tuple[Path, str, Path]:
+    """返回 (输出目录, 段相对前缀, 清单路径)。
+
+    hq 必须与历史路径逐字节一致（不破坏现有资产与清单）；mq 落到子目录，
+    清单文件名带档位后缀，保证两档互不覆盖。引擎只认 v1 清单，按清单 URL
+    解析段路径（web4d-boot.ts:937-940），所以子目录与 .mq.json 不需要改引擎。
+    """
+    if tier == "hq":
+        return SEQ / case_slug, case_slug, SEQ / f"{case_slug}.json"
+    if tier == "mq":
+        return SEQ / case_slug / "mq", f"{case_slug}/mq", SEQ / f"{case_slug}.mq.json"
+    if tier == "full":
+        # 独立完整档：不覆盖 hq/mq，也不进入默认网格卡；清单放在 full/ 下避免顶层扫描重复。
+        return SEQ / case_slug / "full", "", SEQ / case_slug / "full" / "manifest.json"
+    raise ValueError(f"未知档位 tier={tier}（可选：hq/mq/full）")
+
+
 def run(cmd: list, label: str) -> None:
     """跑子步骤；失败时把 stdout/stderr 尾部打出来（以前 DEVNULL 把根因吞掉了）。"""
     r = subprocess.run([str(x) for x in cmd], cwd=ROOT, capture_output=True,
@@ -46,6 +63,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", required=True)
     ap.add_argument("--n", type=int, default=800000)
+    ap.add_argument("--tier", choices=["hq", "mq", "full"], default="hq",
+                    help="交付档位：hq=现状（约 775k 点）；mq≈200k；full=原始全量独立档。"
+                         "三档输出目录不同，绝不互相覆盖")
     ap.add_argument("--only", default="", help="只构建这些段号，如 0,1")
     ap.add_argument("--no-shared-norm", action="store_true",
                     help="关闭全序列共享归一化（默认共享：段间同尺度/同中心，换段不跳变）")
@@ -54,6 +74,8 @@ def main() -> int:
     ap.add_argument("--max-scale", default="0.05",
                     help="离群 splat 过滤阈值（世界单位）：timtalk 0.5%% 点 scale≥0.1（max 8.59）是白碎片源")
     ap.add_argument("--opacity-gain", default="1.2", help="不透明度增益")
+    ap.add_argument("--no-clip-pos", action="store_true",
+                    help="不按 p1..p99 裁剪位置离群点（full 档建议开启）")
     ap.add_argument("--sh-source", default="auto",
                     help="透传给 make_real4dgs_onnx：auto/none/PLY 路径（timtalk_t1 源无 element sh 时用 none）")
     a = ap.parse_args()
@@ -74,9 +96,10 @@ def main() -> int:
         raise SystemExit("该案例没有 timeOption，不属于多段时间片")
     only = {int(x) for x in a.only.split(",") if x.strip()} if a.only else None
 
-    out_dir = SEQ / slug(a.case)
+    out_dir, asset_prefix, mf = tier_layout(slug(a.case), a.tier)
     out_dir.mkdir(parents=True, exist_ok=True)
     npz_dir = ROOT / "verify" / "out" / "seq"
+    print(f"[{a.case}] tier={a.tier} out={out_dir.relative_to(ROOT)}", flush=True)
 
     segs = []
     shared = None  # (center_str, extent) 由第 0 段裁剪后的 pos0 计算
@@ -86,8 +109,9 @@ def main() -> int:
         onnx = out_dir / f"{name}.onnx"
         motion = out_dir / f"{name}.motion.bin"
         if only is not None and i not in only:
-            segs.append({"start": start, "dur": dur, "asset": f"{slug(a.case)}/{name}.onnx",
-                         "motion": f"{slug(a.case)}/{name}.motion.bin"})
+            segs.append({"start": start, "dur": dur,
+                         "asset": f"{asset_prefix}/{name}.onnx" if asset_prefix else f"{name}.onnx",
+                         "motion": f"{asset_prefix}/{name}.motion.bin" if asset_prefix else f"{name}.motion.bin"})
             continue
         # 官方清单里段路径有三种写法：绝对 /4dgs/...、相对 4dgs/...、只写 00.c.ply。
         # 逐个候选解析（同后端 _source_ply 的兜底逻辑），否则 timtalk_t1 会解析成 runtime/4dv/00.c.ply。
@@ -129,17 +153,22 @@ def main() -> int:
              "--start", "0", "--max-scale", a.max_scale, "--dt-clamp", "100",
              "--opacity-gain", a.opacity_gain, "--native4d", "--compact-color",
              "--sh-source", a.sh_source,
-             "--motion-out", str(motion.relative_to(ROOT))] + extra, f"export 段 {name}")
+             "--cov-floor", "5.96e-8" if a.tier == "full" else "2e-8",
+             "--motion-out", str(motion.relative_to(ROOT))]
+            + (["--no-clip-pos"] if a.no_clip_pos else [])
+            + extra, f"export 段 {name}")
         npz.unlink(missing_ok=True)
         win.unlink(missing_ok=True)
+        # full 清单放在段目录内，asset 必须相对清单目录写文件名；hq/mq 清单在上一级。
+        asset_rel = f"{asset_prefix}/{name}.onnx" if asset_prefix else f"{name}.onnx"
+        motion_rel = f"{asset_prefix}/{name}.motion.bin" if asset_prefix else f"{name}.motion.bin"
         segs.append({"start": start, "dur": dur,
-                     "asset": f"{slug(a.case)}/{name}.onnx",
-                     "motion": f"{slug(a.case)}/{name}.motion.bin"})
+                     "asset": asset_rel,
+                     "motion": motion_rel})
         print(f"[{a.case} {name}] done start={start} dur={dur} {onnx.stat().st_size//1048576}MB", flush=True)
 
     manifest = {"v": 1, "case": a.case, "slug": slug(a.case),
                 "duration": sum(durs), "segments": segs}
-    mf = SEQ / f"{slug(a.case)}.json"
     mf.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"manifest -> {mf} ({len(segs)} segs, {manifest['duration']}s)")
     return 0

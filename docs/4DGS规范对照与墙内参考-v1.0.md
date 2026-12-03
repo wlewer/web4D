@@ -103,6 +103,8 @@ D:\HBuilderProjects\web4D\models\4DGS\visionary\avatar-0007_07.onnx
 
 ## 5. 可参考作品与源文件绝对路径
 
+> 完整档试制与直接打开地址见 [4DGS完整档试制-v1.0.md](./4DGS完整档试制-v1.0.md)。
+
 ### 4.2 首选：4DV 真实 4DGS 全片序列
 
 这些是墙内最值得看的真实 4D 资产。4DV 官方 demo，`research-only`，仅本机研究。
