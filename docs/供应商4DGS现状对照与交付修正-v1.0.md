@@ -160,3 +160,69 @@
 - OpenSplat 静态切片 → 必须改 4D 训练；
 - 193 个 PLY → 当前上传装不下，先交 24–48/最多 96 帧；
 - 4 个静态切片 → 只能做静态资产，不能当 4D。
+
+## 9. 案例参照：`cat/200w+sh2_v2` 到底是什么
+
+路径：`D:\HBuilderProjects\web4D\runtime\4dv\4dgs\demo\cat\200w+sh2_v2`
+
+这是 **4DV 原生 4D 分段包**，不是逐帧 3DGS PLY：
+
+| 文件 | 含义 |
+|---|---|
+| `00.c.ply … 09.c.ply` | 10 个连续 5s 的 4DV 私有 4D 分段；每段内部含 position/motion/muT/σT/color |
+| `cat_2_settings.json` | 相机 FOV/位置/target、背景、cameraAnim（注意 `frameRate:60` 是相机动画，不是采集 fps） |
+| `viewer-4dv.json` 的 `cat` 项 | `timeOption`（10×5s）、`posterPath`、`previewPath`、`audioPath`、`settingPath` |
+| `cat/cat.jpg` | 海报 |
+| `cat/cat.webm` | 2D 预览，不是模型数据 |
+| `models/4DGS/sequences/cat.json` + `cat/00.onnx|motion.bin` | 我们离线转码后的播放资产，不是 4DV 源包内容 |
+
+关键：cat 的 10 个 `.c.ply` 段不是“同一动作的 10 帧”，每段约 2.18–2.85M 点、N 也不同；它们是**分段原生 4D**，由 `timeOption` 和 engine 的分段清单串成 50s。因此：
+
+- 不能用当前 `/submit` 的“一个动作一组逐帧 PLY”规则吞它；
+- 需要独立的 4DV 源导入器：decode → clip → ONNX/motion → sequence manifest；
+- 它很适合作为“最终效果参照”，不适合作为“上传文件格式模板”。
+
+## 10. 供应商最终可以交付的两种模式
+
+### 模式 A：原生 4D 分段包（像 cat）
+
+```text
+<action>/
+  <case>_settings.json
+  00.c.ply
+  01.c.ply
+  ...
+  poster.jpg
+  timeOption.json / manifest.json
+```
+
+- 需要供应商同时给 settings + 时间窗/分段信息；
+- 每段可以有自己的 N；段内必须是同一原生 4D 模型；
+- 当前 `/submit` 不接收，必须走后端 4DV 源导入器；
+- 优点：效果最接近 cat/full；缺点：导入器是新功能，尚未接入上传页。
+
+### 模式 B：标准逐帧 3DGS PLY（当前 `/submit` 唯一支持）
+
+```text
+BrainStem_S06_walk/
+  time_00000.ply
+  time_00001.ply
+  ...
+  delivery.json
+```
+
+- 一个动作所有帧 N/点序一致；
+- 2s@24=49 帧、1s=25；8s 不要直接交 193；
+- 上传后后端自动 `sequence_fit → ONNX + motion`；
+- 优点：用户只上传，当前 UI 能用；缺点：不是原生 4D，效果取决于拟合采样。
+
+**供应商不能把模式 A 的 `.c.ply` 直接塞进模式 B 的上传页。**
+
+## 11. 给供应商的最终参考口径
+
+如果目标是“像 cat 一样的效果”，需要先明确交付模式：
+
+- **要最接近 cat 的原生效果**：交模式 A，我们需新增 4DV 源导入器；供应商需交 `.c.ply + settings + timeOption/manifest + poster`。
+- **要现在就能从上传页验收**：交模式 B，按 2s@24=49 帧（或 1s=25 帧）交标准逐帧 PLY；这不会逐像素等于 cat，但能进入当前本地 4DGS 流程。
+
+cat 的源文件数量和点数已证明：**原生 4D 分段包 ≠ 逐帧 PLY 动作包**。供应商当前的 OpenSplat 4 片包只能归入“静态 3DGS 时刻包”，两种模式都不是。
