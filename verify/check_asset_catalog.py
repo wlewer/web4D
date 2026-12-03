@@ -179,7 +179,11 @@ def main() -> int:
                                 if x.get("published") and (ROOT / "models" / str(x.get("asset_rel") or "")).is_file())
                 except Exception:
                     sub_n = 0
-            expect = onnx_count + vis_count + gracia_n + mint_n + sub_n + 15
+            full_n = 0
+            for fm in sorted(SEQ.glob("*/full/manifest.json")):
+                if (fm.parent / "00.onnx").exists() and (fm.parent / "00.motion.bin").exists():
+                    full_n += 1
+            expect = onnx_count + vis_count + gracia_n + mint_n + sub_n + full_n + 15
             if cnt.get("total") != expect:
                 fails.append(f"[catalog] total={cnt.get('total')} != 本地发现 {expect}")
             if cnt.get("iframe") != gracia_n + mint_n:

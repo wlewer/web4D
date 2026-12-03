@@ -253,6 +253,69 @@ def _store_mint(all_items: bool) -> list[dict]:
 _SUBMISSIONS = _PROJECT / "runtime" / "submissions" / "index.json"
 
 
+def _full_variants() -> list[dict]:
+    """独立完整档：sequences/<case>/full/，不覆盖 hq/mq，卡片显式标“完整档”。"""
+    specs = [
+        ("cat", "猫 · 完整档", "/dv/4dgs/demo/cat/cat.jpg", "cat"),
+        ("newjazz", "新爵士 · 完整档", "/dv/4dgs/demo/new_jazz/new_jazz.jpg", "new_jazz"),
+    ]
+    out = []
+    for case, title, poster, source_case in specs:
+        root = _SEQ / case / "full"
+        mf = root / "manifest.json"
+        first = root / "00.onnx"
+        motion = root / "00.motion.bin"
+        meta_f = root / "00.meta.json"
+        if not (mf.is_file() and first.is_file() and motion.is_file() and meta_f.is_file()):
+            continue
+        try:
+            manifest = json.loads(mf.read_text(encoding="utf-8"))
+            meta = json.loads(meta_f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        segs = manifest.get("segments") or []
+        if len(segs) < 1:
+            continue
+        total = float(manifest.get("duration") or 0)
+        window = float(segs[0].get("dur") or 5)
+        n = int(meta.get("N") or 0)
+        sh = meta.get("sh") or None
+        q = {
+            "asset": f"/engine/models/4DGS/sequences/{case}/full/00.onnx",
+            "motion": f"/engine/models/4DGS/sequences/{case}/full/00.motion.bin",
+            "duration": f"{total:g}", "window": f"{window:g}",
+            "seq": f"/engine/models/4DGS/sequences/{case}/full/manifest.json",
+            "orbit": "0", "name": f"{case}-full", "fit": "1",
+        }
+        poster_path = _PROJECT / "runtime" / "4dv" / poster.removeprefix("/dv/").lstrip("/")
+        out.append({
+            "id": f"full-{case}",
+            "group": "4DGS 完整档（实验）",
+            "kind": "4dgs",
+            "renderer": "engine",
+            "title": title,
+            "poster": poster if poster_path.is_file() else "",
+            "url": "/engine/?" + urlencode(q),
+            "duration": total,
+            "window_seconds": window,
+            "total_seconds": total,
+            "point_count": n,
+            "points": f"{n:,} 点 · 完整档",
+            "sh": sh,
+            "segments": len(segs),
+            "sequence": f"/engine/models/4DGS/sequences/{case}/full/manifest.json",
+            "full": True,
+            "fix": None,
+            "audio": "",
+            "has_audio": False,
+            "available": True,
+            "publishable": False,
+            "source": f"runtime/4dv/4dgs/demo/{source_case} · 全量/保护过滤",
+            "license": "4DV 官方 demo · research-only · 仅本机研究",
+        })
+    return out
+
+
 def _submissions() -> list[dict]:
     """用户提交的 4DGS：index.json 由 /api/v1/submissions 构建成功后写入。"""
     if not _SUBMISSIONS.is_file():
@@ -348,7 +411,7 @@ def _meshes(all_items: bool) -> list[dict]:
 
 @router.get("/asset-catalog")
 def asset_catalog(renderer: str = "", all: int = 0, publishable: int = 0) -> dict:
-    items = (_four_dv(bool(all)) + _visionary(bool(all)) + _gracia(bool(all))
+    items = (_full_variants() + _four_dv(bool(all)) + _visionary(bool(all)) + _gracia(bool(all))
              + _store_mint(bool(all)) + _submissions() + _meshes(bool(all)))
     # 作品墙展示开关：默认全开；隐藏 id 只影响 wall_enabled，不删条目（资产库仍需列出全部）。
     disabled = _load_disabled()

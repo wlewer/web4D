@@ -11,12 +11,15 @@ type CatalogItem = {
   window_seconds?: number; total_seconds?: number; sequence?: string | null;
   sequence_error?: string | null;
   available: boolean;
+  /** 完整档（full/）标记：与普通 80 万点档区分。 */
+  full?: boolean;
   /** 资产库展示开关；缺省视为 true（后端旧版降级时作品墙不空白）。 */
   wall_enabled?: boolean;
 };
 type Card = {
   id: string; name: string; searchKey: string; group: string; kind: "4dgs" | "avatar" | "stream"; renderer: "engine" | "iframe";
   poster: string; url: string; meta: string; chips: { label: string; tone: ChipTone }[];
+  full?: boolean;
 };
 
 /** 案例显示名中文化：catalog 保留英文 slug（程序/检索用），界面只显示中文。 */
@@ -76,6 +79,7 @@ export default function Wall() {
             renderer: isIframe ? "iframe" : "engine",
             poster: x.poster,
             url,
+            full: !!x.full,
             meta: isIframe
               ? [x.points, "原厂 PlayCanvas 渲染", x.has_audio ? "有原声" : "官方无原声"].filter(Boolean).join(" · ")
               : (x.sequence
@@ -103,7 +107,9 @@ export default function Wall() {
                   { label: "真实采集 4DGS", tone: "green" as const },
                 ]
               : [
-                  x.kind === "avatar"
+                  x.full
+                    ? { label: "完整档 · 实验", tone: "amber" as const }
+                    : x.kind === "avatar"
                     ? { label: "骨骼高斯 · 非自由视角", tone: "violet" as const }
                     : x.group.startsWith("Visionary")
                       ? { label: "4DGS · 合成数据集", tone: "amber" as const }
@@ -220,6 +226,7 @@ export default function Wall() {
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-sm font-medium text-white drop-shadow">{c.name}</span>
                   <Chip tone={c.kind === "avatar" ? "muted" : "green"}>4DGS</Chip>
+                  {c.full && <Chip tone="amber">完整</Chip>}
                 </div>
               </div>
             </div>
@@ -241,6 +248,7 @@ export default function Wall() {
             <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1.5 backdrop-blur">
               <span className="truncate text-sm font-medium text-mist-100">{activeCard.name}</span>
               <Chip tone={activeCard.kind === "stream" ? "amber" : "green"}>4DGS</Chip>
+              {activeCard.full && <Chip tone="amber">完整</Chip>}
             </div>
             <div className="pointer-events-auto ml-auto flex items-center gap-2">
               <a
