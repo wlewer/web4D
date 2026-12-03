@@ -103,7 +103,7 @@ D:\HBuilderProjects\web4D\models\4DGS\visionary\avatar-0007_07.onnx
 
 ## 5. 可参考作品与源文件绝对路径
 
-### 4.1 首选：4DV 真实 4DGS 全片序列
+### 4.2 首选：4DV 真实 4DGS 全片序列
 
 这些是墙内最值得看的真实 4D 资产。4DV 官方 demo，`research-only`，仅本机研究。
 
@@ -121,7 +121,7 @@ D:\HBuilderProjects\web4D\models\4DGS\visionary\avatar-0007_07.onnx
 
 每段后接 `01/02/...`，命名规则是 `<case>/NN.onnx` + `<case>/NN.motion.bin`；这是“全片分段流式”命名，不是 `/submit` 的逐帧 `time_00000.ply` 命名。
 
-### 4.2 单文件母版
+### 4.3 单文件母版
 
 | 作品 | 路径 | 参考价值 |
 |---|---|---|
@@ -130,7 +130,22 @@ D:\HBuilderProjects\web4D\models\4DGS\visionary\avatar-0007_07.onnx
 | shiku_dtwd | `D:\HBuilderProjects\web4D\models\4DGS\masters\real4dgs-shikudtwd-hq.onnx` | 单段 50.4s、800k 点；参考长时单段资产 |
 | native4d-wedding | `D:\HBuilderProjects\web4D\models\4DGS\masters\native4d-wedding.onnx` + `.motion.bin` | 本项目 native4d 产物；参考最终 ONNX+motion 契约 |
 
-### 4.3 Visionary（只参考渲染）
+rocket 原始 4DV 片段（静态场景 + 相机轨迹）：
+`D:\HBuilderProjects\web4D\runtime\4dv\4dgs\demo\rocket\40w+sh0\02.c.ply`；
+设置：`D:\HBuilderProjects\web4D\runtime\4dv\4dgs\demo\rocket\rocket_18_nosh_settings.json`。
+
+### 4.4 建议查看顺序
+
+1. `newjazz`：30s/6 段/SH2，体量适中，先看全片分段和 native4d 播放；
+2. `wedding`：8s/2 段，最简单；
+3. `cat`：50s/10 段，观察长时间流式；
+4. `dancecolor`：73s/15 段、SH3，观察高画质/大分段；
+5. `timtalk` / `timtalk_t1`：45.7s/10 段，人物说话动作；
+6. `rocket`：只看相机轨迹，不要当主体运动样本；
+7. `ysjf-sjg` / `shiku_dtwd`：单段 800k 点，观察单文件体量；
+8. `wedding-static-100k.ply`：只看 3DGS PLY 字段，不看 4D。
+
+### 4.5 Visionary（只参考渲染）
 
 ```text
 D:\HBuilderProjects\web4D\models\4DGS\visionary\mutant.onnx
@@ -142,7 +157,7 @@ D:\HBuilderProjects\web4D\models\4DGS\visionary\standup.onnx
 
 这些是 Visionary 官方 D-NeRF 合成动态场景，不是多机位实拍；不能作为录制/抽帧/训练标准的正例。
 
-### 4.4 3DGS PLY 字段参考（非墙卡）
+### 4.6 3DGS PLY 字段参考（非墙卡）
 
 ```text
 D:\HBuilderProjects\web4D\models\3DGS\compliant\gaussian\wedding-static-100k.ply
@@ -151,7 +166,7 @@ D:\HBuilderProjects\web4D\models\3DGS\compliant\gaussian\sample-8points.ply
 
 `wedding-static-100k.ply` 是 100k 点、SH2、binary little endian，可用来对照 PLY 字段；它不是 4D 动作，也不在作品墙。
 
-### 4.5 反例
+### 4.7 反例
 
 ```text
 D:\HBuilderProjects\web4D\models\4DGS\BrainStem\
