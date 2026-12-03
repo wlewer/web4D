@@ -27,7 +27,8 @@ checks = [
     ("S4 前端：/submit 页面与菜单 + 预览/确认上墙 + fit/bbox",
      "Submit4D" in APP and "/submit" in APP and '"4D 资产提交"' in NAV and "选择文件夹" in PAGE
      and "动作预览与朝向纠正" in PAGE and "确认上墙" in PAGE and "publishSubmission" in PAGE
-     and 'fit: "1"' in PAGE and 'q.set("bbox"' in PAGE),
+     and 'fit: "1"' in PAGE and 'q.set("bbox"' in PAGE
+     and "先选一个动作文件夹" in PAGE and "点数不一致" in PAGE and "请先处理上方提示" in PAGE),
     ("S5 文档：提交/多动作说明", DOC),
     ("S6 引擎：fit=1 按真实 bbox 变换取景", "FIT_BBOX" in BOOT and "fitCamera" in BOOT and "fitPoint(POSE_MAT" in BOOT),
     ("S7 规范：录制/抽帧/训练/交付硬约束", SPEC.is_file()

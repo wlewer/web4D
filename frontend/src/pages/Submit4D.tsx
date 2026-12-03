@@ -13,6 +13,7 @@ import {
 import { api } from "@/api/client";
 
 type ActionGroup = { id: string; name: string; files: File[]; duration: number };
+type ActionCheck = { n: number | null; counts: number[]; loading: boolean; mismatch: boolean; error?: string };
 
 const fmtSize = (n: number) => (n > 1 << 30 ? `${(n / 1073741824).toFixed(2)} GB` : `${(n / 1048576).toFixed(1)} MB`);
 const natural = (a: File, b: File) => {
@@ -42,6 +43,27 @@ export default function Submit4D() {
   const [poses, setPoses] = useState<Record<string, Pose>>({});
   const [published, setPublished] = useState<Record<string, boolean>>({});
   const [pubBusy, setPubBusy] = useState("");
+  const [checks, setChecks] = useState<Record<string, ActionCheck>>({});
+
+  async function inspectAction(id: string, files: File[]) {
+    setChecks((prev) => ({ ...prev, [id]: { n: null, counts: [], loading: true, mismatch: false } }));
+    const counts: number[] = [];
+    for (const f of files) {
+      try {
+        const head = await f.slice(0, 16384).text();
+        const m = head.match(/element\s+vertex\s+(\d+)/i);
+        counts.push(m ? Number(m[1]) : -1);
+      } catch {
+        counts.push(-1);
+      }
+    }
+    const n = counts.find((x) => x > 0) ?? null;
+    const mismatch = counts.some((x) => x <= 0 || x !== counts[0]);
+    setChecks((prev) => ({ ...prev, [id]: {
+      n, counts, loading: false, mismatch,
+      error: n ? undefined : "无法读取 PLY 头",
+    } }));
+  }
 
   useEffect(() => {
     const el = dirRef.current;
@@ -58,6 +80,16 @@ export default function Submit4D() {
     setPosterUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [poster]);
+
+  // 选中文件后立刻读 PLY 头，提前暴露“点数不一致”，不要等上传完才被后端拒绝。
+  useEffect(() => {
+    for (const a of actions) {
+      const c = checks[a.id];
+      if (!c || c.counts.length !== a.files.length) void inspectAction(a.id, a.files);
+    }
+    // inspectAction 只依赖文件内容；actions 变化时重新校验新增/变化的动作
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actions]);
 
   // 刷新/重进页面：把后端 index 里的未发布草稿放回预览区，避免“关了页面就丢”。
   useEffect(() => {
@@ -132,7 +164,7 @@ export default function Submit4D() {
             while (names.has(name)) name = `${g.name || "动作"}-${i++}`;
             names.add(name);
             const files = [...g.files].sort(natural);
-            return { id: `${Date.now()}-${Math.random()}`, name, files, duration: Math.max(1, +(files.length / Math.max(1, fps)).toFixed(2)) };
+            return { id: `${Date.now()}-${Math.random()}`, name, files, duration: Math.max(0.5, +(((files.length - 1) / Math.max(1, fps)).toFixed(2))) };
           }),
       ];
     });
@@ -169,11 +201,15 @@ export default function Submit4D() {
     if (!actions.length) return "请至少添加一个动作";
     for (const a of actions) {
       if (a.files.length < 2) return `动作「${a.name}」至少需要 2 帧`;
-      if (a.files.length < 12 && !allowFew) return `动作「${a.name}」少于 12 帧；请补帧或勾选允许少帧`;
+      const c = checks[a.id];
+      if (c?.loading) return `动作「${a.name}」正在校验 PLY 点数…`;
+      if (c?.error) return `动作「${a.name}」${c.error}`;
+      if (c?.mismatch) return `动作「${a.name}」帧点数不一致：${[...new Set(c.counts)].slice(0, 3).join(" / ")}…；同一动作所有帧必须点数相同`;
+      if (a.files.length < 12 && !allowFew) return `动作「${a.name}」只有 ${a.files.length} 帧；建议补到 12 帧以上，或勾选“允许少帧（仅测试）”`;
       if (!(a.duration > 0)) return `动作「${a.name}」时长必须 >0`;
     }
     return "";
-  }, [title, license, actions, allowFew]);
+  }, [title, license, actions, allowFew, checks]);
 
   async function submit() {
     if (valid) { setError(valid); return; }
@@ -220,28 +256,44 @@ export default function Submit4D() {
 
   const inputCls = "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none placeholder:text-white/30 focus:border-violet-400/60";
   const busy = phase === "uploading" || phase === "building";
+  const shortActions = actions.filter((a) => a.files.length < 12);
+  const allPublished = !!job?.results?.length && job.results.every((it: any) => published[it.id]);
+  const stepItems = [
+    { n: "1", label: "添加动作", desc: "一个文件夹 = 一个动作", done: actions.length > 0 },
+    { n: "2", label: "填写作品信息", desc: "名称、FPS、授权", done: !!title.trim() && license },
+    { n: "3", label: "构建、预览、上墙", desc: "确认朝向后才公开", done: !!allPublished },
+  ];
+  const currentStep = !actions.length ? 0 : (!title.trim() || !license ? 1 : 2);
 
   return (
     <div className="h-full overflow-y-auto px-6 py-5 text-white scrollbar-hide">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-4 flex items-end justify-between gap-4">
+        <div className="mb-5 flex items-end justify-between gap-4">
           <div>
             <h1 className="text-xl font-semibold tracking-wide">4D 资产提交</h1>
             <p className="mt-1 max-w-3xl text-xs leading-5 text-white/50">
-              逐帧 PLY → 4DGS（拟合运动学 → ONNX + motion.bin）。一个「动作」是一组有序帧；多个动作共享作品名、每个动作单独成卡。
+              一个动作 = 一个文件夹的逐帧 PLY。上传后先构建为草稿，预览并确认朝向，再上作品墙。
             </p>
           </div>
           <Link to="/wall" className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/70 hover:bg-white/5">返回作品墙</Link>
         </div>
 
-        <div className="mb-4 flex items-center gap-2 text-[11px] text-white/50">
-          {["选择动作与帧", "参数与海报", "构建并上墙"].map((s, i) => (
-            <div key={s} className="flex items-center gap-2">
-              <span className={`flex h-5 w-5 items-center justify-center rounded-full border ${i === 0 ? "border-violet-400 text-violet-200" : "border-white/15"}`}>{i + 1}</span>
-              <span>{s}</span>
-              {i < 2 && <span className="mx-1 h-px w-8 bg-white/10" />}
-            </div>
-          ))}
+        <div className="mb-4 grid gap-2 sm:grid-cols-3">
+          {stepItems.map((s, i) => {
+            const done = s.done;
+            const current = !done && i === currentStep;
+            return (
+              <div key={s.n} className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${done ? "border-emerald-400/20 bg-emerald-400/[0.06]" : current ? "border-violet-400/40 bg-violet-400/[0.08]" : "border-white/10 bg-white/[0.02]"}`}>
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] ${done ? "border-emerald-400/40 text-emerald-300" : current ? "border-violet-400 text-violet-200" : "border-white/15 text-white/40"}`}>
+                  {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : s.n}
+                </span>
+                <div className="min-w-0">
+                  <div className={`text-xs font-medium ${done ? "text-emerald-200" : current ? "text-white" : "text-white/55"}`}>{s.label}</div>
+                  <div className="truncate text-[10px] text-white/35">{s.desc}</div>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
@@ -252,77 +304,126 @@ export default function Submit4D() {
               className="glass rounded-2xl border border-dashed border-white/15 p-5 text-center"
             >
               <UploadCloud className="mx-auto mb-2 h-8 w-8 text-violet-300/80" />
-              <div className="text-sm font-medium">拖拽 PLY 文件，或选择动作文件夹</div>
-              <div className="mt-1 text-[11px] text-white/40">支持多选；文件夹会被识别为一个动作（4DGS 逐帧导出：time_00000.ply…）</div>
-              <div className="mt-3 flex justify-center gap-2">
-                <button disabled={busy} onClick={() => dirRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs hover:bg-white/10 disabled:opacity-40">
-                  <FolderOpen className="h-3.5 w-3.5" /> 选择文件夹
+              <div className="text-base font-medium">先选一个动作文件夹</div>
+              <div className="mx-auto mt-1 max-w-xl text-xs leading-5 text-white/50">
+                一个文件夹只放一个动作的全部帧（<span className="text-violet-200">time_00000.ply …</span>）。
+                多个动作请逐个添加，不要直接选包含多个动作的父目录。
+              </div>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button disabled={busy} onClick={() => dirRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg bg-violet-500 px-4 py-2.5 text-xs font-medium text-white hover:bg-violet-400 disabled:opacity-40">
+                  <FolderOpen className="h-4 w-4" /> 选择文件夹
+                  <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-normal text-violet-50">推荐</span>
                 </button>
-                <button disabled={busy} onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs hover:bg-white/10 disabled:opacity-40">
-                  <FileStack className="h-3.5 w-3.5" /> 选择 PLY 文件
+                <button disabled={busy} onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white/70 hover:bg-white/10 disabled:opacity-40">
+                  <FileStack className="h-3.5 w-3.5" /> 选择 PLY 文件（临时测试）
                 </button>
               </div>
+              <div className="mt-3 text-[10px] text-white/30">正式交付：一个动作至少 12 帧，推荐 24–48 帧；所有帧点数必须一致。</div>
               <input ref={dirRef} type="file" multiple accept=".ply" className="hidden" onChange={onDir} />
               <input ref={fileRef} type="file" multiple accept=".ply" className="hidden" onChange={onFiles} />
             </div>
 
-            {actions.map((a, i) => (
-              <div key={a.id} className="glass rounded-xl p-3">
-                <div className="flex items-center gap-2">
-                  <input
-                    className={`${inputCls} !w-56 !py-1.5`}
-                    value={a.name}
-                    disabled={busy}
-                    onChange={(e) => setActions((prev) => prev.map((x) => x.id === a.id ? { ...x, name: e.target.value } : x))}
-                  />
-                  <span className="text-[11px] text-white/45">{a.files.length} 帧 · {fmtSize(a.files.reduce((s, f) => s + f.size, 0))}</span>
-                  <div className="ml-auto flex items-center gap-2">
-                    <label className="text-[11px] text-white/45">时长</label>
-                    <input
-                      type="number" min={0.5} step={0.1} value={a.duration} disabled={busy}
-                      onChange={(e) => setActions((prev) => prev.map((x) => x.id === a.id ? { ...x, duration: Number(e.target.value) } : x))}
-                      className={`${inputCls} !w-20 !py-1`}
-                    />
-                    <span className="text-[11px] text-white/40">秒</span>
-                    <button disabled={busy} onClick={() => setActions((prev) => prev.filter((x) => x.id !== a.id))} className="rounded p-1 text-white/35 hover:bg-red-500/10 hover:text-red-300">
+            <div className="flex items-center justify-between px-1">
+              <div className="text-xs font-medium text-white/70">已添加 <span className="text-violet-200">{actions.length}</span> 个动作</div>
+              <div className="text-[10px] text-white/35">每个动作会单独成为作品墙卡片</div>
+            </div>
+
+            {actions.map((a) => {
+              const check = checks[a.id];
+              const short = a.files.length < 12;
+              const autoDuration = Math.max(0.5, +(((a.files.length - 1) / Math.max(1, fps)).toFixed(2)));
+              return (
+                <div key={a.id} className={`glass rounded-xl border p-3 ${short || check?.mismatch ? "border-amber-400/25" : "border-white/10"}`}>
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <label className="mb-1 block text-[10px] text-white/40">动作名称</label>
+                      <input
+                        className={`${inputCls} !w-full !py-1.5`}
+                        value={a.name}
+                        disabled={busy}
+                        onChange={(e) => setActions((prev) => prev.map((x) => x.id === a.id ? { ...x, name: e.target.value } : x))}
+                      />
+                    </div>
+                    <div className="pt-4 text-right">
+                      <div className={`text-sm font-semibold ${short ? "text-amber-300" : "text-emerald-300"}`}>{a.files.length} 帧</div>
+                      <div className="text-[10px] text-white/35">{fmtSize(a.files.reduce((s, f) => s + f.size, 0))}</div>
+                    </div>
+                    <button disabled={busy} onClick={() => setActions((prev) => prev.filter((x) => x.id !== a.id))} className="rounded p-1 pt-4 text-white/35 hover:bg-red-500/10 hover:text-red-300" title="删除这个动作">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-white/40">
+                    <span className="min-w-0 max-w-[55%] truncate" title={`${a.files[0]?.name} → ${a.files[a.files.length - 1]?.name}`}>
+                      {a.files[0]?.name} → {a.files[a.files.length - 1]?.name}
+                    </span>
+                    <span>{short ? `建议 ≥12 帧（当前 ${a.files.length}/12）` : "帧数达标"}</span>
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
+                    {check?.loading && <span className="text-white/40">正在校验 PLY 头…</span>}
+                    {!check?.loading && check?.error && <span className="text-red-300">{check.error}</span>}
+                    {!check?.loading && check?.mismatch && (
+                      <span className="inline-flex items-center gap-1 rounded bg-red-500/10 px-2 py-1 text-red-200">
+                        <AlertCircle className="h-3 w-3" /> 点数不一致：{[...new Set(check.counts)].slice(0, 3).map((n) => n.toLocaleString()).join(" / ")}…
+                      </span>
+                    )}
+                    {!check?.loading && !check?.error && !check?.mismatch && check?.n && (
+                      <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-1 text-emerald-200">
+                        <CheckCircle2 className="h-3 w-3" /> 点数一致 · {check.n.toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+
+                  {short && (
+                    <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-400/15 bg-amber-400/[0.06] px-2.5 py-2 text-[10px] leading-4 text-amber-100/85">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>当前只有 {a.files.length} 帧，σT 不可辨识。请补到 12 帧以上；仅测试可勾选右侧“允许少帧”。</span>
+                    </div>
+                  )}
+
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <label className="text-[10px] text-white/45">时长</label>
+                    <input
+                      type="number" min={0.5} step={0.1} value={a.duration} disabled={busy}
+                      onChange={(e) => setActions((prev) => prev.map((x) => x.id === a.id ? { ...x, duration: Number(e.target.value) } : x))}
+                      className={`${inputCls} !w-24 !py-1`}
+                    />
+                    <span className="text-[10px] text-white/40">秒</span>
+                    <span className="text-[10px] text-white/30">按 {fps} FPS 建议 {autoDuration}s</span>
+                  </div>
                 </div>
-                <div className="mt-1.5 truncate text-[11px] text-white/35">
-                  {a.files[0]?.name} → {a.files[a.files.length - 1]?.name}
-                  {a.files.length < 12 && <span className="ml-2 text-amber-300/80">少于 12 帧，σT 不可辨识</span>}
-                </div>
-              </div>
-            ))}
+              );
+            })}
             {actions.length > 0 && (
-              <button disabled={busy} onClick={() => dirRef.current?.click()} className="inline-flex items-center gap-1 text-xs text-violet-300/80 hover:text-violet-200 disabled:opacity-40">
-                <Plus className="h-3.5 w-3.5" /> 再添加一个动作
+              <button disabled={busy} onClick={() => dirRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/25 bg-violet-400/[0.06] px-3 py-2 text-xs text-violet-200 hover:bg-violet-400/10 disabled:opacity-40">
+                <Plus className="h-3.5 w-3.5" /> 添加下一个动作文件夹
               </button>
             )}
           </div>
 
           <div className="glass space-y-3 rounded-2xl p-4">
+            <div className="text-sm font-medium">作品信息</div>
             <div>
-              <label className="mb-1 block text-[11px] text-white/45">作品名称</label>
+              <label className="mb-1 block text-[11px] text-white/55">作品名称 <span className="text-amber-300">*</span></label>
               <input className={inputCls} value={title} disabled={busy} placeholder="例如：舞者 · 三个动作" onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] text-white/45">简介（作品墙/卡片说明）</label>
+              <label className="mb-1 block text-[11px] text-white/55">简介（可选）</label>
               <textarea className={`${inputCls} h-20 resize-none`} value={description} disabled={busy} placeholder="来源、动作内容、授权说明…" onChange={(e) => setDescription(e.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-[11px] text-white/45">帧率 FPS</label>
+                <label className="mb-1 block text-[11px] text-white/55">帧率 FPS</label>
                 <input type="number" min={1} max={120} className={inputCls} value={fps} disabled={busy} onChange={(e) => setFps(Number(e.target.value))} />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-white/45">总帧 / 动作</label>
+                <label className="mb-1 block text-[11px] text-white/55">总帧数 / 总体积</label>
                 <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/60">{totalFiles} 帧 · {fmtSize(totalBytes)}</div>
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-[11px] text-white/45">开场海报（可选，png/jpg/webp）</label>
+              <label className="mb-1 block text-[11px] text-white/55">开场海报（可选，png/jpg/webp）</label>
               <div className="flex items-center gap-3">
                 <button disabled={busy} onClick={() => posterRef.current?.click()} className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs hover:bg-white/10 disabled:opacity-40">选择海报</button>
                 {poster && <span className="truncate text-[11px] text-white/50">{poster.name}</span>}
@@ -331,26 +432,32 @@ export default function Submit4D() {
               <input ref={posterRef} type="file" accept=".png,.jpg,.jpeg,.webp" className="hidden" onChange={(e) => setPoster(e.target.files?.[0] || null)} />
               {posterUrl && <img src={posterUrl} alt="poster" className="mt-2 h-24 w-full rounded-lg object-cover opacity-80" />}
             </div>
-            <label className="flex items-start gap-2 text-[11px] leading-5 text-white/55">
-              <input type="checkbox" checked={allowFew} disabled={busy} onChange={(e) => setAllowFew(e.target.checked)} className="mt-0.5" />
-              允许少于 12 帧（σT 不可辨识，动作时间窗可能不准）
-            </label>
+
+            {!!shortActions.length && (
+              <label className="flex items-start gap-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-2.5 text-[11px] leading-5 text-amber-100/80">
+                <input type="checkbox" checked={allowFew} disabled={busy} onChange={(e) => setAllowFew(e.target.checked)} className="mt-0.5" />
+                <span>仅测试：允许少于 12 帧（σT 不可辨识，动作时间窗可能不准）。正式交付请补足帧数。</span>
+              </label>
+            )}
             <label className="flex items-start gap-2 text-[11px] leading-5 text-white/55">
               <input type="checkbox" checked={license} disabled={busy} onChange={(e) => setLicense(e.target.checked)} className="mt-0.5" />
-              我确认拥有这些 PLY 帧的著作权/肖像权/授权，允许在本机展示
+              我确认拥有这些 PLY 帧的著作权/肖像权/授权，允许在本机展示 <span className="text-amber-300">*</span>
             </label>
 
             {error && <div className="flex gap-2 rounded-lg border border-red-400/20 bg-red-500/10 p-2 text-[11px] leading-4 text-red-200"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{error}</div>}
 
+            <div className={`rounded-lg border px-2.5 py-2 text-[11px] leading-4 ${valid ? "border-amber-400/20 bg-amber-400/[0.06] text-amber-100/80" : "border-emerald-400/20 bg-emerald-400/[0.06] text-emerald-100/80"}`}>
+              {valid ? <span className="flex items-start gap-1.5"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{valid}</span> : <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5" />信息完整，可以开始构建</span>}
+            </div>
+
             <button
               disabled={busy || !!valid}
               onClick={submit}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-40"
+              className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40 ${valid ? "bg-white/10" : "bg-violet-500 hover:bg-violet-400"}`}
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-              {phase === "edit" ? "提交并开始构建" : phase === "uploading" ? `上传中 ${uploadPct}%` : phase === "building" ? "构建中…" : "再次提交"}
+              {busy ? (phase === "uploading" ? `上传中 ${uploadPct}%` : "构建中…") : valid ? "请先处理上方提示" : "提交并开始构建"}
             </button>
-            {phase === "edit" && valid && <div className="text-center text-[11px] text-white/35">{valid}</div>}
           </div>
         </div>
 
