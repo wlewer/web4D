@@ -423,8 +423,8 @@ export default function Submit4D() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-[11px] text-white/55">帧率 FPS</label>
-                <input type="number" min={1} max={120} className={inputCls} value={fps} disabled={busy} onChange={(e) => setFps(Number(e.target.value))} />
+                <label className="mb-1 block text-[11px] text-white/55">交付有效 FPS <span className="text-white/30">（帧数−1/时长）</span></label>
+                <input type="number" min={1} max={120} step={0.001} className={inputCls} value={fps} disabled={busy} onChange={(e) => setFps(Number(e.target.value))} />
               </div>
               <div>
                 <label className="mb-1 block text-[11px] text-white/55">总帧数 / 总体积</label>

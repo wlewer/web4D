@@ -49,7 +49,7 @@ class ActionIn(BaseModel):
 class ConfigIn(BaseModel):
     title: str
     description: str = ""
-    fps: int = 24
+    fps: float = 24
     license_ok: bool = False
     allow_few_frames: bool = False
     actions: list[ActionIn]
