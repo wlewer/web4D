@@ -13,6 +13,8 @@ BOOT = (ROOT / "engine/src/web4d-boot.ts").read_text(encoding="utf-8")
 APP = (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
 NAV = (ROOT / "frontend/src/layout/AppLayout.tsx").read_text(encoding="utf-8")
 DOC = (ROOT / "docs/4D资产提交与多动作上传-v1.0.md").is_file()
+SPEC = (ROOT / "docs/4DGS录制抽帧训练与交付规范-v1.0.md")
+SPEC_TXT = SPEC.read_text(encoding="utf-8") if SPEC.is_file() else ""
 
 checks = [
     ("S1 后端：多文件/分组/授权/异步构建 + 发布门禁",
@@ -28,6 +30,9 @@ checks = [
      and 'fit: "1"' in PAGE and 'q.set("bbox"' in PAGE),
     ("S5 文档：提交/多动作说明", DOC),
     ("S6 引擎：fit=1 按真实 bbox 变换取景", "FIT_BBOX" in BOOT and "fitCamera" in BOOT and "fitPoint(POSE_MAT" in BOOT),
+    ("S7 规范：录制/抽帧/训练/交付硬约束", SPEC.is_file()
+     and "time_00000.ply" in SPEC_TXT and "duration = (帧数 - 1) / FPS" in SPEC_TXT
+     and "点数必须完全一致" in SPEC_TXT and "BrainStem" in SPEC_TXT),
 ]
 bad = [n for n, ok in checks if not ok]
 print("\n".join(f"{'PASS' if ok else 'FAIL'} {n}" for n, ok in checks))
