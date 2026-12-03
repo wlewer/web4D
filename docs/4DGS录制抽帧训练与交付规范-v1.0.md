@@ -8,6 +8,7 @@
 > 对应实现：`tools/4dgs/sequence_fit.py`、`tools/4dgs/to_onnx.py`、`backend/app/api/v1/submissions.py`、`frontend/src/pages/Submit4D.tsx`。
 > 规范性质、行业标准对照和墙内可参考资产见 [4DGS规范对照与墙内参考-v1.0.md](./4DGS规范对照与墙内参考-v1.0.md)。
 > 供应商当前采集/训练能力、P0/P1/P2 差距与容量修正见 [供应商4DGS现状对照与交付修正-v1.0.md](./供应商4DGS现状对照与交付修正-v1.0.md)。
+> 供应商可直接执行的单页版见 [4DGS供应商交付执行单-v1.0.md](./4DGS供应商交付执行单-v1.0.md)。
 > **供应商当前警示（2026-12）**：采集棚仍有 480 帧硬上限、10fps 为主、无 24fps 档；P0 未完成前不要按 8s@24fps 全量拍摄，也不要把 4 个静态切片当 4D 交付。
 
 ## 0. 先记住 8 条硬约束
