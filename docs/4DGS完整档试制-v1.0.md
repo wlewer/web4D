@@ -17,7 +17,7 @@ D:\HBuilderProjects\web4D\models\4DGS\sequences\cat\full\manifest.json
 D:\HBuilderProjects\web4D\models\4DGS\sequences\newjazz\full\manifest.json
 ```
 
-现有网格卡仍加载 `sequences/cat/00.onnx`、`sequences/newjazz/00.onnx`，**没有被覆盖**；`full` 不在默认资产目录里。
+现有网格卡仍加载 `sequences/cat/00.onnx`、`sequences/newjazz/00.onnx`，**没有被覆盖**；`full` 已作为独立卡片加入作品墙，标题和角标显示“完整”。
 
 ## 2. 实测数据
 
@@ -85,7 +85,7 @@ python verify/build_4dv_sequence.py --case new_jazz --tier full --n 0 \
 2. **加载**：实测 cat 第一段约 5.8s 完成，newjazz 约 1s；首段加载时间取决于磁盘和 ONNX Runtime WebGPU 初始化。
 3. **画质不是原厂复刻**：4DV 原厂 viewer 有自己的 temporal tree、sorter 和 splat 管线；本地引擎是 Visionary/WebGPU 路径，不能逐像素一致。
 4. **许可证**：4DV 资产 `research-only`，完整档同样只用于本机研究，不得商用或再分发。
-5. **未进目录**：`full` 目前不加入作品墙 / 资产目录，避免误把 3.1GB 档当默认卡片；需要时可单独加只读入口。
+5. **已进目录**：`full-cat` / `full-newjazz` 作为独立卡片置顶，卡片带“完整”角标；普通 80 万点卡仍保留，不会误覆盖。3.1GB 完整档点击加载较慢。
 
 ## 7. 下一步建议
 

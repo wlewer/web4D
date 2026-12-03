@@ -13,7 +13,7 @@ models/
   4DGS/                      # 真 4D 高斯：ONNX + motion.bin / .4dgs / 私有流
     masters/                 # 单文件母版：*.onnx + *.motion.bin + *.meta.json（real4dgs-* / native4d-* / web4d-4dgs）
     sequences/               # 全片分段流式：<case>/0N.onnx|0N.motion.bin + <case>.json 清单
-    sequences/<case>/full/    # 可选完整档（不自动上墙）：全量/保护过滤，见 docs/4DGS完整档试制-v1.0.md
+    sequences/<case>/full/    # 独立完整档（作品墙有“完整”角标，不覆盖 hq/mq），见 docs/4DGS完整档试制-v1.0.md
     visionary/               # Visionary 官方 ONNX + assets.json + 海报
     container/               # 自有 .4dgs 单文件容器
     posters/                 # 4D 素材海报
