@@ -48,9 +48,14 @@ export default function Submit4D() {
   async function inspectAction(id: string, files: File[]) {
     setChecks((prev) => ({ ...prev, [id]: { n: null, counts: [], loading: true, mismatch: false } }));
     const counts: number[] = [];
+    let is4dvPrivate = false;
     for (const f of files) {
       try {
         const head = await f.slice(0, 16384).text();
+        // 4DV 私有 .c.ply: element chunk + packed motion/time；不是标准逐帧 3DGS。
+        if (/element\s+chunk\s+\d+/i.test(head) && /min_motion|packed_/i.test(head)) {
+          is4dvPrivate = true;
+        }
         const m = head.match(/element\s+vertex\s+(\d+)/i);
         counts.push(m ? Number(m[1]) : -1);
       } catch {
@@ -61,7 +66,9 @@ export default function Submit4D() {
     const mismatch = counts.some((x) => x <= 0 || x !== counts[0]);
     setChecks((prev) => ({ ...prev, [id]: {
       n, counts, loading: false, mismatch,
-      error: n ? undefined : "无法读取 PLY 头",
+      error: is4dvPrivate
+        ? "检测到 4DV 私有 .c.ply；当前 /submit 只收标准逐帧 3DGS PLY，请让训练方导出 time_*.ply"
+        : n ? undefined : "无法读取 PLY 头",
     } }));
   }
 
