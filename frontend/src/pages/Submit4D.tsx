@@ -175,7 +175,9 @@ export default function Submit4D() {
     const map = new Map<string, File[]>();
     for (const f of list) {
       const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || "";
-      const root = rel.includes("/") ? rel.split("/")[0] : f.name.replace(/\.ply$/i, "");
+      const parts = rel.split("/").filter(Boolean);
+      // 选动作文件夹时按自身名；选作品根目录时按一级动作子文件夹拆分，避免多个动作被合并。
+      const root = parts.length > 2 ? parts[1] : (parts[0] || f.name.replace(/\.ply$/i, ""));
       if (!map.has(root)) map.set(root, []);
       map.get(root)!.push(f);
     }
@@ -259,7 +261,7 @@ export default function Submit4D() {
   const shortActions = actions.filter((a) => a.files.length < 12);
   const allPublished = !!job?.results?.length && job.results.every((it: any) => published[it.id]);
   const stepItems = [
-    { n: "1", label: "添加动作", desc: "一个文件夹 = 一个动作", done: actions.length > 0 },
+    { n: "1", label: "添加动作", desc: "动作文件夹或作品根目录", done: actions.length > 0 },
     { n: "2", label: "填写作品信息", desc: "名称、FPS、授权", done: !!title.trim() && license },
     { n: "3", label: "构建、预览、上墙", desc: "确认朝向后才公开", done: !!allPublished },
   ];
@@ -306,8 +308,8 @@ export default function Submit4D() {
               <UploadCloud className="mx-auto mb-2 h-8 w-8 text-violet-300/80" />
               <div className="text-base font-medium">先选一个动作文件夹</div>
               <div className="mx-auto mt-1 max-w-xl text-xs leading-5 text-white/50">
-                一个文件夹只放一个动作的全部帧（<span className="text-violet-200">time_00000.ply …</span>）。
-                多个动作请逐个添加，不要直接选包含多个动作的父目录。
+                一个动作一个文件夹，只放该动作的全部帧（<span className="text-violet-200">time_00000.ply …</span>）。
+                也可以直接选作品根目录，页面会按一级子文件夹拆成多个动作。
               </div>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 <button disabled={busy} onClick={() => dirRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg bg-violet-500 px-4 py-2.5 text-xs font-medium text-white hover:bg-violet-400 disabled:opacity-40">
