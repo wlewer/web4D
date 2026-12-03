@@ -15,6 +15,8 @@ NAV = (ROOT / "frontend/src/layout/AppLayout.tsx").read_text(encoding="utf-8")
 DOC = (ROOT / "docs/4D资产提交与多动作上传-v1.0.md").is_file()
 SPEC = (ROOT / "docs/4DGS录制抽帧训练与交付规范-v1.0.md")
 SPEC_TXT = SPEC.read_text(encoding="utf-8") if SPEC.is_file() else ""
+REF = (ROOT / "docs/4DGS规范对照与墙内参考-v1.0.md")
+REF_TXT = REF.read_text(encoding="utf-8") if REF.is_file() else ""
 
 checks = [
     ("S1 后端：多文件/分组/授权/异步构建 + 发布门禁",
@@ -34,6 +36,8 @@ checks = [
     ("S7 规范：录制/抽帧/训练/交付硬约束", SPEC.is_file()
      and "time_00000.ply" in SPEC_TXT and "duration = (帧数 - 1) / FPS" in SPEC_TXT
      and "点数必须完全一致" in SPEC_TXT and "BrainStem" in SPEC_TXT),
+    ("S8 对照：规范性质与墙内参考路径", REF.is_file()
+     and "行业标准" in REF_TXT and "BrainStem" in REF_TXT and "newjazz.json" in REF_TXT),
 ]
 bad = [n for n, ok in checks if not ok]
 print("\n".join(f"{'PASS' if ok else 'FAIL'} {n}" for n, ok in checks))
