@@ -210,6 +210,14 @@ def _build(job_id: str, cfg: ConfigIn, plan: list[dict[str, Any]], work_slug: st
          message=f"完成 {len(results)}/{len(cfg.actions)} 个动作" + (f"，{failed} 个失败" if failed else ""))
 
 
+def _ply_vertex_count(path: Path) -> int:
+    """只读 PLY 头里的 element vertex N；用于构建前快速拒绝“帧点数不一致”。"""
+    with path.open("rb") as f:
+        head = f.read(2048).decode("ascii", "ignore")
+    m = re.search(r"element\s+vertex\s+(\d+)", head)
+    return int(m.group(1)) if m else -1
+
+
 @router.post("/submissions")
 async def create_submission(
     files: list[UploadFile] = File(...),
@@ -310,6 +318,19 @@ async def create_submission(
                     raise HTTPException(413, "海报 >20MB")
                 out.write(chunk)
         poster_ext = ext
+
+    # 构建前预检：同一动作的各帧点数必须一致（sequence_fit 也会拒绝，但这里更早、
+    # 更明确指出是哪一帧；不一致的帧即使能转码也会让运动学拟合失效）。
+    for ai, act in enumerate(cfg.actions):
+        counts = []
+        for f in sorted(Path(plan[ai]["dir"]).glob("frame_*.ply")):
+            n = _ply_vertex_count(f)
+            counts.append((f.name, n))
+        bad = [x for x in counts if x[1] <= 0 or x[1] != counts[0][1]]
+        if bad:
+            shutil.rmtree(job_dir, ignore_errors=True)
+            shutil.rmtree(asset_dir, ignore_errors=True)
+            raise HTTPException(422, f"动作「{act.name}」帧点数不一致或无法解析：{bad[:3]}（首帧 {counts[0][1]}）")
 
     job = {
         "id": jid, "status": "queued", "title": cfg.title, "work_slug": work_slug,

@@ -59,6 +59,19 @@ export default function Submit4D() {
     return () => URL.revokeObjectURL(u);
   }, [poster]);
 
+  // 刷新/重进页面：把后端 index 里的未发布草稿放回预览区，避免“关了页面就丢”。
+  useEffect(() => {
+    let alive = true;
+    api.listSubmissions().then((r) => {
+      if (!alive) return;
+      const drafts = (r.data.items || []).filter((x: any) => !x.published);
+      if (drafts.length) {
+        setJob({ title: "历史草稿（待确认上墙）", status: "succeeded", progress: 1, actions: [], results: drafts });
+      }
+    }).catch(() => { /* 无草稿/后端未开 */ });
+    return () => { alive = false; };
+  }, []);
+
   useEffect(() => {
     if (!job?.results?.length) return;
     setPoses((prev) => {
