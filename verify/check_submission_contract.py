@@ -17,6 +17,8 @@ SPEC = (ROOT / "docs/4DGS录制抽帧训练与交付规范-v1.0.md")
 SPEC_TXT = SPEC.read_text(encoding="utf-8") if SPEC.is_file() else ""
 REF = (ROOT / "docs/4DGS规范对照与墙内参考-v1.0.md")
 REF_TXT = REF.read_text(encoding="utf-8") if REF.is_file() else ""
+SUPPLIER = (ROOT / "tools/4dgs/check_supplier_delivery.py")
+SUPPLIER_TXT = SUPPLIER.read_text(encoding="utf-8") if SUPPLIER.is_file() else ""
 
 checks = [
     ("S1 后端：多文件/分组/授权/异步构建 + 发布门禁",
@@ -38,6 +40,9 @@ checks = [
      and "点数必须完全一致" in SPEC_TXT and "BrainStem" in SPEC_TXT),
     ("S8 对照：规范性质与墙内参考路径", REF.is_file()
      and "行业标准" in REF_TXT and "BrainStem" in REF_TXT and "newjazz.json" in REF_TXT),
+    ("S9 供应商自检脚本与有效 fps", SUPPLIER.is_file()
+     and r"time_\d{5}" in SUPPLIER_TXT and "delivery.json" in SUPPLIER_TXT
+     and "11.875" in (ROOT / "docs/供应商4DGS现状对照与交付修正-v1.0.md").read_text(encoding="utf-8")),
 ]
 bad = [n for n, ok in checks if not ok]
 print("\n".join(f"{'PASS' if ok else 'FAIL'} {n}" for n, ok in checks))
