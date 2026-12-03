@@ -9,6 +9,7 @@ API = (ROOT / "backend/app/api/v1/submissions.py").read_text(encoding="utf-8")
 CAT = (ROOT / "backend/app/api/v1/asset_catalog.py").read_text(encoding="utf-8")
 MAIN = (ROOT / "backend/app/main.py").read_text(encoding="utf-8")
 PAGE = (ROOT / "frontend/src/pages/Submit4D.tsx").read_text(encoding="utf-8")
+BOOT = (ROOT / "engine/src/web4d-boot.ts").read_text(encoding="utf-8")
 APP = (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
 NAV = (ROOT / "frontend/src/layout/AppLayout.tsx").read_text(encoding="utf-8")
 DOC = (ROOT / "docs/4D资产提交与多动作上传-v1.0.md").is_file()
@@ -17,11 +18,16 @@ checks = [
     ("S1 后端：多文件/分组/授权/异步构建 + 发布门禁",
      all(x in API for x in ('@router.post("/submissions"', "files: list[UploadFile]", "license_ok", "frame_indexes",
                             "sequence_fit.py", "to_onnx.py", "native4d", "/submissions/{item_id}/publish", '"published": False'))),
-    ("S2 目录：用户提交进入 asset-catalog（仅 published + 初始姿态）",
-     "_submissions()" in CAT and "_submissions() + _meshes" in CAT and 'it.get("published")' in CAT and 'q["rot"]' in CAT),
+    ("S2 目录：用户提交进入 asset-catalog（仅 published + 初始姿态 + 自动取景）",
+     "_submissions()" in CAT and "_submissions() + _meshes" in CAT and 'it.get("published")' in CAT
+     and 'q["rot"]' in CAT and '"fit": "1"' in CAT and 'q["bbox"]' in CAT),
     ("S3 路由：/api/v1/submissions 注册", "submissions.router" in MAIN),
-    ("S4 前端：/submit 页面与菜单 + 预览/确认上墙", "Submit4D" in APP and "/submit" in APP and '"4D 资产提交"' in NAV and "选择文件夹" in PAGE and "动作预览与朝向纠正" in PAGE and "确认上墙" in PAGE and "publishSubmission" in PAGE),
+    ("S4 前端：/submit 页面与菜单 + 预览/确认上墙 + fit/bbox",
+     "Submit4D" in APP and "/submit" in APP and '"4D 资产提交"' in NAV and "选择文件夹" in PAGE
+     and "动作预览与朝向纠正" in PAGE and "确认上墙" in PAGE and "publishSubmission" in PAGE
+     and 'fit: "1"' in PAGE and 'q.set("bbox"' in PAGE),
     ("S5 文档：提交/多动作说明", DOC),
+    ("S6 引擎：fit=1 按真实 bbox 变换取景", "FIT_BBOX" in BOOT and "fitCamera" in BOOT and "fitPoint(POSE_MAT" in BOOT),
 ]
 bad = [n for n, ok in checks if not ok]
 print("\n".join(f"{'PASS' if ok else 'FAIL'} {n}" for n, ok in checks))

@@ -1121,6 +1121,90 @@ function applyCamera() {
   orbitYawInited = false;   // 重置机位后重新按当前位置推导 yaw，避免跳变
 }
 
+/**
+ * 用户提交的资产没有原厂 settings.json 取景，且不同动作的包围盒差异很大。
+ * fit=1 时按点云 bbox 自动取景；否则沿用原厂/默认机位。
+ * 只读 bbox 不重建相机，轨道控制器仍可继续拖拽/缩放。
+ */
+const FIT_CAM = new URLSearchParams(location.search).get('fit') === '1';
+/** 提交页把该动作 ONNX 的 pos_bbox（归一化后）带进来：动态点云的 bbox 是固定 [-1,1] 占位值，不能用于取景。 */
+const FIT_BBOX = (() => {
+  const raw = new URLSearchParams(location.search).get('bbox');
+  if (!raw) return null;
+  const v = raw.split(',').map(Number);
+  return v.length === 6 && v.every(Number.isFinite) ? v : null;
+})();
+
+function fitPoint(m: ArrayLike<number>, p: ArrayLike<number>): [number, number, number] {
+  const x = p[0], y = p[1], z = p[2];
+  return [
+    m[0] * x + m[4] * y + m[8] * z + m[12],
+    m[1] * x + m[5] * y + m[9] * z + m[13],
+    m[2] * x + m[6] * y + m[10] * z + m[14],
+  ];
+}
+
+function fitCamera(): boolean {
+  if (!FIT_CAM || userTookControl) return false;
+  const pc = allPointClouds()[0];
+  let lo: number[];
+  let hi: number[];
+  if (FIT_BBOX) {
+    lo = FIT_BBOX.slice(0, 3);
+    hi = FIT_BBOX.slice(3, 6);
+  } else {
+    const bbox = pc?.bbox;
+    if (!bbox) return false;
+    lo = [bbox.min[0], bbox.min[1], bbox.min[2]];
+    hi = [bbox.max[0], bbox.max[1], bbox.max[2]];
+  }
+  // 变换 8 个角点后再取包围盒：rot/pos/scale 之后才是屏幕里真正的位置。
+  const worldLo = [Infinity, Infinity, Infinity];
+  const worldHi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < 8; i++) {
+    const q = fitPoint(POSE_MAT, [
+      i & 1 ? hi[0] : lo[0],
+      i & 2 ? hi[1] : lo[1],
+      i & 4 ? hi[2] : lo[2],
+    ]);
+    for (let k = 0; k < 3; k++) {
+      worldLo[k] = Math.min(worldLo[k], q[k]);
+      worldHi[k] = Math.max(worldHi[k], q[k]);
+    }
+  }
+  const c = [0, 1, 2].map((k) => (worldLo[k] + worldHi[k]) / 2);
+  const half = [0, 1, 2].map((k) => Math.max((worldHi[k] - worldLo[k]) / 2, 1e-3));
+
+  const cm = app?.getCameraManager?.();
+  const cam = cm?.getCamera?.();
+  if (!cm || !cam?.positionV) return false;
+
+  const fovY = Number(cm.getFrustumInfo?.()?.fov) || (50 * Math.PI) / 180;
+  const aspect = Number(cm.getViewportInfo?.()?.aspect) || 16 / 9;
+  const fovX = 2 * Math.atan(Math.tan(fovY / 2) * aspect);
+  const dist = Math.max(half[1] / Math.tan(fovY / 2), half[0] / Math.tan(fovX / 2)) * 1.12 + half[2];
+
+  // 轨道中心必须同步到 bbox 中心，否则控制器下一帧仍绕原点转。
+  const ctl: any = cm.getController?.();
+  if (ctl?.center) {
+    ctl.center[0] = c[0]; ctl.center[1] = c[1]; ctl.center[2] = c[2];
+    if (ctl.shift) { ctl.shift[0] = 0; ctl.shift[1] = 0; }
+    if (ctl.rotation) { ctl.rotation[0] = 0; ctl.rotation[1] = 0; ctl.rotation[2] = 0; }
+    if ('scroll' in ctl) ctl.scroll = 0;
+  }
+  cam.positionV[0] = c[0];
+  cam.positionV[1] = c[1] + half[1] * 0.08;
+  cam.positionV[2] = c[2] + dist;
+  orbitYawInited = false;
+  return true;
+}
+
+/** 提交资产走 fit，其余资产保持原厂机位；fit 失败时回落到默认机位。 */
+function applyOrFitCamera() {
+  if (FIT_CAM && fitCamera()) return;
+  applyCamera();
+}
+
 // ---- 自动环绕 -------------------------------------------------------------
 // 对应原厂 settings.json 的 animTracks.cameraAnim（rocket 34s 绕 target 转一圈）。
 // 4DGS 是「静态场景 + 相机运动」时（如 4DV rocket），只给固定机位会让用户以为模型
@@ -1341,7 +1425,7 @@ if (EMBED) {
       resetView() {
         if (!app) return false;
         userTookControl = false;
-        applyCamera();
+        applyOrFitCamera();
         lastHostView = null;
         return true;
       },
@@ -1449,7 +1533,7 @@ speedSelect.addEventListener('change', () => {
 
   el('resetViewBtn').addEventListener('click', () => {
     userTookControl = false;   // 显式交还控制权，否则 applyCamera 会被守卫挡掉
-    applyCamera();
+    applyOrFitCamera();
     setStatus('视角已重置');
   });
 
@@ -1663,11 +1747,11 @@ async function boot() {
         postToHost({ type: 'warn', message: native4dError });
       }
     }
-    applyCamera();
+    applyOrFitCamera();
     // 模型注册到 renderer/modelManager 的时刻不完全确定：加载后连打几次，覆盖晚注册
     fixModelRetry();
-    setTimeout(applyCamera, 60);
-    setTimeout(applyCamera, 600);
+    setTimeout(applyOrFitCamera, 60);
+    setTimeout(applyOrFitCamera, 600);
     el('loadingOverlay').classList.add('hidden');
 
     const model = app.getModels?.()?.[0];

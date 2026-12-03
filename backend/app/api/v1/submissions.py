@@ -192,6 +192,7 @@ def _build(job_id: str, cfg: ConfigIn, plan: list[dict[str, Any]], work_slug: st
                 "motion_rel": f"4DGS/submissions/{work_slug}/{action_slug}.motion.bin",
                 "poster_rel": poster_rel, "duration": round(span, 3), "fps": cfg.fps,
                 "points": n, "sh_deg": sh_deg,
+                "bbox": info.get("pos_bbox"),
                 "published": False,
                 "rotation": [0, 0, 0], "position": [0, 0, 0], "scale": 1.0,
             }

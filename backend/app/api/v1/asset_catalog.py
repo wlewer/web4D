@@ -276,6 +276,7 @@ def _submissions() -> list[dict]:
             "duration": it.get("duration") or 4,
             "name": it.get("title") or it.get("id"),
             "orbit": "0",
+            "fit": "1",
         }
         rot = it.get("rotation") or [0, 0, 0]
         pos = it.get("position") or [0, 0, 0]
@@ -285,6 +286,10 @@ def _submissions() -> list[dict]:
             q["pos"] = ",".join(f"{float(v):g}" for v in pos)
         if abs(float(it.get("scale") or 1) - 1) > 1e-6:
             q["scale"] = f"{float(it['scale']):g}"
+        bbox = it.get("bbox")
+        if (isinstance(bbox, (list, tuple)) and len(bbox) == 2
+                and all(isinstance(v, (list, tuple)) and len(v) == 3 for v in bbox)):
+            q["bbox"] = ",".join(f"{float(v):g}" for v in (*bbox[0], *bbox[1]))
         out.append({
             "id": it["id"],
             "group": "用户提交 · 4DGS",

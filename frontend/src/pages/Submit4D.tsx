@@ -90,14 +90,16 @@ export default function Submit4D() {
 
   function previewUrl(it: any): string {
     const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
+    const bbox = Array.isArray(it.bbox) && it.bbox.length === 2 ? it.bbox.flat().join(",") : "";
     const q = new URLSearchParams({
       asset: `/engine/models/${it.asset_rel}`,
       motion: `/engine/models/${it.motion_rel}`,
       duration: String(it.duration || 4),
       name: it.title || "preview",
-      orbit: "0", embed: "1",
+      orbit: "0", embed: "1", fit: "1",
       rot: pose.rot.join(","), pos: pose.pos.join(","), scale: String(pose.scale),
     });
+    if (bbox) q.set("bbox", bbox);
     return `/engine/?${q.toString()}`;
   }
 
