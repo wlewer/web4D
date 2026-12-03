@@ -167,6 +167,32 @@ const ASSETS: Record<string, {
     cam: [-0.205, -1.606, 5.253],
     duration: 50, windowDur: 5, autoOrbit: false,
   },
+  catmq: {
+    // MQ 交付档（P0-2）：200k 点/段重建，单段约 30MB；与 HQ 共用相机与归一化口径。
+    // 清单仍是 v1（cat.mq.json），段落 cat/mq/，引擎侧零协议改动。
+    url: assetUrl('/models/4DGS/sequences/cat/mq/00.onnx'),
+    motion: assetUrl('/models/4DGS/sequences/cat/mq/00.motion.bin'),
+    seq: assetUrl('/models/4DGS/sequences/cat.mq.json'),
+    name: 'real4dgs-cat-mq.onnx',
+    count: '194,437 个真实高斯基元（MQ · 10 段流式 · 全片 50s）',
+    source: '4DV .c.ply 200w 源 → 200k 点/段 · 单段约 30MB · 公网档',
+    sh: 'deg2 · 8 系数 · 非零 100%',
+    cam: [-0.205, -1.606, 5.253],
+    duration: 50, windowDur: 5, autoOrbit: false,
+  },
+  timtalkmq: {
+    // MQ 交付档（P0-2）：timtalk 200k/段；保留原声与双语字幕。
+    url: assetUrl('/models/4DGS/sequences/timtalk/mq/00.onnx'),
+    motion: assetUrl('/models/4DGS/sequences/timtalk/mq/00.motion.bin'),
+    seq: assetUrl('/models/4DGS/sequences/timtalk.mq.json'),
+    name: 'real4dgs-timtalk-mq.onnx',
+    count: '192,225 个真实高斯基元（MQ · 10 段流式 · 全片 45.7s）',
+    source: '4DV .c.ply 200w 源 → 200k 点/段 · 单段约 30MB · 公网档',
+    sh: 'deg2 · 8 系数 · 非零 100%',
+    audio: '/dv/4dgs/demo/tim_talking/tim_talking_audio.wav',
+    subs: '/subtitles/4dv-timtalk.zh-en.json',
+    duration: 45.7, windowDur: 5, autoOrbit: false,
+  },
   timtalk: {
     // 同 cat：全片 10 段（末段 0.7s），本资产只含第 1 段窗口（5s）。
     url: assetUrl('/models/4DGS/sequences/timtalk/00.onnx'),
@@ -181,6 +207,19 @@ const ASSETS: Record<string, {
     duration: 45.7, windowDur: 5, autoOrbit: false,
   },
   // 新补案例：new_jazz（30s，高清 200w+sh2）。补下→解码→转码全链路走通。
+  newjazzmq: {
+    url: assetUrl('/models/4DGS/sequences/newjazz/mq/00.onnx'),
+    motion: assetUrl('/models/4DGS/sequences/newjazz/mq/00.motion.bin'),
+    seq: assetUrl('/models/4DGS/sequences/newjazz.mq.json'),
+    name: 'real4dgs-newjazz-mq.onnx',
+    count: '187,635 个真实高斯基元（MQ · 6 段流式 · 全片 30s）',
+    source: '4DV .c.ply 200w 源 → 200k 点/段 · 单段约 30MB · 公网档',
+    sh: 'deg2 · 8 系数 · 非零 100%',
+    cam: [-0.149, -0.132, 1.907],
+    audio: '/dv/4dgs/demo/new_jazz/new_jazz_audio.wav',
+    subs: '/subtitles/4dv-newjazz.zh-en.json',
+    duration: 30, windowDur: 5, autoOrbit: false,
+  },
   newjazz: {
     url: assetUrl('/models/4DGS/sequences/newjazz/00.onnx'),
     motion: assetUrl('/models/4DGS/sequences/newjazz/00.motion.bin'),
@@ -328,7 +367,6 @@ let soundBtn: HTMLButtonElement | null = null;
 function audioTarget(): number {
   // 时间轴以「播放器时长」为准：分段资产只播本段（如 5s），音频若按整条 wav
   // 的 45.7s 映射，5s 画面会配到 45.7s 的音轨片段上（9 倍速错位）。
-  const visual = ASSET.duration || 0;
   const audioDur = audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0
     ? audioEl.duration
     : 0;
@@ -430,6 +468,40 @@ const FIX_TABLE: Record<string, { euler: [number, number, number]; mat: number[]
 };
 const FIX_KEY = new URLSearchParams(location.search).get('fix') || 'auto';
 const FIX = FIX_TABLE[FIX_KEY] ?? FIX_TABLE.auto;
+
+// ---- 初始姿态（提交页/宿主持久化）：rot=角度, pos=世界位移, scale=整体缩放 ----
+// 与 FIX 坐标校正叠加：POSE = T · Rx · Ry · Rz · S · FIX。
+// 提交页用 rot 做“3D 旋转纠正”，确认上墙后写进资产索引。
+function _triple(name: string, def: [number, number, number]): [number, number, number] {
+  const raw = new URLSearchParams(location.search).get(name);
+  if (!raw) return def;
+  const v = raw.split(',').map(Number);
+  return v.length === 3 && v.every(Number.isFinite) ? [v[0], v[1], v[2]] : def;
+}
+const POSE_ROT = _triple('rot', [0, 0, 0]);
+const POSE_POS = _triple('pos', [0, 0, 0]);
+const POSE_SCALE = (() => {
+  const v = Number(new URLSearchParams(location.search).get('scale'));
+  return Number.isFinite(v) && v > 0.05 && v < 20 ? v : 1;
+})();
+function matTrans(x: number, y: number, z: number): Float32Array {
+  return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+}
+function matScale(s: number): Float32Array {
+  return new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]);
+}
+function buildPose(base: number[]): Float32Array<ArrayBufferLike> {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  let m: Float32Array<ArrayBufferLike> = Float32Array.from(base);
+  m = mul4(matTrans(POSE_POS[0], POSE_POS[1], POSE_POS[2]), m);
+  m = mul4(axisRotation('x', rad(POSE_ROT[0])), m);
+  m = mul4(axisRotation('y', rad(POSE_ROT[1])), m);
+  m = mul4(axisRotation('z', rad(POSE_ROT[2])), m);
+  m = mul4(matScale(POSE_SCALE), m);
+  return m;
+}
+const POSE_MAT = buildPose(FIX.mat);
+
 
 // ---- 模型变换：坐标校正 + 手动旋转（同一套机制）----------------------------
 // 关键教训（v0.9.2）：不要用 `app.getModels()` 拿模型 —— 它返回 ModelInfo，
@@ -578,7 +650,7 @@ function rotateModel(axis: 'x' | 'y' | 'z', deg: number): boolean {
 /** 复位到该资产的标准朝向（即 ?fix= 指定的校正结果） */
 function resetModelRotation(): void {
   const pcs = allPointClouds();
-  for (const pc of pcs) pc.setTransform(Float32Array.from(FIX.mat));
+  for (const pc of pcs) pc.setTransform(Float32Array.from(POSE_MAT));
   for (const gm of allGaussianModels()) {
     if (!gm?.rotation) continue;
     gm.rotation.set(FIX.euler[0], FIX.euler[1], FIX.euler[2]);
@@ -600,7 +672,8 @@ function fixModel(): boolean {
   const pcs = allPointClouds();
   const gmodels = allGaussianModels();
 
-  for (const pc of pcs) pc.setTransform(Float32Array.from(table.mat));
+  // 注意：table.mat 只是 FIX 基础校正；提交页保存的 rot/pos/scale 在 POSE_MAT 里。
+  for (const pc of pcs) pc.setTransform(Float32Array.from(POSE_MAT));
   for (const gm of gmodels) {
     if (!gm?.rotation) continue;
     gm.rotation.set(table.euler[0], table.euler[1], table.euler[2]);
@@ -849,7 +922,7 @@ function seqSwap(i: number, rec: SeqEntry): void {
   rec.pc.setTime4D(localTimeAt(s, abs));
   // fixModel() 有 fixApplied 只跑一次，新段点云必须单独套同一张校正矩阵，
   // 否则画面会以未校正的 90°/180° 朝向出现（实测：换段后猫躺倒）。
-  try { rec.pc.setTransform(Float32Array.from(FIX.mat)); } catch { /* 不支持则保持原样 */ }
+  try { rec.pc.setTransform(Float32Array.from(POSE_MAT)); } catch { /* 不支持则保持原样 */ }
   // 释放策略：只保留「当前段 + 下一段（预取）」；跳段留下的旧缓存立即回收，
   // 否则来回拖时间轴会把 GPU 里的段越攒越多（每段 ~100MB）。
   const keep = new Set([i, nextIndex(i, seq.segs.length)]);

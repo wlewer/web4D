@@ -263,6 +263,8 @@ def _submissions() -> list[dict]:
         return []
     out = []
     for it in data.get("items", []):
+        if not it.get("published"):
+            continue
         asset = _PROJECT / "models" / str(it.get("asset_rel") or "")
         motion = _PROJECT / "models" / str(it.get("motion_rel") or "")
         poster = _PROJECT / "models" / str(it.get("poster_rel") or "")
@@ -275,6 +277,14 @@ def _submissions() -> list[dict]:
             "name": it.get("title") or it.get("id"),
             "orbit": "0",
         }
+        rot = it.get("rotation") or [0, 0, 0]
+        pos = it.get("position") or [0, 0, 0]
+        if any(abs(float(v)) > 1e-6 for v in rot):
+            q["rot"] = ",".join(f"{float(v):g}" for v in rot)
+        if any(abs(float(v)) > 1e-6 for v in pos):
+            q["pos"] = ",".join(f"{float(v):g}" for v in pos)
+        if abs(float(it.get("scale") or 1) - 1) > 1e-6:
+            q["scale"] = f"{float(it['scale']):g}"
         out.append({
             "id": it["id"],
             "group": "用户提交 · 4DGS",

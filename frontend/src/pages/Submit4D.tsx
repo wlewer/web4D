@@ -38,6 +38,10 @@ export default function Submit4D() {
   const [uploadPct, setUploadPct] = useState(0);
   const [job, setJob] = useState<any>(null);
   const [error, setError] = useState("");
+  type Pose = { rot: [number, number, number]; pos: [number, number, number]; scale: number };
+  const [poses, setPoses] = useState<Record<string, Pose>>({});
+  const [published, setPublished] = useState<Record<string, boolean>>({});
+  const [pubBusy, setPubBusy] = useState("");
 
   useEffect(() => {
     const el = dirRef.current;
@@ -54,6 +58,48 @@ export default function Submit4D() {
     setPosterUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [poster]);
+
+  useEffect(() => {
+    if (!job?.results?.length) return;
+    setPoses((prev) => {
+      const next = { ...prev };
+      for (const it of job.results) {
+        if (next[it.id]) continue;
+        next[it.id] = {
+          rot: (it.rotation || [0, 0, 0]) as [number, number, number],
+          pos: (it.position || [0, 0, 0]) as [number, number, number],
+          scale: it.scale ?? 1,
+        };
+      }
+      return next;
+    });
+  }, [job?.results]);
+
+  function previewUrl(it: any): string {
+    const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
+    const q = new URLSearchParams({
+      asset: `/engine/models/${it.asset_rel}`,
+      motion: `/engine/models/${it.motion_rel}`,
+      duration: String(it.duration || 4),
+      name: it.title || "preview",
+      orbit: "0", embed: "1",
+      rot: pose.rot.join(","), pos: pose.pos.join(","), scale: String(pose.scale),
+    });
+    return `/engine/?${q.toString()}`;
+  }
+
+  async function publishItem(it: any) {
+    const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
+    setPubBusy(it.id); setError("");
+    try {
+      await api.publishSubmission(it.id, { rotation: pose.rot, position: pose.pos, scale: pose.scale });
+      setPublished((p) => ({ ...p, [it.id]: true }));
+    } catch (e: any) {
+      setError(e?.response?.data?.detail || e.message || "发布失败");
+    } finally {
+      setPubBusy("");
+    }
+  }
 
   const totalFiles = actions.reduce((n, a) => n + a.files.length, 0);
   const totalBytes = actions.reduce((n, a) => n + a.files.reduce((s, f) => s + f.size, 0), 0);
@@ -310,11 +356,62 @@ export default function Submit4D() {
               ))}
             </div>
             {job.status !== "running" && job.status !== "queued" && (
-              <div className="mt-3 flex items-center gap-2">
-                <Link to="/wall" className="rounded-lg bg-white/10 px-3 py-1.5 text-xs hover:bg-white/15">打开作品墙查看</Link>
-                <span className="text-[11px] text-white/40">{(job.results || []).length} 个动作已上墙</span>
+              <div className="mt-3 flex items-center gap-2 text-[11px] text-white/45">
+                {(job.results || []).length > 0
+                  ? <>构建完成：请先在下方预览并校正每个动作的朝向，确认后才会出现在作品墙。</>
+                  : <>没有成功动作，请查看上方错误。</>}
               </div>
             )}
+          </div>
+        )}
+
+        {!!job?.results?.length && (
+          <div className="glass mt-4 rounded-2xl p-4">
+            <div className="mb-1 text-sm font-medium">动作预览与朝向纠正</div>
+            <div className="mb-3 text-[11px] leading-5 text-white/45">
+              每个动作是一个 4D 文件（ONNX + motion.bin）；先在这里看时间轴/拖动视角，调整 X/Y/Z 初始旋转，确认后才上墙。
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {job.results.map((it: any) => {
+                const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
+                const ok = published[it.id];
+                return (
+                  <div key={it.id} className="overflow-hidden rounded-xl border border-white/10 bg-black/20">
+                    <iframe
+                      title={it.title}
+                      src={previewUrl(it)}
+                      className="h-56 w-full border-0 bg-black"
+                      allow="autoplay; fullscreen"
+                    />
+                    <div className="flex flex-wrap items-center gap-2 p-2.5">
+                      <span className="min-w-0 flex-1 truncate text-xs text-white/70">{it.title}</span>
+                      <span className="text-[10px] text-white/35">{it.points?.toLocaleString?.() || it.points} 点 · {it.duration}s</span>
+                      {(["x", "y", "z"] as const).map((axis, i) => (
+                        <label key={axis} className="flex items-center gap-1 text-[10px] text-white/40">
+                          {axis.toUpperCase()}
+                          <input
+                            type="number" step={5} value={pose.rot[i]}
+                            onChange={(e) => {
+                              const v = Number(e.target.value);
+                              setPoses((p) => ({ ...p, [it.id]: { ...pose, rot: pose.rot.map((x, j) => j === i ? v : x) as [number, number, number] } }));
+                            }}
+                            className="w-14 rounded border border-white/10 bg-white/5 px-1 py-0.5 text-white/70"
+                          />
+                        </label>
+                      ))}
+                      <button
+                        disabled={!!ok || pubBusy === it.id}
+                        onClick={() => publishItem(it)}
+                        className="ml-auto rounded-lg bg-emerald-500/90 px-2.5 py-1.5 text-[11px] font-medium text-black hover:bg-emerald-400 disabled:opacity-40"
+                      >
+                        {ok ? "已上墙" : pubBusy === it.id ? "发布中…" : "确认上墙"}
+                      </button>
+                      {ok && <Link to="/wall" className="text-[11px] text-violet-300 hover:text-violet-200">作品墙 ↗</Link>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>

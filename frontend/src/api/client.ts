@@ -61,4 +61,6 @@ export const api = {
     }),
   getSubmission: (id: string) => http.get(buildApiUrl(`/submissions/${id}`)),
   listSubmissions: () => http.get(buildApiUrl("/submissions")),
+  publishSubmission: (id: string, pose: { rotation: number[]; position: number[]; scale: number }) =>
+    http.post(buildApiUrl(`/submissions/${id}/publish`), pose),
 };

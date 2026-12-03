@@ -14,11 +14,13 @@ NAV = (ROOT / "frontend/src/layout/AppLayout.tsx").read_text(encoding="utf-8")
 DOC = (ROOT / "docs/4D资产提交与多动作上传-v1.0.md").is_file()
 
 checks = [
-    ("S1 后端：多文件/分组/授权/异步构建",
-     all(x in API for x in ('@router.post("/submissions"', "files: list[UploadFile]", "license_ok", "frame_indexes", "sequence_fit.py", "to_onnx.py", "native4d"))),
-    ("S2 目录：用户提交进入 asset-catalog", "_submissions()" in CAT and "_submissions() + _meshes" in CAT),
+    ("S1 后端：多文件/分组/授权/异步构建 + 发布门禁",
+     all(x in API for x in ('@router.post("/submissions"', "files: list[UploadFile]", "license_ok", "frame_indexes",
+                            "sequence_fit.py", "to_onnx.py", "native4d", "/submissions/{item_id}/publish", '"published": False'))),
+    ("S2 目录：用户提交进入 asset-catalog（仅 published + 初始姿态）",
+     "_submissions()" in CAT and "_submissions() + _meshes" in CAT and 'it.get("published")' in CAT and 'q["rot"]' in CAT),
     ("S3 路由：/api/v1/submissions 注册", "submissions.router" in MAIN),
-    ("S4 前端：/submit 页面与菜单", "Submit4D" in APP and "/submit" in APP and '"4D 资产提交"' in NAV and "选择文件夹" in PAGE),
+    ("S4 前端：/submit 页面与菜单 + 预览/确认上墙", "Submit4D" in APP and "/submit" in APP and '"4D 资产提交"' in NAV and "选择文件夹" in PAGE and "动作预览与朝向纠正" in PAGE and "确认上墙" in PAGE and "publishSubmission" in PAGE),
     ("S5 文档：提交/多动作说明", DOC),
 ]
 bad = [n for n, ok in checks if not ok]

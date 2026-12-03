@@ -55,6 +55,13 @@ class ConfigIn(BaseModel):
     actions: list[ActionIn]
 
 
+class PublishIn(BaseModel):
+    """确认上墙时保存的初始姿态（与引擎 ?rot/pos/scale 一致）。"""
+    rotation: list[float] = [0.0, 0.0, 0.0]
+    position: list[float] = [0.0, 0.0, 0.0]
+    scale: float = 1.0
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -89,7 +96,7 @@ def _load_job(jid: str) -> dict[str, Any] | None:
         return None
 
 
-def _publish(items: list[dict[str, Any]]) -> None:
+def _stage(items: list[dict[str, Any]]) -> None:
     with _LOCK:
         cur = {"v": 1, "items": []}
         if _INDEX.is_file():
@@ -185,6 +192,8 @@ def _build(job_id: str, cfg: ConfigIn, plan: list[dict[str, Any]], work_slug: st
                 "motion_rel": f"4DGS/submissions/{work_slug}/{action_slug}.motion.bin",
                 "poster_rel": poster_rel, "duration": round(span, 3), "fps": cfg.fps,
                 "points": n, "sh_deg": sh_deg,
+                "published": False,
+                "rotation": [0, 0, 0], "position": [0, 0, 0], "scale": 1.0,
             }
             results.append(item)
             a.update(status="succeeded", progress=1.0, message=f"{n:,} 点 · {span:.1f}s",
@@ -194,7 +203,7 @@ def _build(job_id: str, cfg: ConfigIn, plan: list[dict[str, Any]], work_slug: st
             a.update(status="failed", progress=0.0, message=str(e)[:300])
         _set(job, progress=0.05 + 0.9 * (ai + 1) / max(1, len(cfg.actions)))
     if results:
-        _publish(results)
+        _stage(results)
     job["results"] = results
     _set(job, progress=1.0,
          status="succeeded" if failed == 0 else ("partial" if results else "failed"),
@@ -329,6 +338,30 @@ async def list_submissions() -> dict[str, Any]:
     if not _INDEX.is_file():
         return {"v": 1, "items": []}
     return json.loads(_INDEX.read_text(encoding="utf-8"))
+
+
+@router.post("/submissions/{item_id}/publish")
+def publish_submission(item_id: str, body: PublishIn) -> dict[str, Any]:
+    if len(body.rotation) != 3 or len(body.position) != 3:
+        raise HTTPException(422, "rotation/position 必须各 3 个数")
+    vals = [*body.rotation, *body.position, float(body.scale)]
+    if not all(isinstance(v, (int, float)) and v == v and abs(v) < 1e5 for v in vals):
+        raise HTTPException(422, "姿态参数非法")
+    with _LOCK:
+        if not _INDEX.is_file():
+            raise HTTPException(404, "index missing")
+        cur = json.loads(_INDEX.read_text(encoding="utf-8"))
+        item = next((x for x in cur.get("items", []) if x.get("id") == item_id), None)
+        if item is None:
+            raise HTTPException(404, "submission not found")
+        if not (_PROJECT / "models" / str(item.get("asset_rel") or "")).is_file():
+            raise HTTPException(409, "asset missing")
+        item.update(published=True, rotation=[float(v) for v in body.rotation],
+                    position=[float(v) for v in body.position], scale=float(body.scale))
+        tmp = _INDEX.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(_INDEX)
+        return item
 
 
 @router.delete("/submissions/{item_id}")
