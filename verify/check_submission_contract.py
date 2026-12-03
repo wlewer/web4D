@@ -21,7 +21,7 @@ REF_TXT = REF.read_text(encoding="utf-8") if REF.is_file() else ""
 checks = [
     ("S1 后端：多文件/分组/授权/异步构建 + 发布门禁",
      all(x in API for x in ('@router.post("/submissions"', "files: list[UploadFile]", "license_ok", "frame_indexes",
-                            "sequence_fit.py", "to_onnx.py", "native4d", "/submissions/{item_id}/publish", '"published": False'))),
+                            "sequence_fit.py", "to_onnx.py", "native4d", "/submissions/{item_id}/publish", '"published": False', '"frames"', "int(frames) < 12"))),
     ("S2 目录：用户提交进入 asset-catalog（仅 published + 初始姿态 + 自动取景）",
      "_submissions()" in CAT and "_submissions() + _meshes" in CAT and 'it.get("published")' in CAT
      and 'q["rot"]' in CAT and '"fit": "1"' in CAT and 'q["bbox"]' in CAT),
@@ -30,7 +30,7 @@ checks = [
      "Submit4D" in APP and "/submit" in APP and '"4D 资产提交"' in NAV and "选择文件夹" in PAGE
      and "动作预览与朝向纠正" in PAGE and "确认上墙" in PAGE and "publishSubmission" in PAGE
      and 'fit: "1"' in PAGE and 'q.set("bbox"' in PAGE
-     and "先选一个动作文件夹" in PAGE and "点数不一致" in PAGE and "请先处理上方提示" in PAGE),
+     and "先选一个动作文件夹" in PAGE and "点数不一致" in PAGE and "请先处理上方提示" in PAGE and "少帧不可上墙" in PAGE),
     ("S5 文档：提交/多动作说明", DOC),
     ("S6 引擎：fit=1 按真实 bbox 变换取景", "FIT_BBOX" in BOOT and "fitCamera" in BOOT and "fitPoint(POSE_MAT" in BOOT),
     ("S7 规范：录制/抽帧/训练/交付硬约束", SPEC.is_file()

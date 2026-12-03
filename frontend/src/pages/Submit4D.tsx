@@ -497,6 +497,7 @@ export default function Submit4D() {
               {job.results.map((it: any) => {
                 const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
                 const ok = published[it.id];
+                const few = Number(it.frames || 0) > 0 && Number(it.frames) < 12;
                 return (
                   <div key={it.id} className="overflow-hidden rounded-xl border border-white/10 bg-black/20">
                     <iframe
@@ -522,11 +523,12 @@ export default function Submit4D() {
                         </label>
                       ))}
                       <button
-                        disabled={!!ok || pubBusy === it.id}
+                        disabled={!!ok || pubBusy === it.id || few}
                         onClick={() => publishItem(it)}
+                        title={few ? "少于 12 帧只能作为测试预览，补帧后才能上墙" : ""}
                         className="ml-auto rounded-lg bg-emerald-500/90 px-2.5 py-1.5 text-[11px] font-medium text-black hover:bg-emerald-400 disabled:opacity-40"
                       >
-                        {ok ? "已上墙" : pubBusy === it.id ? "发布中…" : "确认上墙"}
+                        {ok ? "已上墙" : few ? "少帧不可上墙" : pubBusy === it.id ? "发布中…" : "确认上墙"}
                       </button>
                       {ok && <Link to="/wall" className="text-[11px] text-violet-300 hover:text-violet-200">作品墙 ↗</Link>}
                     </div>

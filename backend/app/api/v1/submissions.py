@@ -191,6 +191,7 @@ def _build(job_id: str, cfg: ConfigIn, plan: list[dict[str, Any]], work_slug: st
                 "asset_rel": f"4DGS/submissions/{work_slug}/{action_slug}.onnx",
                 "motion_rel": f"4DGS/submissions/{work_slug}/{action_slug}.motion.bin",
                 "poster_rel": poster_rel, "duration": round(span, 3), "fps": cfg.fps,
+                "frames": len(cfg.actions[ai].frame_indexes),
                 "points": n, "sh_deg": sh_deg,
                 "bbox": info.get("pos_bbox"),
                 "published": False,
@@ -378,6 +379,11 @@ def publish_submission(item_id: str, body: PublishIn) -> dict[str, Any]:
             raise HTTPException(404, "submission not found")
         if not (_PROJECT / "models" / str(item.get("asset_rel") or "")).is_file():
             raise HTTPException(409, "asset missing")
+        frames = item.get("frames")
+        if frames is None:
+            raise HTTPException(409, "缺少帧数元数据，无法确认正式资产 ≥12 帧；请重新构建")
+        if int(frames) < 12:
+            raise HTTPException(409, f"正式上墙至少需要 12 帧（当前 {int(frames)} 帧）；请补帧后重建，少帧只能作为预览草稿")
         item.update(published=True, rotation=[float(v) for v in body.rotation],
                     position=[float(v) for v in body.position], scale=float(body.scale))
         tmp = _INDEX.with_suffix(".json.tmp")
