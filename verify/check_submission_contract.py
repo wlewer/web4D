@@ -23,7 +23,7 @@ SUPPLIER_TXT = SUPPLIER.read_text(encoding="utf-8") if SUPPLIER.is_file() else "
 checks = [
     ("S1 后端：多文件/分组/授权/异步构建 + 发布门禁",
      all(x in API for x in ('@router.post("/submissions"', "files: list[UploadFile]", "license_ok", "frame_indexes",
-                            "sequence_fit.py", "to_onnx.py", "native4d", "/submissions/{item_id}/publish", '"published": False', '"frames"', "int(frames) < 12"))),
+                            "sequence_fit.py", "to_onnx.py", "native4d", "/submissions/{item_id}/publish", '"published": False', '"frames"', "int(frames) < 12", "fps: float"))),
     ("S2 目录：用户提交进入 asset-catalog（仅 published + 初始姿态 + 自动取景）",
      "_submissions()" in CAT and "_submissions() + _meshes" in CAT and 'it.get("published")' in CAT
      and 'q["rot"]' in CAT and '"fit": "1"' in CAT and 'q["bbox"]' in CAT),
