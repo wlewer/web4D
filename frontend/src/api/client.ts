@@ -54,4 +54,11 @@ export const api = {
       rig
     ),
   listEngines: () => http.get<Page<Engine>>(buildApiUrl("/engines")),
+  submit4D: (form: FormData, onUploadProgress?: (e: { loaded: number; total?: number }) => void) =>
+    http.post(buildApiUrl("/submissions"), form, {
+      timeout: 0,
+      onUploadProgress: (e) => onUploadProgress?.({ loaded: e.loaded, total: e.total }),
+    }),
+  getSubmission: (id: string) => http.get(buildApiUrl(`/submissions/${id}`)),
+  listSubmissions: () => http.get(buildApiUrl("/submissions")),
 };

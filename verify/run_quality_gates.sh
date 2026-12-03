@@ -21,6 +21,9 @@ $PY verify/check_sequence_assets.py || fail=1
 step "layout: 根目录/命名/产物边界"
 $PY verify/check_repo_layout.py || fail=1
 
+step "submissions: 4D 提交契约/接线"
+$PY verify/check_submission_contract.py || fail=1
+
 step "subtitles: 双语字幕 schema/接线"
 $PY verify/check_subtitles.py || fail=1
 

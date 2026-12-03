@@ -3,6 +3,7 @@ import AppLayout from "@/layout/AppLayout";
 import Wall from "@/pages/Wall";
 import Player from "@/pages/Player";
 import Real4DGS from "@/pages/Real4DGS";
+import Submit4D from "@/pages/Submit4D";
 import Lab from "@/pages/Lab";
 import TechRegistry from "@/pages/TechRegistry";
 import DocEngine from "@/pages/DocEngine";
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="/wall" element={<Wall />} />
         <Route path="/player" element={<Player />} />
         <Route path="/real4dgs" element={<Real4DGS />} />
+        <Route path="/submit" element={<Submit4D />} />
         <Route path="/lab" element={<Lab />} />
         {/* 技术台账：18 个研究模块 + 版本修复痕迹（资料组，非主线） */}
         <Route path="/registry" element={<TechRegistry />} />

@@ -20,17 +20,23 @@ import uuid
 from datetime import date
 from pathlib import Path
 
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.api.v1 import real4dgs as R
+from app.core.license import is_expired, load_license
 
 router = APIRouter(tags=["asset-catalog"])
 
 _PROJECT = Path(__file__).resolve().parents[4]
+_SEQ = _PROJECT / "models" / "4DGS" / "sequences"
 _VIS = _PROJECT / "models" / "4DGS" / "visionary"
 _GLB = _PROJECT / "models" / "3DGS" / "compliant"
 _GRACIA = _PROJECT / "runtime/gracia"
+# 作品墙悬浮 5 秒预览：构建期生成的 animated WebP，与海报同源可入库。
+_PREVIEWS = _PROJECT / "frontend" / "public" / "previews"
 # 作品墙展示开关的持久化位置：项目根 config/ 不被 .gitignore 忽略，clone 后可入库共享。
 _VISIBILITY = _PROJECT / "config" / "wall-visibility.json"
 _VIS_LOCK = threading.Lock()
@@ -78,6 +84,8 @@ def _four_dv(all_items: bool) -> list[dict]:
         meta = info.get("meta") or {}
         sh = meta.get("sh") or None
         n = meta.get("N")
+        lic, lic_errors = load_license(_SEQ / str(info["slug"]) / "license.json", expected_slug=str(info["slug"]))
+        publishable = bool(lic and lic.get("publishable") and not is_expired(lic))
         out.append({
             "id": f"dv-{info['slug']}",
             "group": "4DV 官方采集",
@@ -98,7 +106,11 @@ def _four_dv(all_items: bool) -> list[dict]:
             "fix": None,
             "audio": info.get("audio") or "",
             "source": info.get("source_ply") or "",
-            "license": "4DV 官方公开 demo · 仅本机技术研究",
+            "license": (lic or {}).get("license") or "4DV 官方公开 demo · 仅本机技术研究",
+            "publishable": publishable,
+            "license_expires": (lic or {}).get("expiry") or "",
+            "allowed_domains": (lic or {}).get("allowed_domains") or [],
+            "license_error": (lic_errors[0] if lic_errors else None),
             "available": ok,
         })
     return out
@@ -237,6 +249,52 @@ def _store_mint(all_items: bool) -> list[dict]:
     return out
 
 
+
+_SUBMISSIONS = _PROJECT / "runtime" / "submissions" / "index.json"
+
+
+def _submissions() -> list[dict]:
+    """用户提交的 4DGS：index.json 由 /api/v1/submissions 构建成功后写入。"""
+    if not _SUBMISSIONS.is_file():
+        return []
+    try:
+        data = json.loads(_SUBMISSIONS.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    out = []
+    for it in data.get("items", []):
+        asset = _PROJECT / "models" / str(it.get("asset_rel") or "")
+        motion = _PROJECT / "models" / str(it.get("motion_rel") or "")
+        poster = _PROJECT / "models" / str(it.get("poster_rel") or "")
+        if not asset.is_file() or not motion.is_file():
+            continue
+        q = {
+            "asset": f"/engine/models/{it['asset_rel']}",
+            "motion": f"/engine/models/{it['motion_rel']}",
+            "duration": it.get("duration") or 4,
+            "name": it.get("title") or it.get("id"),
+            "orbit": "0",
+        }
+        out.append({
+            "id": it["id"],
+            "group": "用户提交 · 4DGS",
+            "kind": "4dgs",
+            "renderer": "engine",
+            "title": it.get("title") or it["id"],
+            "poster": f"/engine/models/{it['poster_rel']}" if poster.is_file() else "",
+            "url": "/engine/?" + urlencode(q),
+            "duration": it.get("duration") or 0,
+            "point_count": it.get("points"),
+            "points": f"{int(it.get('points') or 0):,} 点 · 用户提交",
+            "sh": {"deg": it.get("sh_deg") or 0, "coeffs": 3 * (int(it.get("sh_deg") or 0) + 1) ** 2},
+            "segments": 1, "fix": None, "audio": "", "has_audio": False,
+            "available": True, "publishable": True,
+            "source": it.get("description") or "本机提交 · PLY 逐帧拟合",
+            "license": "用户声明已授权 · 仅本机展示",
+        })
+    return out
+
+
 def _meshes(all_items: bool) -> list[dict]:
     f = _GLB / "MANIFEST.json"
     if not f.exists():
@@ -274,15 +332,20 @@ def _meshes(all_items: bool) -> list[dict]:
 
 
 @router.get("/asset-catalog")
-def asset_catalog(renderer: str = "", all: int = 0) -> dict:
+def asset_catalog(renderer: str = "", all: int = 0, publishable: int = 0) -> dict:
     items = (_four_dv(bool(all)) + _visionary(bool(all)) + _gracia(bool(all))
-             + _store_mint(bool(all)) + _meshes(bool(all)))
+             + _store_mint(bool(all)) + _submissions() + _meshes(bool(all)))
     # 作品墙展示开关：默认全开；隐藏 id 只影响 wall_enabled，不删条目（资产库仍需列出全部）。
     disabled = _load_disabled()
     for x in items:
         x["wall_enabled"] = x["id"] not in disabled
+        # 悬浮预览缺省为 null：没生成的资产退回静态海报，不让卡片空白。
+        preview = _PREVIEWS / f"{x['id']}.webp"
+        x["preview"] = f"/previews/{x['id']}.webp" if preview.exists() else None
     if renderer in ("engine", "three", "iframe"):
         items = [x for x in items if x["renderer"] == renderer]
+    if publishable:
+        items = [x for x in items if x.get("publishable")]
     counts = {
         "total": len(items),
         "engine": sum(1 for x in items if x["renderer"] == "engine"),
@@ -292,6 +355,7 @@ def asset_catalog(renderer: str = "", all: int = 0) -> dict:
         "4dgs": sum(1 for x in items if x["kind"] == "4dgs"),
         "avatar": sum(1 for x in items if x["kind"] == "avatar"),
         "mesh": sum(1 for x in items if x["kind"].startswith("mesh")),
+        "publishable": sum(1 for x in items if x.get("publishable")),
     }
     return {"items": items, "counts": counts, "generated_by": "web4d-asset-catalog"}
 

@@ -73,8 +73,8 @@ const R = (id, name, ok, detail) => {
       externalLab: links.some((a) => (a.getAttribute('href') || '').includes('/engine/assets-lab.html')),
     };
   });
-  R('H3', '菜单 7 条扁平（无分组标题），已删页面文案不残留、实验室不再外链',
-    JSON.stringify(h3.labels) === JSON.stringify(['4DGS 作品墙', '4D 播放器', '真实 4DGS 资产库', '资产实验室', '引擎与标准', '格式与调用', '技术台账'])
+  R('H3', '菜单 8 条扁平（无分组标题），已删页面文案不残留、实验室不再外链',
+    JSON.stringify(h3.labels) === JSON.stringify(['4DGS 作品墙', '4D 播放器', '真实 4DGS 资产库', '4D 资产提交', '资产实验室', '引擎与标准', '格式与调用', '技术台账'])
       && h3.groupLabels === 0 && h3.removed.length === 0 && !h3.externalLab,
     JSON.stringify(h3));
 
@@ -96,14 +96,15 @@ const R = (id, name, ok, detail) => {
     iframe: [...document.querySelectorAll('iframe')].map((f) => f.getAttribute('src'))[0] || '',
   }));
   R('H4', '/lab 同源内嵌保留侧栏；页签栏整体隐藏，不重复页标题',
-    h4.nav === 7 && h4.outerTitles === 0 && h4.iframe.includes('assets-lab.html?embed=1')
+    h4.nav === 8 && h4.outerTitles === 0 && h4.iframe.includes('assets-lab.html?embed=1')
       && !!h4frame && h4frame.tabWall === false && h4frame.tabsBar === 'none' && h4frame.back === false,
     JSON.stringify({ ...h4, h4frame }));
 
   // H5 旧路由重定向 + 无脚本异常
   const redirects = {};
   let registry = { path: '', hasStandard: false, buttons: 0 };
-  for (const p of ['/studio', '/pipeline', '/registry', '/services', '/player', '/real4dgs']) {
+  let submitPage = { path: '', h1: '', hasDrop: false };
+  for (const p of ['/studio', '/pipeline', '/registry', '/services', '/player', '/real4dgs', '/submit']) {
     await page.goto(`${BASE}${p}`, { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(p === '/registry' ? 1600 : 700);
     redirects[p] = await page.evaluate(() => location.pathname);
@@ -112,6 +113,13 @@ const R = (id, name, ok, detail) => {
         path: location.pathname,
         hasStandard: (document.body.textContent || '').includes('引擎选型'),
         buttons: document.querySelectorAll('button').length,
+      }));
+    }
+    if (p === '/submit') {
+      submitPage = await page.evaluate(() => ({
+        path: location.pathname,
+        h1: document.querySelector('h1')?.textContent || '',
+        hasDrop: (document.body.textContent || '').includes('选择文件夹'),
       }));
     }
   }
@@ -129,11 +137,12 @@ const R = (id, name, ok, detail) => {
     && docs['/docs/engine'].h1.includes('引擎与标准') && docs['/docs/engine'].len > 800
     && docs['/docs/format'].path === '/docs/format'
     && docs['/docs/format'].h1.includes('格式与调用') && docs['/docs/format'].len > 800;
-  R('H5', '旧路由重定向 /wall；技术台账与资料两页可读；播放器/资产库无未捕获异常',
+  R('H5', '旧路由重定向 /wall；技术台账/资料/4D 提交页可读；播放器/资产库无未捕获异常',
     redirects['/studio'] === '/wall' && redirects['/pipeline'] === '/wall'
       && redirects['/services'] === '/wall' && redirects['/registry'] === '/registry'
       && registry.hasStandard && registry.buttons >= 10 && docsOk
       && redirects['/player'] === '/player' && redirects['/real4dgs'] === '/real4dgs'
+      && redirects['/submit'] === '/submit' && submitPage.h1.includes('4D 资产提交') && submitPage.hasDrop
       && pageErrors.length === 0,
     `redirects=${JSON.stringify(redirects)} registry=${JSON.stringify(registry)} docs=${JSON.stringify(docs)} errs=${JSON.stringify(pageErrors.slice(0, 3))}`);
 

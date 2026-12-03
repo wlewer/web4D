@@ -171,7 +171,15 @@ def main() -> int:
             mf = ROOT / "runtime/gracia" / "mint-assets.json"
             if mf.exists():
                 mint_n = len(json.loads(mf.read_text(encoding="utf-8")))
-            expect = onnx_count + vis_count + gracia_n + mint_n + 15
+            sub_n = 0
+            sub_idx = ROOT / "runtime/submissions/index.json"
+            if sub_idx.exists():
+                try:
+                    sub_n = sum(1 for x in json.loads(sub_idx.read_text(encoding="utf-8")).get("items", [])
+                                if (ROOT / "models" / str(x.get("asset_rel") or "")).is_file())
+                except Exception:
+                    sub_n = 0
+            expect = onnx_count + vis_count + gracia_n + mint_n + sub_n + 15
             if cnt.get("total") != expect:
                 fails.append(f"[catalog] total={cnt.get('total')} != 本地发现 {expect}")
             if cnt.get("iframe") != gracia_n + mint_n:

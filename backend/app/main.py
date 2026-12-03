@@ -18,6 +18,7 @@ from app.api.v1 import (
     settings,
     sources,
     studio,
+    submissions,
 )
 from app.core.config import settings as cfg
 from app.api.v1.engines import seed_engines
@@ -75,6 +76,7 @@ for r in (
     modules.router,
     module_changelog.router,
     real4dgs.router,
+    submissions.router,
     asset_catalog.router,
 ):
     app.include_router(r, prefix="/api/v1")

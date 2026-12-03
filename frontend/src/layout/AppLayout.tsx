@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   NotebookText,
   Projector,
+  UploadCloud,
 } from "lucide-react";
 
 // 侧栏只保留 4DGS 主线：看（作品墙）→ 播（播放器）→ 资产（真实 4DGS 库/实验室）。
@@ -21,6 +22,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/wall", label: "4DGS 作品墙", icon: LayoutGrid },
   { to: "/player", label: "4D 播放器", icon: Projector },
   { to: "/real4dgs", label: "真实 4DGS 资产库", icon: Database, groupEnd: true },
+  { to: "/submit", label: "4D 资产提交", icon: UploadCloud },
   { to: "/lab", label: "资产实验室", icon: Layers, groupEnd: true },
   // 资料：技术结论页（原实验室 ②③ 迁出，避免页签重复）
   { to: "/docs/engine", label: "引擎与标准", icon: Cpu },

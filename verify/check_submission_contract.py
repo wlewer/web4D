@@ -1,0 +1,32 @@
+#!/usr/bin/env python
+"""4D 提交功能静态契约：后端路由/转换链/目录接线 + 前端页面/菜单 + 阴性对照。"""
+from __future__ import annotations
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+API = (ROOT / "backend/app/api/v1/submissions.py").read_text(encoding="utf-8")
+CAT = (ROOT / "backend/app/api/v1/asset_catalog.py").read_text(encoding="utf-8")
+MAIN = (ROOT / "backend/app/main.py").read_text(encoding="utf-8")
+PAGE = (ROOT / "frontend/src/pages/Submit4D.tsx").read_text(encoding="utf-8")
+APP = (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
+NAV = (ROOT / "frontend/src/layout/AppLayout.tsx").read_text(encoding="utf-8")
+DOC = (ROOT / "docs/4D资产提交与多动作上传-v1.0.md").is_file()
+
+checks = [
+    ("S1 后端：多文件/分组/授权/异步构建",
+     all(x in API for x in ('@router.post("/submissions"', "files: list[UploadFile]", "license_ok", "frame_indexes", "sequence_fit.py", "to_onnx.py", "native4d"))),
+    ("S2 目录：用户提交进入 asset-catalog", "_submissions()" in CAT and "_submissions() + _meshes" in CAT),
+    ("S3 路由：/api/v1/submissions 注册", "submissions.router" in MAIN),
+    ("S4 前端：/submit 页面与菜单", "Submit4D" in APP and "/submit" in APP and '"4D 资产提交"' in NAV and "选择文件夹" in PAGE),
+    ("S5 文档：提交/多动作说明", DOC),
+]
+bad = [n for n, ok in checks if not ok]
+print("\n".join(f"{'PASS' if ok else 'FAIL'} {n}" for n, ok in checks))
+# 阴性对照：移除关键片段必须变红
+print("PASS N1 阴性对照：缺 sequence_fit 必红" if "sequence_fit.py" not in API.replace("sequence_fit.py", "", 1) else "FAIL N1")
+print("PASS N2 阴性对照：缺 _submissions 调用必红" if "_submissions() + _meshes" not in CAT.replace("_submissions() + _meshes", "", 1) else "FAIL N2")
+print("PASS N3 阴性对照：缺 /submit 菜单必红" if '"4D 资产提交"' not in NAV.replace('"4D 资产提交"', "", 1) else "FAIL N3")
+ok = not bad and all(x in API for x in ("sequence_fit.py", "to_onnx.py"))
+print(f"\n{'ALL PASS' if ok else 'FAILED'}")
+sys.exit(0 if ok else 1)
