@@ -65,7 +65,7 @@ BrainStem-delivery/
 ## 3. 每帧必须满足
 
 - 标准 3DGS PLY：`x/y/z`、`opacity`、`scale_0..2`、`rot_0..3`、`f_dc_0..2`；
-- SH 列数 3/12/27/48，单帧合法；**不要求跨帧同 N、同点序**；
+- SH 列数 3/12/27/48，单帧合法；**不要求跨帧同 N、同点序**；不同帧可不同阶，但颜色/曝光策略要一致，切换出现颜色跳变时应统一阶数或重训；
 - 每帧可独立渲染，不依赖前帧 GPU 点；
 - 无 NaN/Inf；
 - 二进制 little endian 优先；
@@ -136,6 +136,16 @@ BrainStem-delivery/
 ```
 
 关键：**没有 `fixed_identity` 要求，也不要求 points 全部相同。**
+
+## 6.1 交付前自检
+
+```bash
+python tools/4dgs/check_static_sequence.py <动作文件夹>
+```
+
+检查命名、帧数、标准字段、SH 列数、单帧/总量、`delivery.json` 的 schema/mode/frames/frame_files/frame_times/points/sh_degree；不检查点序、相机/世界坐标一致性、NaN/Inf。
+
+不要使用 `check_supplier_delivery.py`（旧 canonical）检查本模式。
 
 ## 7. 验收：逐帧 + 时序两层
 

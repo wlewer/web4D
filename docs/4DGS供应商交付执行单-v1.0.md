@@ -1,54 +1,45 @@
-# 4DGS 供应商交付执行单 v1.0
+# 4DGS 供应商交付执行单 v1.0（2026-12-04 逐帧 Mode C 修订）
 
-> 逐帧静态 3DGS 4D 序列（非 canonical、点数可不同）见 [逐帧静态3DGS_4D序列方案与交付规范-v1.0.md](./逐帧静态3DGS_4D序列方案与交付规范-v1.0.md)；该模式的上传/播放器尚未接入。
+> 2026-12-04
+> **本单当前供应商唯一目标：逐帧静态 3DGS 4D 序列（Mode C）。**
+> 不是 canonical 4DGS，不需要 fixed identity、同点数、点序、sequence_fit 或 ONNX/motion。
+> 当前上传器/播放器的 sequence 模式尚未接入；先训练并自检，等 web4D 接通后再上传。
+> 完整方案见 [逐帧静态3DGS_4D序列方案与交付规范-v1.0.md](./逐帧静态3DGS_4D序列方案与交付规范-v1.0.md)。
 
-> 2026-12-04 ｜ 这张单是执行摘要；完整条款见 [4DGS录制抽帧训练与交付规范-v1.0.md](./4DGS录制抽帧训练与交付规范-v1.0.md)。
-> 目标：供应商按本单交付，当前 `/submit` 一次通过格式/点数/命名/体积检查；点序/坐标仍需供应商保证。
-
-## 0. 先确认：你们交的是哪一种？
-
-### 模式 B：标准逐帧 3DGS PLY（当前唯一可上传）
-
-适用于：
+## 0. 只做这一条路线
 
 ```text
-训练框架导出同一 canonical 4D 模型的时间采样
-→ 每个动作一个文件夹
-→ time_00000.ply ... time_000NN.ply
+一个动作
+= 同一机位 / 同一世界坐标 / 同一尺度下
+  N 个完整静态 3DGS
+播放器按时间轴逐帧切换
+形成 4D 观感
 ```
 
-当前上传页 `/submit` 只支持这一种。
+供应商只负责训练/导出逐帧静态 3DGS；上传、清单、播放器切换、验收、上墙由 web4D 处理。
 
-### 模式 A：原生 4D 分段包（类似 cat）
+**不要做：** canonical 4D 模型、`sequence_fit`、ONNX/motion、fixed identity、强制同点数/同点序。旧 Mode B 不是本供应商目标。
 
-```text
-<action>/00.c.ply ... + settings.json + timeOption/manifest + poster
-```
+## 1. 第一批样片
 
-- 这是 4DV 私有原生 4D 分段，不是逐帧 PLY；
-- 当前 `/submit` 不接收，需要单独的 4DV 源导入器；
-- 如要交模式 A，先和 web4D 确认导入器已接通，否则不要交。
-
-**不要把模式 A 的 `.c.ply`、cat 的 10 段包、或 OpenSplat 4 个静态切片塞进当前 `/submit`。**
-
-## 1. 模式 B 第一批样片（建议先交这个）
+先交 **1 个动作**：
 
 | 项目 | 要求 |
 |---|---|
-| 动作数 | 先交 **1 个动作** |
-| 实际动作时长 | 1s 或 2s（不要用重复尾帧拉长） |
-| 采集/训练 | 24 机位，1920×1080；24fps |
-| 交付帧数 | 1s@24=**25 帧**；2s@24=**49 帧** |
-| 点数 | 100k–160k |
-| SH | 3 阶（48 列） |
+| 实际动作时长 | 1s 或 2s（按实际内容，不要复制尾帧） |
+| 帧率 | 12fps 起做样片；24fps 可做高流畅档 |
+| 帧数 | 1s@12=**13 帧**；2s@12=**25 帧**；1s@24=25；2s@24=49 |
+| 机位 | 24 机位，1920×1080；同机位/同参数不变 |
+| 点数 | 每帧 100k–160k；**不要求各帧相同** |
+| SH | 每帧 3 阶（48 列）为佳；不同帧可不同阶，但颜色/曝光策略一致 |
 | 文件 | `time_00000.ply …`，从 0 连续 |
-| 体积 | 单动作约 1.0–2.0GB（49 帧×约 40MB） |
+| 体积 | 单动作 ≤4GB；160k 点约 40MB/帧 |
 | 元数据 | `delivery.json` |
 | 海报 | 单独一张 1920×1080/16:9 |
 
-首批不要交 8s、不要交 193 个 PLY。
+4 帧只能做切换链路验证，不是平滑 4D；正式样片建议至少 12–25 帧。
 
-## 2. 文件目录（模式 B）
+## 2. 目录
 
 ```text
 BrainStem-delivery/
@@ -56,122 +47,139 @@ BrainStem-delivery/
     time_00000.ply
     time_00001.ply
     ...
-    time_00048.ply          # 2s@24；1s@24 到 00024
+    time_00012.ply
     delivery.json
-  poster_BrainStem_S06.jpg  # 上传时在页面单独选
+  poster_BrainStem_S06.jpg
 ```
 
 - 一个一级子文件夹 = 一个动作；
-- `delivery.json`、README、posters 不会随 PLY 文件夹进入上传；海报在页面右侧单独选择；
+- 每帧一个完整静态 3DGS；
+- `delivery.json`、README、posters 不会随 PLY 文件夹进入上传；海报在页面单独选择；
 - 可以直接选作品根目录，页面按一级子文件夹拆分动作。
 
-## 3. 每个 PLY 必须满足
+## 3. 每帧格式
 
 - 标准 3DGS PLY：`x/y/z`、`opacity`、`scale_0..2`、`rot_0..3`、`f_dc_0..2`；
-- SH 列数 3/12/27/48，所有帧一致；
-- 所有帧 `element vertex N` 一致；
-- 所有帧点序对应（同一 canonical 点身份，训练方负责）；
-- 全动作同一世界坐标/尺度/朝向；禁止逐帧重新居中；
+- SH 列数 3/12/27/48，单帧合法；
+- 每帧可独立渲染；
 - 无 NaN/Inf；
-- 二进制 little endian 优先。
+- 二进制 little endian 优先；
+- **允许每帧点数不同、点序不同**；
+- 单帧 ≤1GB，PLY 总量 ≤4GB。
 
-## 4. delivery.json 必填
+## 4. 所有帧必须一致
+
+1. 同一相机机位/同一套相机参数，不能变焦/换机位；
+2. 同一世界坐标、单位、尺度；不能逐帧重新居中/缩放；
+3. 同一朝向，不能逐帧翻转；
+4. 同一背景策略：不能一帧有房间、一帧只有人物；
+5. 同一 mask 策略；
+6. 同一颜色/曝光策略，避免相邻帧亮度跳变；
+7. 每帧有明确时间戳。
+
+## 5. delivery.json（Mode C）
 
 ```json
 {
+  "schema": "web4d-static-3dgs-sequence/v1",
   "work": "BrainStem S06",
   "action": "walk",
-  "fps": 24,
-  "capture_fps": 24,
-  "frames": 49,
-  "duration": 2.0,
-  "points": 150000,
-  "sh_degree": 3,
+  "mode": "static-3dgs-sequence",
+  "fps": 12,
+  "capture_fps": 12,
+  "duration": 1.0,
+  "frames": 13,
+  "frame_files": ["time_00000.ply", "..."],
+  "frame_times": [0.0, 0.0833, "..."],
   "coordinate_system": "Y-up, meters",
-  "training": "4D/Deformable 3DGS",
-  "fixed_identity": true,
-  "export_script_version": "2026-12-04",
-  "trainer": "供应商名称"
+  "camera": "fixed virtual rig / camera id",
+  "background": "consistent",
+  "mask_policy": "consistent",
+  "points": [159949, 151296, "..."],
+  "sh_degree": [3, 3, "..."],
+  "per_frame_metrics": {
+    "psnr": [27.1, "..."],
+    "ssim": [0.97, "..."],
+    "coverage": [0.98, "..."],
+    "border_pct": [0.01, "..."]
+  },
+  "training": "OpenSplat static per frame",
+  "trainer": "供应商名称",
+  "license": "供应商自有/已授权"
 }
 ```
 
-规则：
+不要写 `fixed_identity: true`；本路线不要求。
 
-- `fps` 是**交付 PLY 的有效采样率**；
-- 8s 只交 96 帧时：`fps=11.875`、`capture_fps=24`、`duration=8`；
-- `duration=(帧数−1)/fps`；
-- `points` 必须等于 PLY 的 N；
-- `fixed_identity` 必须为 true。
+## 6. 验收：逐帧 + 时序
 
-## 5. 8s 动作怎么交
+### 逐帧
 
-| 目标 | 训练采样 | 当前 `/submit` 交付 |
-|---|---:|---:|
-| 8s 全帧 | 193 帧（24fps） | **不交 193** |
-| 8s 高细节 | 193 帧 | 96 帧，`fps=11.875` |
-| 8s 常规 | 193 帧 | 48 帧，`fps=5.875`，仅慢动作 |
-| 8s 全量 193 | 193 帧 | 走本地批量/流式导入或另行扩容 |
+每帧单独检查，不达标只重训该帧：
 
-160k 点时：96 帧≈3.81GB，193 帧≈7.66GB；当前上传上限 4GB。
+- 可独立渲染；
+- PSNR/SSIM；
+- 前景覆盖率；
+- 触边/出画比例；
+- 点数/内存/文件大小；
+- 无 NaN/Inf；
+- 与同机位参考图比较轮廓/主体。
 
-## 6. 禁止项
+具体阈值按供应商自己的基线/场景标定，不写死成全局值。
 
-- 4 个关键帧 PLY 冒充一个动作；
-- 每时刻独立 OpenSplat 3DGS 快照；
-- canonical PLY + 单独变形 MLP，未导出逐帧 PLY；
-- 4DV `.c.ply` 直接塞 `/submit`；
-- WebM/MP4/海报当模型源；
-- 1s 动画复制尾帧冒充 2s/8s；
-- 文件名带 hash/版本号，例如 `time_00000_v2.ply`。
+### 时序
 
-## 7. 交付前自检
+相邻帧比较：
+
+- 亮度差；
+- SSIM/感知相似度；
+- 点数突变；
+- 主体中心/bbox 跳变；
+- 是否闪烁、爆点、背景撕裂。
+
+单帧合格不等于序列合格；首批必须同时通过逐帧和时序检查。
+
+## 7. 交付前自检（Mode C）
 
 ```bash
-python tools/4dgs/check_supplier_delivery.py <动作文件夹>
+python tools/4dgs/check_static_sequence.py <动作文件夹>
 ```
 
 它会检查：
 
-- `time_00000.ply` 连续命名；
-- ≥12 帧；
-- N 一致；
-- 标准 3DGS 字段；
-- SH 列数一致；
-- 单文件 ≤1GB、总量 ≤4GB；
-- `delivery.json` 字段、points、frames、duration、fixed_identity。
+- `time_00000.ply` 连续、≥2 帧；
+- 标准 3DGS 字段、SH 列数；
+- 每帧 N 可与别人不同；
+- 单帧 ≤1GB、总量 ≤4GB；
+- `delivery.json` 的 schema/mode/frames/frame_files/frame_times/points/sh_degree。
 
-它**不能**证明点序、世界坐标一致性、NaN/Inf；这些由供应商声明并抽查。
+它不会检查相机/世界/背景一致性、NaN/Inf；这些由供应商声明并抽查。
 
-## 8. 当前供应商采集棚注意
+**不要使用 `check_supplier_delivery.py` 检查本模式**——那是旧 canonical 模式，会错误要求同 N/fixed identity。
 
-现状（供应商文档 + 实包）：
+## 8. 当前 web4D 接入状态
 
-- 480 帧硬上限；
-- 10fps 为主，**没有 24fps 档**；
-- 24 机位×20 时刻=480，只能覆盖约 2s@10fps；
-- 现有 BrainStem 是 4 个版本×4 个独立 OpenSplat 静态切片；
-- 不是 canonical 4D，不能作为模式 B 交付。
+- `/submit` 仍走旧 canonical `sequence_fit`；
+- 播放器仍读 ONNX + motion；
+- `static-3dgs-sequence` 上传/播放器**尚未接入**；
+- 供应商现在先训练、整理、跑自检；等 web4D 确认接通后再上传。
 
-因此 **P0 必须先做**：
+web4D 要补：
 
-1. 解除/分块 480 帧上限；
-2. 增加 24fps；
-3. 时间轴按实际动作；
-4. 补前景 mask（质量项，不是上传字段）；
-5. 先做 25/49 帧单动作样片，再谈 8s。
+1. 上传模式 `static-3dgs-sequence`，跳过 `sequence_fit`；
+2. 帧清单/`delivery.json` 解析；
+3. 播放器按时间加载、预取、释放 `time_*.ply`；
+4. 资产目录/卡片标注“逐帧 4D 序列”；
+5. 逐帧 + 时序验收。
 
-## 9. 验收顺序
+## 9. 当前采集棚注意
 
-1. 供应商先交 1 个动作 25/49 帧；
-2. 跑 `check_supplier_delivery.py`；
-3. `/submit` 上传、构建、预览；
-4. 对照供应商自己的 4D 渲染 t=0/25/50/75/100% 截图；
-5. 通过后再批量交动作；
-6. 8s/193 帧不得直接走当前上传，先确认本地批量方案。
+- 480 帧硬上限：1s@12 ×24=312 帧可；2s@12=600 帧需解除/分块；
+- 10fps 为主；需要 12fps 或 24fps 档；
+- 现有 BrainStem 4 片只能做 4 帧样片，不是平滑 4D；
+- 4 片点数不同在新路线下允许，但要有时间戳/清单；
+- 4DV `.c.ply`/cat 原生分段不是本模式，需要另一条导入器。
 
-## 10. 证据索引
+## 10. 给供应商的一句话
 
-- 规范全文：`docs/4DGS录制抽帧训练与交付规范-v1.0.md`
-- 供应商现状/容量：`docs/供应商4DGS现状对照与交付修正-v1.0.md`
-- cat 原生分段参照：同上 §9–§11
-- 自检工具：`tools/4dgs/check_supplier_delivery.py`
+> 只训练/导出同一机位、同一世界坐标、同一尺度下的逐帧完整静态 3DGS；每帧点数可不同，不需要 canonical/fixed identity/sequence_fit。命名 `time_00000.ply…`，附 `delivery.json`，先交 1 个动作 13/25 帧样片，用 `check_static_sequence.py` 自检。上传/播放器由 web4D 接入，当前尚未完成，先不要按旧 canonical 规则交。
