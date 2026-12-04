@@ -59,8 +59,9 @@ BrainStem-delivery/
 - `time_00000.ply` 连续递增，帧号是文件名最后一组数字；
 - 不要把 hash、版本号、训练步数放在帧号后；
 - 所有帧放在动作文件夹根层；
-- `delivery.json` 由供应商提供，当前上传器还不读取，但验收必须；
-- 海报在页面单独选择，不随 PLY 文件夹上传。
+- 供应商只需要交 PLY；`delivery.json`/内部帧清单由 web4D 生成，不要求供应商写 schema；
+- 供应商可选 `README.txt` 写动作名/fps/时长/帧数/授权；
+- 海报可选，上传时由 web4D 或供应商单独提供。
 
 ## 3. 每帧必须满足
 
@@ -103,7 +104,9 @@ BrainStem-delivery/
 - 时长 = `(帧数−1)/fps`；允许每帧独立时间戳时以 `frame_times` 为准；
 - 8s@24 的 193 帧按约 40MB/帧会超过 4GB，当前上传不适合，需走本地批量/流式或提高额度。
 
-## 6. delivery.json
+## 6. 内部帧清单（web4D 生成；供应商不要求）
+
+供应商不需要提供这个 JSON；web4D 从 PLY 文件名、上传参数和可选 README 生成。
 
 ```json
 {
@@ -137,17 +140,19 @@ BrainStem-delivery/
 
 关键：**没有 `fixed_identity` 要求，也不要求 points 全部相同。**
 
-## 6.1 交付前自检
+## 6.1 web4D 内部自检（不要求供应商执行）
 
 ```bash
-python tools/4dgs/check_static_sequence.py <动作文件夹>
+python tools/4dgs/check_static_sequence.py <动作文件夹> --skip-json
 ```
 
-检查命名、帧数、标准字段、SH 列数、单帧/总量、`delivery.json` 的 schema/mode/frames/frame_files/frame_times/points/sh_degree；不检查点序、相机/世界坐标一致性、NaN/Inf。
+检查命名、帧数、标准字段、SH 列数、单帧/总量；JSON 只在 web4D 内部清单已生成时检查。点序、相机/世界坐标一致性、NaN/Inf 仍需抽查/渲染验收。
 
 不要使用 `check_supplier_delivery.py`（旧 canonical）检查本模式。
 
-## 7. 验收：逐帧 + 时序两层
+## 7. 验收：逐帧 + 时序两层（web4D 负责）
+
+供应商不需要播放器或截图对照；下面由 web4D 在接入后执行：
 
 ### 7.1 逐帧验收
 
@@ -165,7 +170,7 @@ python tools/4dgs/check_static_sequence.py <动作文件夹>
 
 ### 7.2 时序验收
 
-相邻帧比较：
+相邻帧比较（web4D 播放器/离线验证）：
 
 - 相邻帧亮度差；
 - 相邻帧 SSIM/感知相似度；
@@ -235,16 +240,6 @@ S06 四片：
 
 第一批建议：选一个版本，补 12–25 帧，按 `time_*.ply` 交付，先验证逐帧和时序。
 
-## 11. 与 cat 案例的关系
+## 11. 一句话给供应商
 
-`cat/200w+sh2_v2` 是 **4DV 原生 4D 分段包**，不是逐帧静态 3DGS：
-
-- 每个 `.c.ply` 是 5s 原生 4D 段；
-- 由 `settings + timeOption` 串成 50s；
-- 当前 `/submit` 不接收。
-
-cat 只能作为效果参照；逐帧静态 3DGS 路线不是把 cat 的 `.c.ply` 直接塞进上传页，而是另一条独立交付模式。
-
-## 12. 一句话给供应商
-
-> 不需要 canonical 4D，也不需要所有帧点数一致。请按同一机位、同一世界坐标、同一尺度，交付该动作每个播放时刻的完整静态 3DGS PLY：`time_00000.ply…`，附 `delivery.json` 说明 fps、时长、帧数、相机、背景、mask；每帧单独验收，再做相邻帧时序验收。当前上传器还在 canonical 模式，逐帧序列加载器需要先接入；接好后按本方案验收。
+> 不需要 canonical 4D，也不需要所有帧点数一致。请按同一机位、同一世界坐标、同一尺度，交付该动作每个播放时刻的完整静态 3DGS PLY：`time_00000.ply…`。供应商不需要写播放器、`delivery.json`、ONNX/motion；这些由 web4D 处理。当前上传器/播放器尚未接入逐帧序列模式，供应商先训练、整理、导出，等 web4D 接通后再上传。

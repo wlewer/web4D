@@ -46,6 +46,8 @@ def header(path: Path) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("folder", type=Path)
+    ap.add_argument("--skip-json", action="store_true",
+                    help="不要求 delivery.json；我们自己的内部预检可用")
     a = ap.parse_args()
     root = a.folder
     fails: list[str] = []
@@ -89,7 +91,9 @@ def main() -> int:
         shs.append(h["sh_rest"])
 
     delivery = root / "delivery.json"
-    if not delivery.is_file():
+    if a.skip_json:
+        warns.append("未要求 delivery.json（内部预检模式；上传时由 web4D 生成清单）")
+    elif not delivery.is_file():
         fails.append("缺少 delivery.json")
     else:
         try:
