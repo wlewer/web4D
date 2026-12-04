@@ -4,7 +4,7 @@
 用法：
   python tools/4dgs/check_static_sequence.py <动作文件夹>
 
-检查：time_00000.ply 连续、>=2 帧、每帧标准 3DGS 字段、SH 列数合法、
+检查：time_00000.ply / 00000.ply 连续、>=2 帧、每帧标准 3DGS 字段、SH 列数合法、
 单帧/总量限制、delivery.json（mode=static-3dgs-sequence、frames、frame_times、
 points/sh_degree 数组与 PLY 一致）。不要求各帧 N 相同，也不要求点序/fixed_identity。
 """
@@ -57,8 +57,8 @@ def main() -> int:
         fails.append(f"帧数 {len(files)} < 2")
     names = [p.name for p in files]
     for name in names:
-        if not re.fullmatch(r"time_\d{5}\.ply", name):
-            fails.append(f"命名不合规: {name}（要求 time_00000.ply）")
+        if not re.fullmatch(r"(?:time_)?\d{5}\.ply", name):
+            fails.append(f"命名不合规: {name}（要求 time_00000.ply 或 00000.ply）")
             break
     nums = [int(re.search(r"(\d+)", p.stem).group(1)) for p in files if re.search(r"(\d+)", p.stem)]
     if nums and nums[0] != 0:
