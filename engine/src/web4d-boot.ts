@@ -1199,6 +1199,109 @@ function fitCamera(): boolean {
   return true;
 }
 
+function rayBox(origin: number[], dir: number[], lo: number[], hi: number[]): number | null {
+  let tmin = -Infinity;
+  let tmax = Infinity;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(dir[i]) < 1e-9) {
+      if (origin[i] < lo[i] || origin[i] > hi[i]) return null;
+      continue;
+    }
+    let t1 = (lo[i] - origin[i]) / dir[i];
+    let t2 = (hi[i] - origin[i]) / dir[i];
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    tmin = Math.max(tmin, t1);
+    tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return null;
+  }
+  if (tmax < 0) return null;
+  return tmin >= 0 ? tmin : tmax;
+}
+
+/** 双击重定心：射线打到当前模型的 world AABB，保持相机位置，只移动 orbit target。 */
+function onCanvasDoubleClick(e: MouseEvent): void {
+  const canvas = document.getElementById('canvas');
+  if (!canvas || e.target !== canvas || !app) return;
+  const cm = app.getCameraManager?.();
+  const cam = cm?.getCamera?.();
+  if (!cm || !cam) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  const ndcY = 1 - ((e.clientY - rect.top) / rect.height) * 2;
+  const fov = Number(cm.getFrustumInfo?.()?.fov) || (50 * Math.PI) / 180;
+  const aspect = rect.width / rect.height;
+  const tanY = Math.tan(fov / 2);
+  const tanX = tanY * aspect;
+
+  const origin = [cam.positionV[0], cam.positionV[1], cam.positionV[2]];
+  const orbitCenter = cm.getOrbitCenter?.() || [0, 0, 0];
+  let forward: [number, number, number] = [
+    orbitCenter[0] - origin[0], orbitCenter[1] - origin[1], orbitCenter[2] - origin[2],
+  ];
+  let flen = Math.hypot(forward[0], forward[1], forward[2]);
+  if (flen < 1e-6) forward = [0, 0, -1]; else forward = [forward[0] / flen, forward[1] / flen, forward[2] / flen];
+  let right: [number, number, number] = [
+    forward[1] * 0 - forward[2] * 1,
+    forward[2] * 0 - forward[0] * 0,
+    forward[0] * 1 - forward[1] * 0,
+  ];
+  let rlen = Math.hypot(right[0], right[1], right[2]);
+  if (rlen < 1e-6) right = [1, 0, 0]; else right = [right[0] / rlen, right[1] / rlen, right[2] / rlen];
+  const up: [number, number, number] = [
+    right[1] * forward[2] - right[2] * forward[1],
+    right[2] * forward[0] - right[0] * forward[2],
+    right[0] * forward[1] - right[1] * forward[0],
+  ];
+  let dir: [number, number, number] = [
+    forward[0] + right[0] * ndcX * tanX + up[0] * ndcY * tanY,
+    forward[1] + right[1] * ndcX * tanX + up[1] * ndcY * tanY,
+    forward[2] + right[2] * ndcX * tanX + up[2] * ndcY * tanY,
+  ];
+  const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+  dir = [dir[0] / len, dir[1] / len, dir[2] / len];
+
+  const pcs = allPointClouds();
+  const candidates = native4dPC && pcs.includes(native4dPC) ? [native4dPC] : pcs;
+  let bestT = Infinity;
+  let bestPoint: [number, number, number] | null = null;
+  for (const pc of candidates) {
+    let lo = [Infinity, Infinity, Infinity];
+    let hi = [-Infinity, -Infinity, -Infinity];
+    // bbox 是源模型坐标；屏幕里还叠加了 POSE_MAT（rot/pos/scale）。
+    for (let i = 0; i < 8; i++) {
+      const p = fitPoint(POSE_MAT, [
+        i & 1 ? pc.bbox.max[0] : pc.bbox.min[0],
+        i & 2 ? pc.bbox.max[1] : pc.bbox.min[1],
+        i & 4 ? pc.bbox.max[2] : pc.bbox.min[2],
+      ]);
+      lo = [Math.min(lo[0], p[0]), Math.min(lo[1], p[1]), Math.min(lo[2], p[2])];
+      hi = [Math.max(hi[0], p[0]), Math.max(hi[1], p[1]), Math.max(hi[2], p[2])];
+    }
+    const t = rayBox(origin, dir, lo, hi);
+    if (t !== null && t < bestT) {
+      bestT = t;
+      bestPoint = [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t];
+    }
+  }
+  if (!bestPoint) return;
+
+  const ctl: any = cm.getController?.();
+  if (ctl?.center) {
+    ctl.center[0] = bestPoint[0]; ctl.center[1] = bestPoint[1]; ctl.center[2] = bestPoint[2];
+    if (ctl.shift) { ctl.shift[0] = 0; ctl.shift[1] = 0; }
+    if (ctl.rotation) { ctl.rotation[0] = 0; ctl.rotation[1] = 0; ctl.rotation[2] = 0; }
+    if ('scroll' in ctl) ctl.scroll = 0;
+  }
+  userTookControl = true;
+  orbitHeld = true;
+  orbitPausedUntil = Number.POSITIVE_INFINITY;
+  orbitYawInited = false;
+  e.preventDefault();
+  setStatus(`镜头已对准：${bestPoint.map((v) => v.toFixed(2)).join(', ')}`);
+  console.log('[web4D] double-click recenter', bestPoint);
+}
+
 /** 提交资产走 fit，其余资产保持原厂机位；fit 失败时回落到默认机位。 */
 function applyOrFitCamera() {
   if (FIT_CAM && fitCamera()) return;
@@ -1770,7 +1873,7 @@ async function boot() {
     setStatus(
       native4dError
         ? `就绪（静态基准）· 原生 4D 未挂载：${native4dError}`
-        : `就绪 · ${viewerPointCount} 个高斯基元 · 拖时间轴 / 左键拖拽视角`,
+        : `就绪 · ${viewerPointCount} 个高斯基元 · 拖时间轴 / 左键拖拽视角 / 双击对准`,
       !!native4dError
     );
     applyTime(0);
@@ -1781,6 +1884,17 @@ async function boot() {
     dumpTransforms();
     (window as any).__web4dDumpTransforms = dumpTransforms;
     (window as any).__web4dSetPreset = setRotPreset;
+    window.addEventListener('dblclick', onCanvasDoubleClick, { passive: false });
+    (window as any).__web4dCameraState = () => {
+      const cm = app?.getCameraManager?.();
+      const cam = cm?.getCamera?.();
+      const ctl: any = cm?.getController?.();
+      return cam ? {
+        position: Array.from(cam.positionV),
+        center: ctl?.center ? Array.from(ctl.center) : null,
+        distance: ctl?.center ? Math.hypot(cam.positionV[0] - ctl.center[0], cam.positionV[1] - ctl.center[1], cam.positionV[2] - ctl.center[2]) : null,
+      } : null;
+    };
     if (EMBED) {
       // 内嵌模式默认禁用本地时间循环：时间由宿主每帧下发，避免双时钟打架。
       // 作品墙 iframe 无宿主 → selfplay=1 自己跑时间，否则真形变资产会静止在 t=0。
