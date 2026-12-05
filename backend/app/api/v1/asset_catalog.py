@@ -258,11 +258,12 @@ _SUBMISSIONS = ASSET_PATHS["submissions"] / "index.json"
 def _full_variants() -> list[dict]:
     """独立完整档：sequences/<case>/full/，不覆盖 hq/mq，卡片显式标“完整档”。"""
     specs = [
-        ("cat", "猫 · 完整档", "/dv/4dgs/demo/cat/cat.jpg", "cat"),
-        ("newjazz", "新爵士 · 完整档", "/dv/4dgs/demo/new_jazz/new_jazz.jpg", "new_jazz"),
+        ("cat", "猫 · 完整档", "/dv/4dgs/demo/cat/cat.jpg", "cat", ""),
+        ("newjazz", "新爵士 · 完整档", "/dv/4dgs/demo/new_jazz/new_jazz.jpg", "new_jazz",
+         "/dv/4dgs/demo/new_jazz/new_jazz_audio.wav"),
     ]
     out = []
-    for case, title, poster, source_case in specs:
+    for case, title, poster, source_case, audio_rel in specs:
         root = _SEQ / case / "full"
         mf = root / "manifest.json"
         first = root / "00.onnx"
@@ -290,6 +291,10 @@ def _full_variants() -> list[dict]:
             "orbit": "0", "name": f"{case}-full", "fit": "1",
         }
         poster_path = ASSET_PATHS["dv"] / poster.removeprefix("/dv/").lstrip("/")
+        audio = audio_rel if audio_rel and (
+            ASSET_PATHS["dv"] / audio_rel.removeprefix("/dv/").lstrip("/")).is_file() else ""
+        if audio:
+            q["audio"] = audio
         out.append({
             "id": f"full-{case}",
             "group": "4DGS 完整档（实验）",
@@ -308,8 +313,8 @@ def _full_variants() -> list[dict]:
             "sequence": f"/engine/models/4DGS/sequences/{case}/full/manifest.json",
             "full": True,
             "fix": None,
-            "audio": "",
-            "has_audio": False,
+            "audio": audio,
+            "has_audio": bool(audio),
             "available": True,
             "publishable": False,
             "source": f"models/sources/4dv/4dgs/demo/{source_case} · 全量/保护过滤",
