@@ -57,8 +57,8 @@ BrainStem-delivery/
 
 - 一个一级子文件夹 = 一个动作 = 一张卡片；
 - 每帧是一个完整静态 3DGS PLY；
-- `time_00000.ply` 连续递增，帧号是文件名最后一组数字；
-- 不要把 hash、版本号、训练步数放在帧号后；
+- `time_00000.ply` 连续递增是推荐格式；
+- 供应商已有 `01_...m00...__uid.ply` + meta 的命名可以保留；导入器必须按 `sequence.frame_index` 或明确序号排序，不能按 hash 排序；
 - 所有帧放在动作文件夹根层；
 - 供应商只需要交 PLY；`delivery.json`/内部帧清单由 web4D 生成，不要求供应商写 schema；
 - 供应商可选 `README.txt` 写动作名/fps/时长/帧数/授权；
@@ -241,6 +241,38 @@ S06 四片：
 
 第一批建议：选一个版本，补 12–25 帧，按 `time_*.ply` 交付，先验证逐帧和时序。
 
-## 11. 一句话给供应商
+## 11. 已收到真实样片：RobotExpressive S07 Dance
+
+路径：
+
+```text
+D:\HBuilderProjects\web4D\modelsDGS\RobotExpressive\RobotExpressive.glb
+```
+
+注意：目录名带 `.glb`，但里面是 25 个 PLY，不是 GLB。
+
+实测：
+
+```text
+25 帧，frame_index 0..24
+fps=12，duration=2.0s（meta duration_sec=2.0）
+24 机位，1920x1080，has_alpha_mask=true
+同一动作 RobotExpressive-S07-Dance，S07
+点数 66,470–71,902（不同，新路线允许）
+SH3
+文件总量约 409MB
+```
+
+相机/世界坐标一致性抽查：25 帧均值约 `[-0.1, 2.4, 0.3]`，bbox 范围稳定，没有逐帧重新居中。
+
+内部规范化测试：
+
+- 用 `sequence.frame_index` 映射为 `time_00000.ply…` 临时副本；
+- `check_static_sequence.py` PASS；
+- 这不是要供应商改名；正式导入器应优先读 meta 的 `sequence.frame_index`，不要按文件名末尾 hash 排序。
+
+结论：**这是目前第一个可直接作为 Mode C 真实样片的包。** 但当前上传器/播放器尚未接入，不能直接上墙；供应商不需要重新命名，web4D 导入时规范化即可。
+
+## 12. 一句话给供应商
 
 > 不需要 canonical 4D，也不需要所有帧点数一致。请按同一机位、同一世界坐标、同一尺度，交付该动作每个播放时刻的完整静态 3DGS PLY：`time_00000.ply…`。供应商不需要写播放器、`delivery.json`、ONNX/motion；这些由 web4D 处理。当前上传器/播放器尚未接入逐帧序列模式，供应商先训练、整理、导出，等 web4D 接通后再上传。
