@@ -335,7 +335,7 @@ export default function Submit4D() {
 
   const inputCls = "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none placeholder:text-white/30 focus:border-violet-400/60";
   const busy = phase === "uploading" || phase === "building";
-  const backToEdit = () => {
+  const startNew = () => {
     if (busy) return;
     if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; }
     setJob(null);
@@ -560,25 +560,14 @@ export default function Submit4D() {
         )}
 
         {job && (
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <div className="text-base font-medium">第 3 步 · 构建与上墙</div>
-              <div className="mt-1 text-[11px] text-white/45">
-                构建完成后先预览、校正朝向，再确认上墙；当前镜头会保存为海报和开场取景。
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {allPublished && <Link to="/wall" className="rounded-lg bg-emerald-500/15 px-3 py-2 text-xs text-emerald-200 hover:bg-emerald-500/25">查看作品墙</Link>}
-              <button onClick={backToEdit} disabled={busy} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/70 hover:bg-white/5 disabled:opacity-40">← 返回修改</button>
-            </div>
-          </div>
-        )}
-
-        {job && (
           <div className="glass rounded-2xl p-4">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-medium">构建任务 · {job.title}</div>
-              <div className="text-[11px] text-white/45">{job.status} · {Math.round((job.progress || 0) * 100)}%</div>
+              <div className="flex items-center gap-3 text-[11px] text-white/45">
+                {!busy && <button onClick={startNew} className="text-white/45 hover:text-white">新建提交</button>}
+                {allPublished && <Link to="/wall" className="text-emerald-300 hover:text-emerald-200">查看作品墙</Link>}
+                <span>{job.status} · {Math.round((job.progress || 0) * 100)}%</span>
+              </div>
             </div>
             <div className="h-1.5 overflow-hidden rounded bg-white/10"><div className="h-full bg-violet-400 transition-all" style={{ width: `${Math.round((job.progress || 0) * 100)}%` }} /></div>
             <div className="mt-3 space-y-1.5">
@@ -590,23 +579,19 @@ export default function Submit4D() {
                 </div>
               ))}
             </div>
-            {job.status !== "running" && job.status !== "queued" && (
-              <div className="mt-3 flex items-center gap-2 text-[11px] text-white/45">
-                {(job.results || []).length > 0
-                  ? <>构建完成：请先在下方预览并校正每个动作的朝向，确认后才会出现在作品墙。</>
-                  : <>没有成功动作，请查看上方错误。</>}
-              </div>
+            {job.status !== "running" && job.status !== "queued" && !(job.results || []).length && (
+              <div className="mt-3 text-[11px] text-rose-300">没有成功动作，请查看上方错误。</div>
             )}
           </div>
         )}
 
         {!!job?.results?.length && (
-          <div className="glass mt-4 rounded-2xl p-4">
+          <div className="glass mt-3 rounded-2xl p-4">
             <div className="mb-1 text-sm font-medium">动作预览与朝向纠正</div>
             <div className="mb-3 text-[11px] leading-5 text-white/45">
-              逐帧静态序列直接按时间轴播放；拖到满意视角后点“确认上墙”，当前镜头会一起保存为海报与开场取景。
+              拖到满意视角后点“确认上墙”，镜头会保存为海报与开场取景。
             </div>
-            <div className={`grid gap-4 ${job.results.length === 1 ? "mx-auto w-full max-w-3xl" : "lg:grid-cols-2"}`}>
+            <div className="grid gap-4">
               {job.results.map((it: any) => {
                 const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
                 const ok = published[it.id];
