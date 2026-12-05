@@ -43,8 +43,8 @@ function assetPaths() {
     return path.isAbsolute(raw) ? raw : path.join(ROOT, raw);
   };
   return {
-    dv: fix(cfg.dv, 'WEB4D_DV_DIR', 'runtime/4dv'),
-    gracia: fix(cfg.gracia, 'WEB4D_GRACIA_DIR', 'runtime/gracia'),
+    dv: fix(cfg.dv, 'WEB4D_DV_DIR', 'models/sources/4dv'),
+    gracia: fix(cfg.gracia, 'WEB4D_GRACIA_DIR', 'models/sources/gracia'),
   };
 }
 

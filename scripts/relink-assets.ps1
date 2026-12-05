@@ -58,14 +58,4 @@ foreach ($sub in @("3DGS", "4DGS")) {
   Write-Host "LINK $link -> $target"
 }
 
-# 墙显隐：config 旧路径保留 hardlink，兼容只认旧路径的验证脚本
-$oldVis = Join-Path $root "config\wall-visibility.json"
-$newVis = Resolve-Asset $cfg.wallVisibility "WEB4D_WALL_VISIBILITY_FILE" "models/state/wall-visibility.json"
-if ((Test-Path -LiteralPath $newVis) -and -not (Test-Path -LiteralPath $oldVis)) {
-  New-Item -ItemType HardLink -Path $oldVis -Target $newVis | Out-Null
-  Write-Host "HARDLINK config\wall-visibility.json -> $newVis"
-} elseif (Test-Path -LiteralPath $oldVis) {
-  Write-Host "SKIP config\wall-visibility.json"
-}
-
 Write-Host "完成：旧路径已指向 models；可用 verify/check_asset_paths.py 复核。"

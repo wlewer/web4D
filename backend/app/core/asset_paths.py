@@ -20,9 +20,9 @@ if not CONFIG_FILE.is_absolute():
 
 _DEFAULTS = {
     "models": "models",
-    "dv": "runtime/4dv",
-    "gracia": "runtime/gracia",
-    "submissions": "runtime/submissions",
+    "dv": "models/sources/4dv",
+    "gracia": "models/sources/gracia",
+    "submissions": "models/state/submissions",
     "wallVisibility": "config/wall-visibility.json",
     "previews": "frontend/public/previews",
     "public": "frontend/public",

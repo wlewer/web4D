@@ -339,6 +339,7 @@ interface HostContext {
   dvRoot: string;
   graciaRoot: string;
   publicRoot: string;
+  previewsRoot: string;
   missingChunks: Set<string>;
 }
 
@@ -547,6 +548,7 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
     graciaRoot: assets.gracia,
     modelsRoot: assets.models,
     publicRoot: assets.public,
+    previewsRoot: assets.previews,
     missingChunks: missingVendorChunks(assets.dv),
   };
 
@@ -608,6 +610,16 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
             "Access-Control-Allow-Origin": "*",
           });
           return void res.end(req.method === "HEAD" ? undefined : body);
+        }
+        // /previews/* 由配置的 previewsRoot 提供（默认 frontend/public/previews）；
+        // 不再依赖 Vite public 快照，换目录时前后端一致。
+        const previewPath = decodePath(new URL(url, hostBase));
+        if (previewPath.startsWith("/previews/")) {
+          const pf = safeJoin(ctx.previewsRoot, previewPath.slice("/previews".length));
+          if (pf && fs.existsSync(pf) && fs.statSync(pf).isFile()) {
+            return sendFile(req, res, ctx, pf, "/previews", false);
+          }
+          return notFound(res, "preview");
         }
         // Gracia SDK 的本地 demo 接口写死根 /api/...；这些路径不属于后端 API，
         // 必须在 /api 代理之前别名到 /gracia 的托管逻辑，否则会被转发到 8001 变成 404。

@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -41,8 +42,10 @@ def main() -> int:
           "每条 catalog 带展示开关，默认全开")
     check("V2 坏配置降级全开", "except (OSError, ValueError, AttributeError, TypeError):" in c
           and "return set()" in c, "配置缺失/损坏时不让作品墙空白")
-    check("V3 配置落在可入库位置", '_VISIBILITY = _PROJECT / "config" / "wall-visibility.json"' in c,
-          "config/ 未被 .gitignore 忽略，clone 可共享")
+    asset_paths_cfg = json.loads((ROOT / "config" / "asset-paths.json").read_text(encoding="utf-8"))
+    check("V3 配置落在可入库位置",
+          'ASSET_PATHS["wallVisibility"]' in c and asset_paths_cfg.get("wallVisibility") == "config/wall-visibility.json",
+          "路径由 asset-paths.json 指向 config/（可入库，clone 可共享）")
     check("V4 原子写唯一 tmp", "os.getpid()}.{uuid.uuid4().hex}.tmp" in c and "os.replace(tmp, _VISIBILITY)" in c,
           "pid+uuid 避免 Windows 撞名 / Linux 交错写")
     check("V5 GET 端点", '@router.get("/asset-visibility")' in c and '"shown": len(valid) - len(disabled)' in c,
