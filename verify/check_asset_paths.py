@@ -107,7 +107,19 @@ def main() -> int:
         http("http://127.0.0.1:5180/api/v1/asset-catalog", "asset catalog")
         http("http://127.0.0.1:5180/api/v1/asset-visibility", "visibility")
         http("http://127.0.0.1:5180/previews/dv-cat.webp", "preview sample")
-        http("http://127.0.0.1:5180/engine/models/4DGS/submissions/robotexpressive-dance-a7ecf3/dance.webp", "mode C poster")
+        # 从真实 catalog 取第一个 /engine/models 海报，避免硬编码某个样例
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:5180/api/v1/asset-catalog", timeout=10) as r:
+                cat = json.loads(r.read().decode("utf-8"))
+            poster = next((x.get("poster") for x in cat.get("items", [])
+                           if str(x.get("poster", "")).startswith("/engine/models/")), "")
+            if poster:
+                http("http://127.0.0.1:5180" + poster, "engine model asset")
+            else:
+                print("WARN 没有 /engine/models 海报可抽查")
+        except Exception as e:  # noqa: BLE001
+            fails.append(f"catalog 抽查失败：{e}")
+            print(f"FAIL catalog 抽查: {e}")
 
     print()
     for w in warns:

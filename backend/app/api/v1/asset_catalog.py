@@ -312,7 +312,7 @@ def _full_variants() -> list[dict]:
             "has_audio": False,
             "available": True,
             "publishable": False,
-            "source": f"runtime/4dv/4dgs/demo/{source_case} · 全量/保护过滤",
+            "source": f"models/sources/4dv/4dgs/demo/{source_case} · 全量/保护过滤",
             "license": "4DV 官方 demo · research-only · 仅本机研究",
         })
     return out

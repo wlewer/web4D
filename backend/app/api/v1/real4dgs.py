@@ -1,7 +1,7 @@
 """真实 4DGS 资产库 API：列清单 / 补下高清档 / 转码为引擎 ONNX / 任务状态。
 
 设计约束（与项目红线一致）：
-- 只操作本机镜像目录（runtime/4dv / engine/public/models），不碰 web3D。
+- 只操作本机镜像目录（models/sources/4dv / engine/public/models），不碰 web3D。
 - case 必须来自官方清单 viewer-4dv.json 的白名单，杜绝任意路径/命令注入。
 - 下载走官方公开 CDN（4DV 公开 demo），转码走项目内脚本；子进程以 argv 数组启动，不经 shell。
 - 任务状态仅存内存（重启即失）：这是开发期工具，不是生产队列。
