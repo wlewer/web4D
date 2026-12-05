@@ -18,6 +18,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +34,19 @@ const DRY = argv.has('--dry-run');
 //   :8001  FastAPI 内部 API —— 浏览器只经 :5180 的 /api、/outputs 代理访问，不直接访问。
 // --web4d 保留为兼容别名：它描述的「独立栈」如今就是默认行为，加不加都一样。
 const WEB4D = argv.has('--web4d');
+
+/** 与 backend/app/core/asset_paths.py、frontend/vite/asset-paths.ts 同一份配置。 */
+function assetPaths() {
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'asset-paths.json'), 'utf8'));
+  const fix = (v, env, def) => {
+    const raw = process.env[env] || v || def;
+    return path.isAbsolute(raw) ? raw : path.join(ROOT, raw);
+  };
+  return {
+    dv: fix(cfg.dv, 'WEB4D_DV_DIR', 'runtime/4dv'),
+    gracia: fix(cfg.gracia, 'WEB4D_GRACIA_DIR', 'runtime/gracia'),
+  };
+}
 
 const C = {
   reset: '\x1b[0m',
@@ -176,18 +190,18 @@ async function main() {
   banner();
 
   // ---- 预检：node 与关键文件 -------------------------------------------------
+  const A = assetPaths();
   const expected = [
     // :5180 的子 Vite 以 engine 为 root，依赖从它自己的 node_modules 解析
     ['engine/node_modules/onnxruntime-web/package.json', '在 engine 里执行 npm install'],
     ['frontend/node_modules/vite/bin/vite.js', '在 frontend 里执行 npm install'],
     ['.venv/Scripts/python.exe', '缺少 .venv，先创建 web4D 独立虚拟环境'],
-    ['runtime/4dv/serve.cjs', '仓库不完整，缺少 runtime/4dv/serve.cjs（/dv 托管目录）'],
-    ['runtime/gracia/serve.cjs', '仓库不完整，缺少 runtime/gracia/serve.cjs（/gracia 托管目录）'],
+    [path.join(A.dv, 'serve.cjs'), '仓库不完整，缺少 4DV serve.cjs（/dv 托管目录）'],
+    [path.join(A.gracia, 'serve.cjs'), '仓库不完整，缺少 Gracia serve.cjs（/gracia 托管目录）'],
   ];
   const missing = [];
-  const fs = await import('node:fs');
   for (const [rel, hint] of expected) {
-    if (!fs.existsSync(path.join(ROOT, rel))) missing.push(`${rel}  ->  ${hint}`);
+    if (!fs.existsSync(path.isAbsolute(rel) ? rel : path.join(ROOT, rel))) missing.push(`${rel}  ->  ${hint}`);
   }
   if (missing.length) {
     log(`  ${C.red}${C.bold}缺少依赖${C.reset}`);

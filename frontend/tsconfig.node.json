@@ -16,5 +16,5 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false
   },
-  "include": ["vite.config.ts", "vite/single-entry.ts", "src/lib/endpoints.ts"]
+  "include": ["vite.config.ts", "vite/single-entry.ts", "vite/asset-paths.ts", "src/lib/endpoints.ts"]
 }

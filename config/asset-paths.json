@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "models": "models",
+  "dv": "models/sources/4dv",
+  "gracia": "models/sources/gracia",
+  "submissions": "models/state/submissions",
+  "wallVisibility": "models/state/wall-visibility.json",
+  "previews": "frontend/public/previews",
+  "public": "frontend/public"
+}

@@ -21,15 +21,17 @@ from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException
+
+from app.core.asset_paths import ASSET_PATHS
 from pydantic import BaseModel
 
 router = APIRouter(tags=["real4dgs"])
 
 _PROJECT = Path(__file__).resolve().parents[4]
-_DV = _PROJECT / "runtime/4dv"
+_DV = ASSET_PATHS["dv"]
 _DEMO = _DV / "4dgs" / "demo"
 _MANIFEST = _DV / "api" / "v1" / "viewer-4dv.json"
-_MODELS = _PROJECT / "models"
+_MODELS = ASSET_PATHS["models"]
 _MASTERS = _MODELS / "4DGS" / "masters"
 _SEQS = _MODELS / "4DGS" / "sequences"
 _OUT = _PROJECT / "verify" / "out"
@@ -326,7 +328,7 @@ def fetch_case(body: FetchBody) -> dict:
     _claim_case(body.case, "下载")
     job = _new_job("fetch", body.case)
     argv = [
-        str(_PY), "runtime/4dv/tools/fetch_demo_cases.py",
+        str(_PY), str(_DV / "tools" / "fetch_demo_cases.py"),
         "--cases", body.case, "--quality", body.quality,
         "--workers", "4", "--conns", "12", "--include-audio",
     ]

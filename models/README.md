@@ -1,7 +1,8 @@
 # models —— 全站模型资产唯一根目录
 
-所有会被作品墙 / 播放器 / 资产实验室打开的高斯与网格资产都放在这里，**不再放进任何代码目录**。
-`4dgs-viewer/public/models` 只是指向本目录的 Junction（兼容引擎独立 `npm run dev`）。
+所有会被作品墙 / 播放器 / 资产实验室打开的高斯与网格资产、4DV/Gracia 源资产与提交状态都放在这里，**不再放进任何代码目录**。
+`engine/public/models/{3DGS,4DGS}`、`runtime/4dv`、`runtime/gracia`、`runtime/submissions` 只是指向本目录的 Junction（兼容旧脚本/工具）；engine 只挂成品，不挂 sources/state。
+唯一路径真源：`config/asset-paths.json`（Python/Node 两侧同一份，支持 `WEB4D_*` 环境变量覆盖）。
 
 ## 目录约定
 
@@ -17,6 +18,14 @@ models/
     visionary/               # Visionary 官方 ONNX + assets.json + 海报
     container/               # 自有 .4dgs 单文件容器
     posters/                 # 4D 素材海报
+    submissions/             # 用户提交（Mode C 逐帧序列成品、sequence.json、海报/预览）
+  sources/                   # 原厂源资产（2026-12-05 起统一到 models）
+    4dv/                     # 4DV 官方 demo + viewer（/dv 挂载根）
+    gracia/                  # Gracia 商店/流式资产 + 播放器（/gracia 挂载根）
+  state/                     # 运行状态（备份 models 时一并带走）
+    submissions/             # 提交 index.json + jobs（原 runtime/submissions）
+    wall-visibility.json     # 作品墙显隐（config/ 里保留同 inode hardlink）
+    asset-migration-20261205.json
 ```
 
 命名规则（新增资产必须遵守）：
@@ -41,6 +50,11 @@ models/
 
 ## 边界
 
-- 本目录体积 >12GB，**不入库**（`.gitignore` 只放行本 README 与 `catalog.json`）。
-- `4dv-local/`、`gracia-local/` 是原厂播放器/私有流运行时目录，**不迁入**本目录；它们通过 `/dv`、`/gracia` 挂载，格式与自研引擎不兼容。
+- 本目录约 **28GB**（含 4DV/Gracia 源与提交状态），**不入库**（`.gitignore` 只放行本 README 与 `catalog.json`）。
+- `sources/4dv`、`sources/gracia` 已整体迁入；`runtime/*` 仅保留兼容 junction，别再把新数据写回 runtime。
+- 备份：复制本目录即可（等价于 models + 4DV/Gracia + 提交状态）；另备份 1KB 的 `config/asset-paths.json`。
+  换机恢复后先跑 `powershell -ExecutionPolicy Bypass -File scripts/relink-assets.ps1` 重建 junction，再跑
+  `python verify/check_asset_paths.py --http` 验收。
+- `frontend/public/previews`（旧悬浮预览，2.5MB）与 `runtime/reference`（参考资料）不在 models 内：
+  前者可由 `tools/build_hover_previews.py` 再生成；后者不参与运行。
 - `backend/models/` 是服务端推理权重（Depth Anything），不是展示资产。

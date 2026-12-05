@@ -19,6 +19,8 @@ from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+
+from app.core.asset_paths import ASSET_PATHS
 from pydantic import BaseModel
 
 router = APIRouter(tags=["submissions"])
@@ -26,11 +28,12 @@ router = APIRouter(tags=["submissions"])
 _PROJECT = Path(__file__).resolve().parents[4]
 _PY = _PROJECT / ".venv" / "Scripts" / "python.exe"
 _PY = _PY if _PY.exists() else Path(sys.executable)
-_STATE = _PROJECT / "runtime" / "submissions"
-_ASSETS = _PROJECT / "models" / "4DGS" / "submissions"
+_MODELS = ASSET_PATHS["models"]
+_STATE = ASSET_PATHS["submissions"]
+_ASSETS = _MODELS / "4DGS" / "submissions"
 _INDEX = _STATE / "index.json"
 _JOBS = _STATE / "jobs"
-_PREVIEWS = _PROJECT / "frontend" / "public" / "previews"
+_PREVIEWS = ASSET_PATHS["previews"]
 for d in (_STATE, _ASSETS, _JOBS):
     d.mkdir(parents=True, exist_ok=True)
 
@@ -685,7 +688,7 @@ def publish_submission(item_id: str, body: PublishIn) -> dict[str, Any]:
         item = next((x for x in cur.get("items", []) if x.get("id") == item_id), None)
         if item is None:
             raise HTTPException(404, "submission not found")
-        if not (_PROJECT / "models" / str(item.get("asset_rel") or "")).is_file():
+        if not (_MODELS / str(item.get("asset_rel") or "")).is_file():
             raise HTTPException(409, "asset missing")
         frames = item.get("frames")
         if frames is None:
@@ -702,19 +705,19 @@ def publish_submission(item_id: str, body: PublishIn) -> dict[str, Any]:
             item["camera"] = [float(v) for v in body.camera]
         # 海报按最终姿态重渲染：卡片缩略图与上墙后的取景一致，避免“没有海报效果”
         if mode == "static-3dgs-sequence":
-            first = _PROJECT / "models" / str(item["asset_rel"])
+            first = _MODELS / str(item["asset_rel"])
             poster_rel = str(item.get("poster_rel") or "")
             try:
                 if not poster_rel.endswith(".webp"):
                     # 旧条目只有 SVG 占位：首次发布时补一张真实点云海报
                     webp_rel = Path(poster_rel).with_suffix(".webp").as_posix()
-                    if _render_ply_poster(first, _PROJECT / "models" / webp_rel,
+                    if _render_ply_poster(first, _MODELS / webp_rel,
                                           [float(v) for v in body.rotation],
                                           [float(v) for v in body.position], float(body.scale),
                                           body.camera):
                         item["poster_rel"] = webp_rel
                 else:
-                    _render_ply_poster(first, _PROJECT / "models" / poster_rel,
+                    _render_ply_poster(first, _MODELS / poster_rel,
                                        [float(v) for v in body.rotation],
                                        [float(v) for v in body.position], float(body.scale),
                                        body.camera)
@@ -723,14 +726,14 @@ def publish_submission(item_id: str, body: PublishIn) -> dict[str, Any]:
             # 同镜头动画预览：作品墙悬停能直接看到逐帧运动（约 2s 循环）
             try:
                 seq_rel = str(item.get("sequence_rel") or "")
-                seq_path = _PROJECT / "models" / seq_rel
+                seq_path = _MODELS / seq_rel
                 if seq_path.is_file():
                     base = seq_path.parent
                     mf = json.loads(seq_path.read_text(encoding="utf-8"))
                     srcs = [base / f["asset"] for f in (mf.get("frames") or []) if (base / f["asset"]).is_file()]
                     preview_rel = Path(poster_rel).with_suffix(".preview.webp").as_posix()
                     if _render_sequence_preview(
-                        srcs, _PROJECT / "models" / preview_rel,
+                        srcs, _MODELS / preview_rel,
                         [float(v) for v in body.rotation],
                         [float(v) for v in body.position], float(body.scale),
                         body.camera,
@@ -762,7 +765,7 @@ async def delete_submission(item_id: str) -> dict[str, Any]:
         rel = str(removed[0].get("preview_rel") or "")
         if rel:
             try:
-                (_PROJECT / "models" / rel).unlink(missing_ok=True)
+                (_MODELS / rel).unlink(missing_ok=True)
             except Exception:  # noqa: BLE001
                 pass
     try:

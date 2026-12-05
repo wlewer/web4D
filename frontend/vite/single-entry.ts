@@ -34,6 +34,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin, ViteDevServer } from "vite";
 import { createServer as createViteServer } from "vite";
 import { MOUNTS as DEFAULT_MOUNTS } from "../src/lib/endpoints";
+import { loadAssetPaths } from "./asset-paths";
 
 export interface Web4dHostPluginOptions {
   /** 仓库根目录；默认 = 本文件上两级（web4D 仓库根）。跨仓库复用时传宿主侧的 web4D 副本根。 */
@@ -337,6 +338,7 @@ interface HostContext {
   engineRoot: string;
   dvRoot: string;
   graciaRoot: string;
+  publicRoot: string;
   missingChunks: Set<string>;
 }
 
@@ -447,7 +449,7 @@ function handleGracia(req: Req, res: Res, u: URL, ctx: HostContext): void {
   // 双语字幕：/gracia/subtitles/* → 宿主 frontend/public/subtitles/*（只读别名）。
   // Gracia 的 HTML 会被 prefixRootPaths 把根路径改写进 /gracia，相对引用天然落到这里。
   if (p.startsWith("/subtitles/")) {
-    const f = safeJoin(path.join(ctx.graciaRoot, "..", "..", "frontend", "public"), p);
+    const f = safeJoin(ctx.publicRoot, p);
     if (f && fs.existsSync(f) && fs.statSync(f).isFile()) {
       return sendFile(req, res, ctx, f, ctx.mounts.gracia, false);
     }
@@ -537,13 +539,15 @@ function matchMount(reqUrl: string, mounts: Mounts): { prefix: string; sub: stri
 export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plugin {
   const mounts: Mounts = { ...DEFAULT_MOUNTS, ...(options.mounts ?? {}) } as Mounts;
   const projectRoot = options.projectRoot ?? path.resolve(__dirname, "..", "..");
+  const assets = loadAssetPaths(projectRoot);
   const ctx: HostContext = {
     mounts,
     engineRoot: path.join(projectRoot, "engine"),
-    dvRoot: path.join(projectRoot, "runtime/4dv"),
-    graciaRoot: path.join(projectRoot, "runtime/gracia"),
-    modelsRoot: path.join(projectRoot, "models"),
-    missingChunks: missingVendorChunks(path.join(projectRoot, "runtime/4dv")),
+    dvRoot: assets.dv,
+    graciaRoot: assets.gracia,
+    modelsRoot: assets.models,
+    publicRoot: assets.public,
+    missingChunks: missingVendorChunks(assets.dv),
   };
 
   let engineVite: ViteDevServer | null = null;
@@ -566,6 +570,9 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
         configFile: false,
         base: mounts.engine + "/",
         appType: "custom",
+        // 显式 entries：否则 Vite 会顺着 engine/public/models junction 把
+        // models/sources/gracia 下的演示 HTML 当入口扫描，误报 playcanvas 等依赖。
+        optimizeDeps: { entries: ["index.html", "assets-lab.html", "embed-demo.html"] },
         // 不能禁用 watch：关掉后改了 engine 源码，子 Vite 仍下发旧编译结果
         // （实测 main.ts 改了但页面还在请求 /models/compliant/... 导致 GLB 解析成 HTML）。
         // 忽略 public/models 下的几百 MB ONNX/GLB，避免 chokidar 无谓开销。

@@ -27,18 +27,20 @@ from pydantic import BaseModel
 
 from app.api.v1 import real4dgs as R
 from app.core.license import is_expired, load_license
+from app.core.asset_paths import ASSET_PATHS
 
 router = APIRouter(tags=["asset-catalog"])
 
 _PROJECT = Path(__file__).resolve().parents[4]
-_SEQ = _PROJECT / "models" / "4DGS" / "sequences"
-_VIS = _PROJECT / "models" / "4DGS" / "visionary"
-_GLB = _PROJECT / "models" / "3DGS" / "compliant"
-_GRACIA = _PROJECT / "runtime/gracia"
+_MODELS = ASSET_PATHS["models"]
+_SEQ = _MODELS / "4DGS" / "sequences"
+_VIS = _MODELS / "4DGS" / "visionary"
+_GLB = _MODELS / "3DGS" / "compliant"
+_GRACIA = ASSET_PATHS["gracia"]
 # 作品墙悬浮 5 秒预览：构建期生成的 animated WebP，与海报同源可入库。
-_PREVIEWS = _PROJECT / "frontend" / "public" / "previews"
-# 作品墙展示开关的持久化位置：项目根 config/ 不被 .gitignore 忽略，clone 后可入库共享。
-_VISIBILITY = _PROJECT / "config" / "wall-visibility.json"
+_PREVIEWS = ASSET_PATHS["previews"]
+# 作品墙展示开关的持久化位置：默认 config/，可在 asset-paths.json 里改到 models/state。
+_VISIBILITY = ASSET_PATHS["wallVisibility"]
 _VIS_LOCK = threading.Lock()
 
 
@@ -250,7 +252,7 @@ def _store_mint(all_items: bool) -> list[dict]:
 
 
 
-_SUBMISSIONS = _PROJECT / "runtime" / "submissions" / "index.json"
+_SUBMISSIONS = ASSET_PATHS["submissions"] / "index.json"
 
 
 def _full_variants() -> list[dict]:
@@ -287,7 +289,7 @@ def _full_variants() -> list[dict]:
             "seq": f"/engine/models/4DGS/sequences/{case}/full/manifest.json",
             "orbit": "0", "name": f"{case}-full", "fit": "1",
         }
-        poster_path = _PROJECT / "runtime" / "4dv" / poster.removeprefix("/dv/").lstrip("/")
+        poster_path = ASSET_PATHS["dv"] / poster.removeprefix("/dv/").lstrip("/")
         out.append({
             "id": f"full-{case}",
             "group": "4DGS 完整档（实验）",
@@ -328,11 +330,11 @@ def _submissions() -> list[dict]:
     for it in data.get("items", []):
         if not it.get("published"):
             continue
-        poster = _PROJECT / "models" / str(it.get("poster_rel") or "")
+        poster = _MODELS / str(it.get("poster_rel") or "")
         mode = it.get("mode") or "canonical"
         if mode == "static-3dgs-sequence":
-            seq = _PROJECT / "models" / str(it.get("sequence_rel") or "")
-            first = _PROJECT / "models" / str(it.get("asset_rel") or "")
+            seq = _MODELS / str(it.get("sequence_rel") or "")
+            first = _MODELS / str(it.get("asset_rel") or "")
             if not seq.is_file() or not first.is_file():
                 continue
             q = {
@@ -355,7 +357,7 @@ def _submissions() -> list[dict]:
                 q["cam"] = ",".join(f"{float(v):g}" for v in cam)
             prev_rel = str(it.get("preview_rel") or "")
             preview_url = (f"/engine/models/{prev_rel}"
-                           if prev_rel and (_PROJECT / "models" / prev_rel).is_file() else None)
+                           if prev_rel and (_MODELS / prev_rel).is_file() else None)
             out.append({
                 "id": it["id"], "group": "用户提交 · 逐帧静态 3DGS", "kind": "4dgs",
                 "renderer": "engine", "title": it.get("title") or it["id"],
@@ -375,8 +377,8 @@ def _submissions() -> list[dict]:
                 "license": "用户声明已授权 · 仅本机展示",
             })
             continue
-        asset = _PROJECT / "models" / str(it.get("asset_rel") or "")
-        motion = _PROJECT / "models" / str(it.get("motion_rel") or "")
+        asset = _MODELS / str(it.get("asset_rel") or "")
+        motion = _MODELS / str(it.get("motion_rel") or "")
         if not asset.is_file() or not motion.is_file():
             continue
         q = {
