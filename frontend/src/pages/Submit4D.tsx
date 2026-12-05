@@ -56,6 +56,7 @@ export default function Submit4D() {
   const [phase, setPhase] = useState<"edit" | "uploading" | "building" | "done" | "error">("edit");
   const [uploadPct, setUploadPct] = useState(0);
   const [job, setJob] = useState<any>(null);
+  const [drafts, setDrafts] = useState<any[]>([]);
   const [error, setError] = useState("");
   type Pose = { rot: [number, number, number]; pos: [number, number, number]; scale: number };
   const [poses, setPoses] = useState<Record<string, Pose>>({});
@@ -122,9 +123,7 @@ export default function Submit4D() {
     api.listSubmissions().then((r) => {
       if (!alive) return;
       const drafts = (r.data.items || []).filter((x: any) => !x.published);
-      if (drafts.length) {
-        setJob({ title: "历史草稿（待确认上墙）", status: "succeeded", progress: 1, actions: [], results: drafts });
-      }
+      setDrafts(drafts);
     }).catch(() => { /* 无草稿/后端未开 */ });
     return () => { alive = false; };
   }, []);
@@ -191,6 +190,7 @@ export default function Submit4D() {
     try {
       await api.publishSubmission(it.id, { rotation: pose.rot, position: pose.pos, scale: pose.scale, camera });
       setPublished((p) => ({ ...p, [it.id]: true }));
+      setDrafts((prev) => prev.filter((x) => x.id !== it.id));
     } catch (e: any) {
       setError(e?.response?.data?.detail || e.message || "发布失败");
     } finally {
@@ -343,14 +343,22 @@ export default function Submit4D() {
     setError("");
     setUploadPct(0);
   };
+  const continueDraft = () => {
+    if (!drafts.length) return;
+    setJob({ title: "历史草稿（待确认上墙）", status: "succeeded", progress: 1, actions: [], results: drafts });
+    setPhase("done");
+    setError("");
+  };
   const shortActions = actions.filter((a) => a.files.length < 12);
   const allPublished = !!job?.results?.length && job.results.every((it: any) => published[it.id]);
+  const hasJob = !!job;
   const stepItems = [
-    { n: "1", label: "添加动作", done: actions.length > 0 },
-    { n: "2", label: "填写信息", done: !!title.trim() && license },
+    { n: "1", label: "添加动作", done: hasJob || actions.length > 0 },
+    { n: "2", label: "填写信息", done: hasJob || (!!title.trim() && license) },
     { n: "3", label: "构建与上墙", done: !!allPublished },
   ];
-  const currentStep = !actions.length ? 0 : (!title.trim() || !license ? 1 : 2);
+  const currentStep = hasJob ? 2 : (!actions.length ? 0 : (!title.trim() || !license ? 1 : 2));
+  const failedActions = ((job?.actions || []) as any[]).filter((a) => a.status === "failed");
 
   return (
     <div className="h-full overflow-y-auto px-6 py-3 text-white scrollbar-hide">
@@ -385,6 +393,15 @@ export default function Submit4D() {
           })}
           </div>
         </div>
+
+        {!job && drafts.length > 0 && (
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2 text-[11px] text-amber-100/85">
+            <span className="min-w-0 truncate">
+              有 {drafts.length} 个未上墙草稿：{drafts.map((d) => d.title).slice(0, 3).join(" / ")}{drafts.length > 3 ? " …" : ""}
+            </span>
+            <button onClick={continueDraft} className="shrink-0 rounded bg-amber-400/15 px-2.5 py-1 text-amber-100 hover:bg-amber-400/25">继续上墙 →</button>
+          </div>
+        )}
 
         {!job && (
         <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
@@ -569,9 +586,11 @@ export default function Submit4D() {
         </div>
         )}
 
-        {job && !busy && !(job.results || []).length && (
+        {job && !busy && (failedActions.length > 0 || !(job.results || []).length) && (
           <div className="mb-2 rounded-lg border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
-            构建失败：{job.message || "没有成功动作，请查看日志"}
+            {failedActions.length
+              ? <>失败动作：{failedActions.map((a) => a.name).join(" / ")}{!(job.results || []).length ? "（没有可上墙动作）" : "；成功动作仍可上墙"}</>
+              : <>构建失败：{job.message || "没有成功动作，请查看日志"}</>}
           </div>
         )}
 
