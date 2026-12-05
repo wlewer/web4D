@@ -346,38 +346,30 @@ export default function Submit4D() {
   const shortActions = actions.filter((a) => a.files.length < 12);
   const allPublished = !!job?.results?.length && job.results.every((it: any) => published[it.id]);
   const stepItems = [
-    { n: "1", label: "添加动作", desc: "动作文件夹或作品根目录", done: actions.length > 0 },
-    { n: "2", label: "填写作品信息", desc: "名称、FPS、授权", done: !!title.trim() && license },
-    { n: "3", label: "构建、预览、上墙", desc: "确认朝向后才公开", done: !!allPublished },
+    { n: "1", label: "添加动作", done: actions.length > 0 },
+    { n: "2", label: "填写信息", done: !!title.trim() && license },
+    { n: "3", label: "构建与上墙", done: !!allPublished },
   ];
   const currentStep = !actions.length ? 0 : (!title.trim() || !license ? 1 : 2);
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-5 text-white scrollbar-hide">
+    <div className="h-full overflow-y-auto px-6 py-3 text-white scrollbar-hide">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-5 flex items-end justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold tracking-wide">4D 资产提交</h1>
-            <p className="mt-1 max-w-3xl text-xs leading-5 text-white/50">
-              一个动作 = 一个文件夹的逐帧 PLY。上传后先构建为草稿，预览并确认朝向，再上作品墙。
-            </p>
-          </div>
-          <Link to="/wall" className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/70 hover:bg-white/5">返回作品墙</Link>
-        </div>
+        <h1 className="mb-2 text-lg font-semibold tracking-wide">4D 资产提交</h1>
 
-        <div className="mb-4 grid gap-2 sm:grid-cols-3">
+        <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
           {stepItems.map((s, i) => {
             const done = s.done;
             const current = !done && i === currentStep;
             return (
-              <div key={s.n} className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${done ? "border-emerald-400/20 bg-emerald-400/[0.06]" : current ? "border-violet-400/40 bg-violet-400/[0.08]" : "border-white/10 bg-white/[0.02]"}`}>
-                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] ${done ? "border-emerald-400/40 text-emerald-300" : current ? "border-violet-400 text-violet-200" : "border-white/15 text-white/40"}`}>
-                  {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : s.n}
-                </span>
-                <div className="min-w-0">
-                  <div className={`text-xs font-medium ${done ? "text-emerald-200" : current ? "text-white" : "text-white/55"}`}>{s.label}</div>
-                  <div className="truncate text-[10px] text-white/35">{s.desc}</div>
+              <div key={s.n} className="flex items-center gap-2">
+                <div className={`flex items-center gap-1.5 ${done ? "text-emerald-200" : current ? "text-white" : "text-white/45"}`}>
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] ${done ? "border-emerald-400/40 text-emerald-300" : current ? "border-violet-400 text-violet-200" : "border-white/15 text-white/40"}`}>
+                    {done ? <CheckCircle2 className="h-3 w-3" /> : s.n}
+                  </span>
+                  <span>{s.label}</span>
                 </div>
+                {i < stepItems.length - 1 && <span className="text-white/20">›</span>}
               </div>
             );
           })}
