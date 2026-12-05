@@ -4,7 +4,7 @@
   "dv": "models/sources/4dv",
   "gracia": "models/sources/gracia",
   "submissions": "models/state/submissions",
-  "wallVisibility": "models/state/wall-visibility.json",
+  "wallVisibility": "config/wall-visibility.json",
   "previews": "frontend/public/previews",
   "public": "frontend/public"
 }

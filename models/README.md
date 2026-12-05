@@ -24,7 +24,6 @@ models/
     gracia/                  # Gracia 商店/流式资产 + 播放器（/gracia 挂载根）
   state/                     # 运行状态（备份 models 时一并带走）
     submissions/             # 提交 index.json + jobs（原 runtime/submissions）
-    wall-visibility.json     # 作品墙显隐（config/ 里保留同 inode hardlink）
     asset-migration-20261205.json
 ```
 
