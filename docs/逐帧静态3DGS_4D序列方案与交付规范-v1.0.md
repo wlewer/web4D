@@ -243,13 +243,13 @@ S06 四片：
 
 ## 11. 已收到真实样片：RobotExpressive S07 Dance
 
-路径：
+路径（供应商按新规范重发）：
 
 ```text
-D:\HBuilderProjects\web4D\modelsDGS\RobotExpressive\RobotExpressive.glb
+D:\HBuilderProjects\web4D\modelsDGS\RobotExpressive-S07\RobotExpressive-S07_Dance_12fps
 ```
 
-注意：目录名带 `.glb`，但里面是 25 个 PLY，不是 GLB。
+该包已按 `模型名称/模型名称_动作名称_12fps/time_00000.ply` 重新组织，不再使用旧 `.glb` 目录名。
 
 实测：
 
@@ -267,9 +267,10 @@ SH3
 
 内部规范化测试：
 
-- 用 `sequence.frame_index` 映射为 `time_00000.ply…` 临时副本；
-- `check_static_sequence.py` PASS；
-- 这不是要供应商改名；正式导入器应优先读 meta 的 `sequence.frame_index`，不要按文件名末尾 hash 排序。
+- 已按 `time_00000.ply…` 原生组织；
+- `check_static_sequence.py --skip-json` PASS；
+- 25 帧、12fps、2s、409MB、SH3；
+- 点数 66,470–71,902 不同，符合 Mode C。
 
 结论：**这是目前第一个可直接作为 Mode C 真实样片的包。** 但当前上传器/播放器尚未接入，不能直接上墙；供应商不需要重新命名，web4D 导入时规范化即可。
 
