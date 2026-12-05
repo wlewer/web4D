@@ -335,6 +335,14 @@ export default function Submit4D() {
 
   const inputCls = "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none placeholder:text-white/30 focus:border-violet-400/60";
   const busy = phase === "uploading" || phase === "building";
+  const backToEdit = () => {
+    if (busy) return;
+    if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; }
+    setJob(null);
+    setPhase("edit");
+    setError("");
+    setUploadPct(0);
+  };
   const shortActions = actions.filter((a) => a.files.length < 12);
   const allPublished = !!job?.results?.length && job.results.every((it: any) => published[it.id]);
   const stepItems = [
@@ -375,6 +383,7 @@ export default function Submit4D() {
           })}
         </div>
 
+        {!job && (
         <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
           <div className="space-y-3">
             <div
@@ -555,9 +564,25 @@ export default function Submit4D() {
             {valid && <div className="text-center text-[10px] text-white/35">还差：{valid}；补齐后按钮自动可用</div>}
           </div>
         </div>
+        )}
 
         {job && (
-          <div className="glass mt-4 rounded-2xl p-4">
+          <div className="mb-3 flex items-end justify-between gap-3">
+            <div>
+              <div className="text-base font-medium">第 3 步 · 构建与上墙</div>
+              <div className="mt-1 text-[11px] text-white/45">
+                构建完成后先预览、校正朝向，再确认上墙；当前镜头会保存为海报和开场取景。
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {allPublished && <Link to="/wall" className="rounded-lg bg-emerald-500/15 px-3 py-2 text-xs text-emerald-200 hover:bg-emerald-500/25">查看作品墙</Link>}
+              <button onClick={backToEdit} disabled={busy} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/70 hover:bg-white/5 disabled:opacity-40">← 返回修改</button>
+            </div>
+          </div>
+        )}
+
+        {job && (
+          <div className="glass rounded-2xl p-4">
             <div className="mb-2 flex items-center justify-between">
               <div className="text-sm font-medium">构建任务 · {job.title}</div>
               <div className="text-[11px] text-white/45">{job.status} · {Math.round((job.progress || 0) * 100)}%</div>
@@ -588,7 +613,7 @@ export default function Submit4D() {
             <div className="mb-3 text-[11px] leading-5 text-white/45">
               逐帧静态序列直接按时间轴播放；拖到满意视角后点“确认上墙”，当前镜头会一起保存为海报与开场取景。
             </div>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className={`grid gap-4 ${job.results.length === 1 ? "mx-auto w-full max-w-3xl" : "lg:grid-cols-2"}`}>
               {job.results.map((it: any) => {
                 const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
                 const ok = published[it.id];
@@ -599,7 +624,7 @@ export default function Submit4D() {
                       title={it.title}
                       src={previewUrl(it)}
                       ref={(el) => { previewRefs.current[it.id] = el; }}
-                      className="h-56 w-full border-0 bg-black"
+                      className="aspect-video w-full border-0 bg-black"
                       allow="autoplay; fullscreen"
                     />
                     <div className="flex flex-wrap items-center gap-2 p-2.5">
