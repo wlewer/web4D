@@ -15,6 +15,7 @@ import { api } from "@/api/client";
 type ActionGroup = { id: string; name: string; files: File[]; duration: number };
 type ActionCheck = { n: number | null; counts: number[]; loading: boolean; mismatch: boolean; error?: string };
 
+const isPly = (f: File) => f.name.toLowerCase().endsWith(".ply");
 const fmtSize = (n: number) => (n > 1 << 30 ? `${(n / 1073741824).toFixed(2)} GB` : `${(n / 1048576).toFixed(1)} MB`);
 const natural = (a: File, b: File) => {
   const na = Number((a.name.match(/\d+/g) || []).pop() || 0);
@@ -178,7 +179,7 @@ export default function Submit4D() {
   }
 
   function onDir(e: ChangeEvent<HTMLInputElement>) {
-    const list = Array.from(e.target.files || []);
+    const list = Array.from(e.target.files || []).filter(isPly);
     const map = new Map<string, File[]>();
     for (const f of list) {
       const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || "";
@@ -193,14 +194,14 @@ export default function Submit4D() {
   }
 
   function onFiles(e: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || []);
+    const files = Array.from(e.target.files || []).filter(isPly);
     addGroups([{ name: `动作 ${actions.length + 1}`, files }]);
     e.target.value = "";
   }
 
   function onDrop(e: DragEvent) {
     e.preventDefault();
-    const files = Array.from(e.dataTransfer.files || []);
+    const files = Array.from(e.dataTransfer.files || []).filter(isPly);
     addGroups([{ name: `动作 ${actions.length + 1}`, files }]);
   }
 
