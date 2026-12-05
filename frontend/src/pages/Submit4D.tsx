@@ -355,9 +355,9 @@ export default function Submit4D() {
   return (
     <div className="h-full overflow-y-auto px-6 py-3 text-white scrollbar-hide">
       <div className="mx-auto max-w-6xl">
-        <h1 className="mb-2 text-lg font-semibold tracking-wide">4D 资产提交</h1>
-
-        <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h1 className="text-lg font-semibold tracking-wide">4D 资产提交</h1>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
           {stepItems.map((s, i) => {
             const done = s.done;
             const current = !done && i === currentStep;
@@ -373,6 +373,7 @@ export default function Submit4D() {
               </div>
             );
           })}
+          </div>
         </div>
 
         {!job && (
