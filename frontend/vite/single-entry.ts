@@ -540,7 +540,8 @@ function matchMount(reqUrl: string, mounts: Mounts): { prefix: string; sub: stri
 export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plugin {
   const mounts: Mounts = { ...DEFAULT_MOUNTS, ...(options.mounts ?? {}) } as Mounts;
   const projectRoot = options.projectRoot ?? path.resolve(__dirname, "..", "..");
-  const assets = loadAssetPaths(projectRoot);
+  // 构建（vite build）不需要资产目录；sentinel 校验放到 configureServer（仅 dev）。
+  const assets = loadAssetPaths(projectRoot, false);
   const ctx: HostContext = {
     mounts,
     engineRoot: path.join(projectRoot, "engine"),
@@ -557,6 +558,7 @@ export function createWeb4dHostPlugin(options: Web4dHostPluginOptions = {}): Plu
   return {
     name: "web4d-single-entry",
     async configureServer(server) {
+      loadAssetPaths(projectRoot); // dev 启动时严格校验，路径错直接报错
       // Vite 配置热重启会再次进 configureServer，但不会触发 httpServer 的 close。
       // 旧子 Vite（含 watcher）必须显式关闭，否则实例与监听跨重启泄漏
       // （实测表现为 24678 端口 "already in use" 与旧 token 导致客户端 426）。

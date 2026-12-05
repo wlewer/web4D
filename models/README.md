@@ -49,7 +49,7 @@ models/
 
 ## 边界
 
-- 本目录约 **28GB**（含 4DV/Gracia 源与提交状态），**不入库**（`.gitignore` 只放行本 README 与 `catalog.json`）。
+- 本目录约 **29GB**（含 4DV/Gracia 源与提交状态），**不入库**（`.gitignore` 只放行本 README 与 `catalog.json`）。
 - `sources/4dv`、`sources/gracia` 已整体迁入；`runtime/*` 仅保留兼容 junction，别再把新数据写回 runtime。
 - 备份：运行 `scripts\backup-models.bat E:\backup\web4D`（或直接复制本目录），会一并带 1KB 的 `config/asset-paths.json`。
   换机恢复后先跑 `powershell -ExecutionPolicy Bypass -File scripts/relink-assets.ps1` 重建 junction，再跑
