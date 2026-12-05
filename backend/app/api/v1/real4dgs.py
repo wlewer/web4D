@@ -45,6 +45,14 @@ _LOCK = threading.Lock()
 _BUSY_CASES: set[str] = set()
 
 
+def _arg(p: Path) -> str:
+    """子进程参数：仓库内用相对路径，配置到仓库外时用绝对路径。"""
+    try:
+        return str(p.relative_to(_PROJECT)).replace("\\", "/")
+    except ValueError:
+        return str(p)
+
+
 def _claim_case(case: str, kind: str) -> None:
     with _LOCK:
         if case in _BUSY_CASES:
@@ -230,7 +238,7 @@ def _case_info(item: dict) -> dict:
         "window_seconds": window,
         "total_seconds": total or dur,
         "source_file": ply.name if ply else None,
-        "source_ply": str(ply.relative_to(_PROJECT)).replace("\\", "/") if ply else None,
+        "source_ply": _arg(ply) if ply else None,
         "source_mb": round(ply.stat().st_size / 1048576, 1) if ply else 0,
         "onnx": onnx_name if onnx.exists() else None,
         "onnx_mb": round(onnx.stat().st_size / 1048576, 1) if onnx.exists() else 0,
@@ -363,9 +371,9 @@ def build_case(body: BuildBody) -> dict:
 
     def chain() -> None:
         _run(job, [
-            str(_PY), "verify/decode_4dv_ply.py", str(ply.relative_to(_PROJECT)).replace("\\", "/"),
-            "--out", str(npz.relative_to(_PROJECT)).replace("\\", "/"),
-            "--report", str((_VERIFY / f"hq-{slug}-decode.json").relative_to(_PROJECT)).replace("\\", "/"),
+            str(_PY), "verify/decode_4dv_ply.py", _arg(ply),
+            "--out", _arg(npz),
+            "--report", _arg(_VERIFY / f"hq-{slug}-decode.json"),
         ])
         if job["status"] != "done":
             return
@@ -392,8 +400,8 @@ def build_case(body: BuildBody) -> dict:
             job["status"] = "running"
             _run(job, [
                 str(_PY), "verify/clip_window_npz.py",
-                "--npz", str(npz.relative_to(_PROJECT)).replace("\\", "/"),
-                "--out", str(win_npz.relative_to(_PROJECT)).replace("\\", "/"),
+                "--npz", _arg(npz),
+                "--out", _arg(win_npz),
                 "--t0", "0", "--t1", str(window), "--sigma-max", "0.6", "--n", "800000",
             ])
             if job["status"] != "done":
@@ -415,15 +423,15 @@ def build_case(body: BuildBody) -> dict:
         job["status"] = "running"
         cmd = [
             str(_PY), "verify/make_real4dgs_onnx.py",
-            "--npz", str(export_npz.relative_to(_PROJECT)).replace("\\", "/"),
-            "--out", str(onnx.relative_to(_PROJECT)).replace("\\", "/"),
+            "--npz", _arg(export_npz),
+            "--out", _arg(onnx),
             "--n", "800000", "--span", str(span), "--start", str(start),
             "--max-scale", "0.05", "--dt-clamp", "100", "--opacity-gain", "1.2",
-            "--report", str((_VERIFY / f"real4dgs-{slug}-hq-report.json").relative_to(_PROJECT)).replace("\\", "/"),
+            "--report", _arg(_VERIFY / f"real4dgs-{slug}-hq-report.json"),
         ]
         if windowed:
             cmd += ["--native4d", "--compact-color",
-                    "--motion-out", str(onnx.with_suffix(".motion.bin").relative_to(_PROJECT)).replace("\\", "/")]
+                    "--motion-out", _arg(onnx.with_suffix(".motion.bin"))]
         _run(job, cmd)
         # 全片流式：同一任务链继续产出 sequences/<slug>/ 与清单（失败只影响清单，不影响本段资产）
         if job["status"] == "done" and windowed:

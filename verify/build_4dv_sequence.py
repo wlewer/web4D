@@ -18,10 +18,21 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DV = ROOT / "runtime/4dv"
+sys.path.insert(0, str(ROOT / "backend"))
+from app.core.asset_paths import ASSET_PATHS  # noqa: E402
+
+DV = ASSET_PATHS["dv"]
 MANIFEST = DV / "api" / "v1" / "viewer-4dv.json"
-MODELS = ROOT / "models"
+MODELS = ASSET_PATHS["models"]
 SEQ = MODELS / "4DGS" / "sequences"
+
+
+def _arg(p: Path) -> str:
+    """子进程参数：仓库内用相对路径，配置到仓库外时用绝对路径。"""
+    try:
+        return str(p.relative_to(ROOT)).replace("\\", "/")
+    except ValueError:
+        return str(p)
 PY = ROOT / ".venv" / "Scripts" / "python.exe"
 
 
@@ -99,7 +110,7 @@ def main() -> int:
     out_dir, asset_prefix, mf = tier_layout(slug(a.case), a.tier)
     out_dir.mkdir(parents=True, exist_ok=True)
     npz_dir = ROOT / "verify" / "out" / "seq"
-    print(f"[{a.case}] tier={a.tier} out={out_dir.relative_to(ROOT)}", flush=True)
+    print(f"[{a.case}] tier={a.tier} out={_arg(out_dir)}", flush=True)
 
     segs = []
     shared = None  # (center_str, extent) 由第 0 段裁剪后的 pos0 计算
@@ -126,11 +137,11 @@ def main() -> int:
         npz = npz_dir / f"{slug(a.case)}-{name}.npz"
         win = npz_dir / f"{slug(a.case)}-{name}-win.npz"
         print(f"[{a.case} {name}] decode {src.name} -> {npz.name}", flush=True)
-        run([PY, "verify/decode_4dv_ply.py", str(src.relative_to(ROOT)),
-             "--out", str(npz.relative_to(ROOT))], f"decode 段 {name}")
+        run([PY, "verify/decode_4dv_ply.py", _arg(src),
+             "--out", _arg(npz)], f"decode 段 {name}")
         print(f"[{a.case} {name}] clip 0..{dur}s", flush=True)
-        run([PY, "verify/clip_window_npz.py", "--npz", str(npz.relative_to(ROOT)),
-             "--out", str(win.relative_to(ROOT)), "--t0", "0", "--t1", str(dur),
+        run([PY, "verify/clip_window_npz.py", "--npz", _arg(npz),
+             "--out", _arg(win), "--t0", "0", "--t1", str(dur),
              "--sigma-max", a.sigma_max, "--n", str(a.n)], f"clip 段 {name}")
         print(f"[{a.case} {name}] export onnx+motion", flush=True)
         # 全序列共享归一化：段间独立 robust 归一化会让 jazz 出现 22% 尺度突变（实测），
@@ -148,13 +159,13 @@ def main() -> int:
         # 负数开头的值会被 argparse 当成选项（cat center x 为负）→ 必须用 = 形式
         extra = [] if (shared is None or a.no_shared_norm) else [
             f"--norm-center={shared[0]}", f"--norm-extent={shared[1]:.9g}"]
-        run([PY, "verify/make_real4dgs_onnx.py", "--npz", str(win.relative_to(ROOT)),
-             "--out", str(onnx.relative_to(ROOT)), "--n", str(a.n), "--span", str(dur),
+        run([PY, "verify/make_real4dgs_onnx.py", "--npz", _arg(win),
+             "--out", _arg(onnx), "--n", str(a.n), "--span", str(dur),
              "--start", "0", "--max-scale", a.max_scale, "--dt-clamp", "100",
              "--opacity-gain", a.opacity_gain, "--native4d", "--compact-color",
              "--sh-source", a.sh_source,
              "--cov-floor", "5.96e-8" if a.tier == "full" else "2e-8",
-             "--motion-out", str(motion.relative_to(ROOT))]
+             "--motion-out", _arg(motion)]
             + (["--no-clip-pos"] if a.no_clip_pos else [])
             + extra, f"export 段 {name}")
         npz.unlink(missing_ok=True)

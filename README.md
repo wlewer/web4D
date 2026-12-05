@@ -11,7 +11,7 @@ engine/      4DGS 引擎（WebGPU + ONNX Runtime）+ 嵌入 SDK；交付物 = di
 frontend/    控制台（React + Vite，单入口 :5180，开发宿主，不迁移）
 backend/     开发期 FastAPI（资产目录/构建链）
 gpu-worker/  可选 GPU 推理 sidecar（4DAnyone；默认不启动，非测试目录）
-models/      统一模型根（3DGS/、4DGS/，gitignored）
+models/      统一资产根（3DGS/、4DGS/、sources/、state/，gitignored；备份只拷它 + config/）
 runtime/     本机运行时（4dv/、gracia/、gpu-jobs/，gitignored）
 tools/       维护型 CLI；verify/ 门禁与取证；docs/ 规范（容器规范在 docs/spec/）
 scripts/     构建发布（build-engine-bundle.mjs）
@@ -67,7 +67,7 @@ CPU 模式本机实测（i7-1360P / 无 NVIDIA GPU）：6 视角 48 帧约 4.2 �
 cd engine; npm install   # postinstall 会把 onnxruntime 的 wasm 拷到 src/ort/
 cd ../frontend;  npm install
 
-# 2) 模型资产（不入库：`models/` 与 `runtime/` 均为本机数据，见各自 README）
+# 2) 模型资产（不入库：`models/` 为本机数据；`runtime/` 只是兼容链接，见 models/README）
 
 # 3) 一键起 2 个服务（单窗口，两行都"就绪"才算起来）
 cd ..
@@ -233,7 +233,7 @@ cd backend
 ..\.venv\Scripts\python.exe scripts\download_depth_model.py
 ```
 
-模型资产（需要自备 4DV `.c.ply` 源，放进 `runtime/4dv/4dgs/demo/`）：
+模型资产（需要自备 4DV `.c.ply` 源，放进 `models/sources/4dv/4dgs/demo/`）：
 
 ```powershell
 # .c.ply → npz（解码私有格式）
@@ -242,13 +242,13 @@ cd backend
 # npz → ONNX 静态基准 + motion.bin 运动学（原生 4D）
 .venv\Scripts\python.exe verify\make_real4dgs_onnx.py `
   --npz verify\real4dgs-wedding-full.npz `
-  --out engine\public\models\native4d-wedding.onnx `
-  --motion-out engine\public\models\native4d-wedding.motion.bin `
+  --out models\4DGS\masters\native4d-wedding.onnx `
+  --motion-out models\4DGS\masters\native4d-wedding.motion.bin `
   --native4d --n 400000 --span 11 --sigma-clamp 0.02 --opacity-gain 1.6 --dt-clamp 4
 
 # 无 GPU 时离线验证朝向/完整性
 .venv\Scripts\python.exe verify\render_onnx_preview.py `
-  --onnx engine\public\models\native4d-wedding.onnx --out verify\check.png
+  --onnx models\4DGS\masters\native4d-wedding.onnx --out verify\check.png
 ```
 
 ---
@@ -276,7 +276,7 @@ node scripts/check-upstream.mjs   # 上游落后多少 commit / 我们改了哪�
 
 ## 五、仓库结构
 
-与文首「仓库结构」一致；本轮已把运行时数据收进 `runtime/`、模型收进 `models/`、
+与文首「仓库结构」一致；本轮已把运行时数据统一进 `models/{sources,state}`、`runtime/` 仅保留兼容链接、
 引擎目录改名 `engine/`。第三方参照克隆仍放 `vendors/`（不入库，仅 NOTICE 台账入库）。
 
 关键文档：
@@ -300,14 +300,14 @@ cd .. && node verify\check_rotation_math.mjs
 
 # 原生 4D 求值正确性（CPU 复现 GPU 公式，含阴性对照）
 .venv\Scripts\python.exe verify\check_native4d.py `
-  --onnx engine\public\models\native4d-wedding.onnx `
-  --motion engine\public\models\native4d-wedding.motion.bin `
+  --onnx models\4DGS\masters\native4d-wedding.onnx `
+  --motion models\4DGS\masters\native4d-wedding.motion.bin `
   --duration 11 --times 0,2,4,6,8,11
 
 # .4dgs 容器：打包 + 13 项判据 + 7 项阴性对照
 .venv\Scripts\python.exe verify\check_4dgs_container.py `
-  --onnx engine\public\models\native4d-wedding.onnx `
-  --motion engine\public\models\native4d-wedding.motion.bin
+  --onnx models\4DGS\masters\native4d-wedding.onnx `
+  --motion models\4DGS\masters\native4d-wedding.motion.bin
 
 # .4dgs 容器：Python ↔ TypeScript 双实现对照（依赖上一步的摘要）
 node verify\check_4dgs_ts.mjs
