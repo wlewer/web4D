@@ -12,21 +12,34 @@ import {
 } from "lucide-react";
 import { api } from "@/api/client";
 
-type ActionGroup = { id: string; name: string; files: File[]; duration: number };
+type ActionGroup = { id: string; name: string; files: File[]; duration: number; staticFps: number | null };
 type ActionCheck = { n: number | null; counts: number[]; loading: boolean; mismatch: boolean; error?: string };
 
 const isPly = (f: File) => f.name.toLowerCase().endsWith(".ply");
+const seqFps = (name: string) => {
+  const m = name.match(/_([0-9]+(?:\.[0-9]+)?)fps$/i);
+  return m ? Number(m[1]) : null;
+};
 const fmtSize = (n: number) => (n > 1 << 30 ? `${(n / 1073741824).toFixed(2)} GB` : `${(n / 1048576).toFixed(1)} MB`);
 const natural = (a: File, b: File) => {
   const na = Number((a.name.match(/\d+/g) || []).pop() || 0);
   const nb = Number((b.name.match(/\d+/g) || []).pop() || 0);
   return na - nb || a.name.localeCompare(b.name);
 };
+/** Mode C 标准：1s=13 帧（默认），2s=25 帧（例外）。 */
+const staticFrameHint = (n: number) => {
+  if (n === 13) return "标准 1s 动作 · 13 帧";
+  if (n === 25) return "2s 动作 · 25 帧（仅在 1s 不够时使用）";
+  if (n < 13) return `样片 ${n} 帧 · 标准动作 1s=13 帧`;
+  if (n < 25) return `${n} 帧 · 标准为 13（1s）或 25（2s）`;
+  return `${n} 帧 · 超过 2s 标准，预载会明显变慢`;
+};
 
 export default function Submit4D() {
   const dirRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const posterRef = useRef<HTMLInputElement>(null);
+  const previewRefs = useRef<Record<string, HTMLIFrameElement | null>>({});
   const pollRef = useRef<number | null>(null);
   const [actions, setActions] = useState<ActionGroup[]>([]);
   const [title, setTitle] = useState("");
@@ -131,6 +144,15 @@ export default function Submit4D() {
   function previewUrl(it: any): string {
     const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
     const bbox = Array.isArray(it.bbox) && it.bbox.length === 2 ? it.bbox.flat().join(",") : "";
+    if (it.mode === "static-3dgs-sequence" && it.sequence_rel) {
+      const qs = new URLSearchParams({
+        frames: `/engine/models/${it.sequence_rel}`,
+        duration: String(it.duration || 4),
+        name: it.title || "preview",
+        orbit: "0", embed: "1", selfplay: "1", fit: "1",
+      });
+      return `/engine/?${qs.toString()}`;
+    }
     const q = new URLSearchParams({
       asset: `/engine/models/${it.asset_rel}`,
       motion: `/engine/models/${it.motion_rel}`,
@@ -145,9 +167,25 @@ export default function Submit4D() {
 
   async function publishItem(it: any) {
     const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
+    let camera: number[] | undefined;
+    try {
+      const win = previewRefs.current[it.id]?.contentWindow as any;
+      if (win?.__web4dReady) {
+        const st = win.__web4dCameraState?.();
+        if (st?.position?.length === 3 && st?.center?.length === 3) {
+          const d = Math.hypot(
+            st.position[0] - st.center[0],
+            st.position[1] - st.center[1],
+            st.position[2] - st.center[2],
+          );
+          // 预览未完成投影初始化时可能给出非法距离，宁可不存也不要存坏镜头
+          if (Number.isFinite(d) && d > 1e-3 && d < 1e4) camera = [...st.position, ...st.center];
+        }
+      }
+    } catch { /* 跨域/预览未就绪：退回自动取景 */ }
     setPubBusy(it.id); setError("");
     try {
-      await api.publishSubmission(it.id, { rotation: pose.rot, position: pose.pos, scale: pose.scale });
+      await api.publishSubmission(it.id, { rotation: pose.rot, position: pose.pos, scale: pose.scale, camera });
       setPublished((p) => ({ ...p, [it.id]: true }));
     } catch (e: any) {
       setError(e?.response?.data?.detail || e.message || "发布失败");
@@ -159,6 +197,14 @@ export default function Submit4D() {
   const totalFiles = actions.reduce((n, a) => n + a.files.length, 0);
   const totalBytes = actions.reduce((n, a) => n + a.files.reduce((s, f) => s + f.size, 0), 0);
 
+  const staticMode = actions.length > 0 && actions.every((a) => a.staticFps !== null);
+  const effectiveFps = staticMode ? (actions[0].staticFps ?? fps) : fps;
+  const staticFpsSet = new Set(actions.map((a) => a.staticFps).filter((v): v is number => v !== null));
+
+  useEffect(() => {
+    if (staticMode && effectiveFps !== fps) setFps(effectiveFps);
+  }, [staticMode, effectiveFps, fps]);
+
   function addGroups(groups: { name: string; files: File[] }[]) {
     setActions((prev) => {
       const names = new Set(prev.map((a) => a.name));
@@ -168,11 +214,18 @@ export default function Submit4D() {
           .filter((g) => g.files.length)
           .map((g) => {
             let name = g.name || `动作 ${prev.length + 1}`;
+            const staticFps = seqFps(g.name);
             let i = 2;
             while (names.has(name)) name = `${g.name || "动作"}-${i++}`;
             names.add(name);
             const files = [...g.files].sort(natural);
-            return { id: `${Date.now()}-${Math.random()}`, name, files, duration: Math.max(0.5, +(((files.length - 1) / Math.max(1, fps)).toFixed(2))) };
+            const gFps = staticFps ?? fps;
+            const rawDur = (files.length - 1) / Math.max(1, gFps);
+            // Mode C 时长严格 = (N-1)/fps；canonical 保留 0.5s 下限避免误传极短动作
+            const duration = staticFps !== null
+              ? Math.max(0.05, +rawDur.toFixed(3))
+              : Math.max(0.5, +rawDur.toFixed(2));
+            return { id: `${Date.now()}-${Math.random()}`, name, files, duration, staticFps };
           }),
       ];
     });
@@ -209,9 +262,15 @@ export default function Submit4D() {
     if (!title.trim()) return "请填写作品名称";
     if (!license) return "请确认拥有素材授权";
     if (!actions.length) return "请至少添加一个动作";
+    if (staticMode && staticFpsSet.size > 1) return "所有逐帧序列动作必须使用同一 FPS（供应商规范为 12fps）";
     for (const a of actions) {
       if (a.files.length < 2) return `动作「${a.name}」至少需要 2 帧`;
       const c = checks[a.id];
+      if (staticMode) {
+        if (c?.error) return `动作「${a.name}」${c.error}`;
+        if (!(a.duration > 0)) return `动作「${a.name}」时长必须 >0`;
+        continue;
+      }
       if (c?.loading) return `动作「${a.name}」正在校验 PLY 点数…`;
       if (c?.error) return `动作「${a.name}」${c.error}`;
       if (c?.mismatch) return `动作「${a.name}」帧点数不一致：${[...new Set(c.counts)].slice(0, 3).join(" / ")}…；同一动作所有帧必须点数相同`;
@@ -219,7 +278,7 @@ export default function Submit4D() {
       if (!(a.duration > 0)) return `动作「${a.name}」时长必须 >0`;
     }
     return "";
-  }, [title, license, actions, allowFew, checks]);
+  }, [title, license, actions, allowFew, checks, staticMode]);
 
   async function submit() {
     if (valid) { setError(valid); return; }
@@ -236,7 +295,8 @@ export default function Submit4D() {
       offset += a.files.length;
     }
     form.append("config", JSON.stringify({
-      title: title.trim(), description, fps, license_ok: license, allow_few_frames: allowFew, actions: specs,
+      title: title.trim(), description, mode: staticMode ? "static-3dgs-sequence" : "canonical",
+      fps: effectiveFps, license_ok: license, allow_few_frames: staticMode || allowFew, actions: specs,
     }));
     if (poster) form.append("poster", poster);
     try {
@@ -328,7 +388,7 @@ export default function Submit4D() {
                   <FileStack className="h-3.5 w-3.5" /> 选择 PLY 文件（临时测试）
                 </button>
               </div>
-              <div className="mt-3 text-[10px] text-white/30">正式交付：一个动作至少 12 帧，推荐 24–48 帧；所有帧点数必须一致。</div>
+              <div className="mt-3 text-[10px] text-white/30">供应商交付：选模型根目录或单个 *_12fps 动作文件夹，页面自动按动作拆分；标准动作为 1s/13 帧（或 2s/25 帧），点数允许不同。</div>
               <input ref={dirRef} type="file" multiple accept=".ply" className="hidden" onChange={onDir} />
               <input ref={fileRef} type="file" multiple accept=".ply" className="hidden" onChange={onFiles} />
             </div>
@@ -341,7 +401,10 @@ export default function Submit4D() {
             {actions.map((a) => {
               const check = checks[a.id];
               const short = a.files.length < 12;
-              const autoDuration = Math.max(0.5, +(((a.files.length - 1) / Math.max(1, fps)).toFixed(2)));
+              const rawAuto = (a.files.length - 1) / Math.max(1, fps);
+              const autoDuration = a.staticFps !== null
+                ? Math.max(0.05, +rawAuto.toFixed(3))
+                : Math.max(0.5, +rawAuto.toFixed(2));
               return (
                 <div key={a.id} className={`glass rounded-xl border p-3 ${short || check?.mismatch ? "border-amber-400/25" : "border-white/10"}`}>
                   <div className="flex items-start gap-2">
@@ -367,16 +430,18 @@ export default function Submit4D() {
                     <span className="min-w-0 max-w-[55%] truncate" title={`${a.files[0]?.name} → ${a.files[a.files.length - 1]?.name}`}>
                       {a.files[0]?.name} → {a.files[a.files.length - 1]?.name}
                     </span>
-                    <span>{short ? `建议 ≥12 帧（当前 ${a.files.length}/12）` : "帧数达标"}</span>
+                    <span>{a.staticFps !== null
+                      ? staticFrameHint(a.files.length)
+                      : (short ? `建议 ≥12 帧（当前 ${a.files.length}/12）` : "帧数达标")}</span>
                   </div>
 
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
                     {check?.loading && <span className="text-white/40">正在校验 PLY 头…</span>}
                     {!check?.loading && check?.error && <span className="text-red-300">{check.error}</span>}
                     {!check?.loading && check?.mismatch && (
-                      <span className="inline-flex items-center gap-1 rounded bg-red-500/10 px-2 py-1 text-red-200">
-                        <AlertCircle className="h-3 w-3" /> 点数不一致：{[...new Set(check.counts)].slice(0, 3).map((n) => n.toLocaleString()).join(" / ")}…
-                      </span>
+                      a.staticFps !== null
+                        ? <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-1 text-emerald-200"><CheckCircle2 className="h-3 w-3" /> 逐帧静态序列：允许点数不同</span>
+                        : <span className="inline-flex items-center gap-1 rounded bg-red-500/10 px-2 py-1 text-red-200"><AlertCircle className="h-3 w-3" /> 点数不一致：{[...new Set(check.counts)].slice(0, 3).map((n) => n.toLocaleString()).join(" / ")}…</span>
                     )}
                     {!check?.loading && !check?.error && !check?.mismatch && check?.n && (
                       <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-1 text-emerald-200">
@@ -388,14 +453,24 @@ export default function Submit4D() {
                   {short && (
                     <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-400/15 bg-amber-400/[0.06] px-2.5 py-2 text-[10px] leading-4 text-amber-100/85">
                       <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span>当前只有 {a.files.length} 帧，σT 不可辨识。请补到 12 帧以上；仅测试可勾选右侧“允许少帧”。</span>
+                      {a.staticFps !== null
+                        ? <span>标准动作为 1s / 13 帧（或 2s / 25 帧）；当前 {a.files.length} 帧可先预览，正式交付请按标准补齐。</span>
+                        : <span>当前只有 {a.files.length} 帧，σT 不可辨识。请补到 12 帧以上；仅测试可勾选右侧“允许少帧”。</span>}
+                    </div>
+                  )}
+                  {a.staticFps !== null && a.files.length > 25 && (
+                    <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-400/15 bg-amber-400/[0.06] px-2.5 py-2 text-[10px] leading-4 text-amber-100/85">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>超过 2s / 25 帧标准：可上传，但 4D 预载会变慢；如非必须，请压到 13 或 25 帧。</span>
                     </div>
                   )}
 
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <label className="text-[10px] text-white/45">时长</label>
                     <input
-                      type="number" min={0.5} step={0.1} value={a.duration} disabled={busy}
+                      type="number" min={a.staticFps !== null ? 0.05 : 0.5}
+                      step={a.staticFps !== null ? 0.001 : 0.1}
+                      value={a.duration} disabled={busy}
                       onChange={(e) => setActions((prev) => prev.map((x) => x.id === a.id ? { ...x, duration: Number(e.target.value) } : x))}
                       className={`${inputCls} !w-24 !py-1`}
                     />
@@ -443,7 +518,7 @@ export default function Submit4D() {
               {posterUrl && <img src={posterUrl} alt="poster" className="mt-2 h-24 w-full rounded-lg object-cover opacity-80" />}
             </div>
 
-            {!!shortActions.length && (
+            {!staticMode && !!shortActions.length && (
               <label className="flex items-start gap-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-2.5 text-[11px] leading-5 text-amber-100/80">
                 <input type="checkbox" checked={allowFew} disabled={busy} onChange={(e) => setAllowFew(e.target.checked)} className="mt-0.5" />
                 <span>仅测试：允许少于 12 帧（σT 不可辨识，动作时间窗可能不准）。正式交付请补足帧数。</span>
@@ -501,18 +576,19 @@ export default function Submit4D() {
           <div className="glass mt-4 rounded-2xl p-4">
             <div className="mb-1 text-sm font-medium">动作预览与朝向纠正</div>
             <div className="mb-3 text-[11px] leading-5 text-white/45">
-              每个动作是一个 4D 文件（ONNX + motion.bin）；先在这里看时间轴/拖动视角，调整 X/Y/Z 初始旋转，确认后才上墙。
+              逐帧静态序列直接按时间轴播放；拖到满意视角后点“确认上墙”，当前镜头会一起保存为海报与开场取景。
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               {job.results.map((it: any) => {
                 const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
                 const ok = published[it.id];
-                const few = Number(it.frames || 0) > 0 && Number(it.frames) < 12;
+                const few = it.mode !== "static-3dgs-sequence" && Number(it.frames || 0) > 0 && Number(it.frames) < 12;
                 return (
                   <div key={it.id} className="overflow-hidden rounded-xl border border-white/10 bg-black/20">
                     <iframe
                       title={it.title}
                       src={previewUrl(it)}
+                      ref={(el) => { previewRefs.current[it.id] = el; }}
                       className="h-56 w-full border-0 bg-black"
                       allow="autoplay; fullscreen"
                     />

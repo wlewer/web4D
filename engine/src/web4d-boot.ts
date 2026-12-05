@@ -807,6 +807,16 @@ function clampMotionSigma(packed: Uint32Array, cap: number): { changed: number }
 let app: any = null;
 /** 原生 4D 的 pointCloud：有值表示时间由 GPU 求值，applyTime 直接写 uniform */
 let native4dPC: any = null;
+type FrameSeqState = {
+  duration: number; fps: number; index: number;
+  list: { t?: number; asset: string }[];
+  base: URL;
+  entries: (any | null)[];            // 未加载的帧为 null
+  loads: Map<number, Promise<any>>;   // 正在加载的帧（去重）
+  failed: Set<number>;
+  target: number;                     // 时间轴当前想要的帧
+};
+let frameSeq: FrameSeqState | null = null;
 let playing = false;
 let t = 0;
 let lastTs = 0;
@@ -823,6 +833,8 @@ type SeqItem = SeqSeg & { asset: string; motion: string };
 type SeqEntry = { id: string; entry: any; pc: any };
 const SEQ_MAX_FAILS = 5;
 const SEQ_URL = ASSET.seq || '';
+/** Mode C：逐帧静态 3DGS 清单 URL */
+const FRAMES_URL = new URLSearchParams(location.search).get('frames') || '';
 let seq: {
   segs: SeqItem[];
   duration: number;
@@ -1063,6 +1075,26 @@ function applyTime(next: number) {
   t = ((next % 1) + 1) % 1;
   slider.value = t.toFixed(3);
   timeValue.textContent = t.toFixed(3);
+  if (frameSeq) {
+    // N 帧清单覆盖 (N-1)/fps 秒：按 time_00000..time_0000N-1 等间隔取最近帧，
+    // 首尾帧是循环接缝（末帧==首帧姿态），round 保证每帧显示约 1/fps 秒。
+    const fs = frameSeq;
+    const last = fs.list.length - 1;
+    const idx = Math.min(last, Math.max(0, Math.round(t * last)));
+    fs.target = idx;
+    if (fs.entries[idx]) {
+      if (idx !== fs.index) showFrame(idx);
+    } else if (!fs.failed.has(idx)) {
+      // 目标帧还没预载到：保留上一帧画面，优先加载，到达后再切
+      paintFrameStatus();
+      void loadFrame(idx)
+        .then(() => { if (frameSeq === fs && fs.target === idx) showFrame(idx); })
+        .catch(() => { if (frameSeq === fs) paintFrameStatus(true); });
+    } else {
+      paintFrameStatus(true);
+    }
+    return;
+  }
   // 原生 4D 路径不走 ONNX 时间（否则每帧触发一次推理，正是要消灭的开销）
   if (app && !ASSET.motion) app.setDynamicAnimationTime(t);
   // 原生 4D 路径：把归一化时间换算成资产时域秒数，写进 Time4D uniform。
@@ -1084,9 +1116,21 @@ function applyTime(next: number) {
 function loop(ts: number) {
   if (!playing) return;
   if (lastTs) {
-    const speed = Number(speedSelect.value) || 1;
-    applyTime(t + ((ts - lastTs) / 1000) * speed / cycleSeconds);
-    syncAudio(false);
+    // 逐帧序列还在预载：先停住时间轴（首帧已可见），避免播放追着未加载帧跳。
+    // 失败帧计入“已处理”，否则一帧坏就永远不开播。
+    if (frameSeq) {
+      const settled = frameSeq.entries.filter(Boolean).length + frameSeq.failed.size;
+      if (settled < frameSeq.list.length) paintFrameStatus();
+      else {
+        const speed = Number(speedSelect.value) || 1;
+        applyTime(t + ((ts - lastTs) / 1000) * speed / cycleSeconds);
+        syncAudio(false);
+      }
+    } else {
+      const speed = Number(speedSelect.value) || 1;
+      applyTime(t + ((ts - lastTs) / 1000) * speed / cycleSeconds);
+      syncAudio(false);
+    }
   }
   lastTs = ts;
   rafId = requestAnimationFrame(loop);
@@ -1127,6 +1171,30 @@ function applyCamera() {
  * 只读 bbox 不重建相机，轨道控制器仍可继续拖拽/缩放。
  */
 const FIT_CAM = new URLSearchParams(location.search).get('fit') === '1';
+/** 上墙时保存的镜头 [px,py,pz,tx,ty,tz]（引擎世界系）；优先于 fit/默认机位。 */
+const SAVED_CAM = (() => {
+  const raw = new URLSearchParams(location.search).get('cam');
+  if (!raw) return null;
+  const v = raw.split(',').map(Number);
+  return v.length === 6 && v.every(Number.isFinite) ? v : null;
+})();
+
+function applySavedCamera(): boolean {
+  if (!SAVED_CAM || userTookControl) return false;
+  const cm = app?.getCameraManager?.();
+  const cam = cm?.getCamera?.();
+  const ctl: any = cm?.getController?.();
+  if (!cm || !cam?.positionV || !ctl?.center) return false;
+  ctl.center[0] = SAVED_CAM[3]; ctl.center[1] = SAVED_CAM[4]; ctl.center[2] = SAVED_CAM[5];
+  if (ctl.shift) { ctl.shift[0] = 0; ctl.shift[1] = 0; }
+  if (ctl.rotation) { ctl.rotation[0] = 0; ctl.rotation[1] = 0; ctl.rotation[2] = 0; }
+  if ('scroll' in ctl) ctl.scroll = 0;
+  cam.positionV[0] = SAVED_CAM[0];
+  cam.positionV[1] = SAVED_CAM[1];
+  cam.positionV[2] = SAVED_CAM[2];
+  orbitYawInited = false;
+  return true;
+}
 /** 提交页把该动作 ONNX 的 pos_bbox（归一化后）带进来：动态点云的 bbox 是固定 [-1,1] 占位值，不能用于取景。 */
 const FIT_BBOX = (() => {
   const raw = new URLSearchParams(location.search).get('bbox');
@@ -1179,10 +1247,15 @@ function fitCamera(): boolean {
   const cam = cm?.getCamera?.();
   if (!cm || !cam?.positionV) return false;
 
-  const fovY = Number(cm.getFrustumInfo?.()?.fov) || (50 * Math.PI) / 180;
-  const aspect = Number(cm.getViewportInfo?.()?.aspect) || 16 / 9;
+  const rawFov = Number(cm.getFrustumInfo?.()?.fov);
+  // 隐藏 iframe/首帧时投影矩阵可能还没建立：fov 可能是 0、巨大角度或 NaN，
+  // 都会把 dist 算成 1e13 量级。只接受 6°–115° 的合理范围。
+  const fovY = Number.isFinite(rawFov) && rawFov > 0.1 && rawFov < 2.0 ? rawFov : (50 * Math.PI) / 180;
+  const rawAspect = Number(cm.getViewportInfo?.()?.aspect);
+  const aspect = Number.isFinite(rawAspect) && rawAspect > 0.1 ? rawAspect : 16 / 9;
   const fovX = 2 * Math.atan(Math.tan(fovY / 2) * aspect);
   const dist = Math.max(half[1] / Math.tan(fovY / 2), half[0] / Math.tan(fovX / 2)) * 1.12 + half[2];
+  (globalThis as any).__web4dFitInfo = { fovY, aspect, half: [...half], dist, center: [...c] };
 
   // 轨道中心必须同步到 bbox 中心，否则控制器下一帧仍绕原点转。
   const ctl: any = cm.getController?.();
@@ -1304,6 +1377,7 @@ function onCanvasDoubleClick(e: MouseEvent): void {
 
 /** 提交资产走 fit，其余资产保持原厂机位；fit 失败时回落到默认机位。 */
 function applyOrFitCamera() {
+  if (applySavedCamera()) return;
   if (FIT_CAM && fitCamera()) return;
   applyCamera();
 }
@@ -1424,6 +1498,9 @@ let gpuFailed = false;
 
 const assetInfo = (): AssetInfo | null => {
   if (!viewerReady) return null;
+  if (frameSeq) {
+    return { main: FRAMES_URL, duration: ASSET.duration, name: ASSET.name, backend: 'static-3dgs-sequence' };
+  }
   const info: AssetInfo = {
     main: MODEL_URL,
     duration: ASSET.duration,
@@ -1800,6 +1877,266 @@ function progress(phase: 'init' | 'download' | 'infer' | 'attach' | 'done', rati
   postToHost({ type: 'progress', phase, ratio, ...(message ? { message } : {}) });
 }
 
+/** Mode C：加载逐帧静态 3DGS 清单。首帧同步就绪，其余帧后台按需加载。 */
+let frameLoadChain: Promise<any> = Promise.resolve();
+
+function nearestFrame(fs: FrameSeqState): number {
+  const n = fs.list.length;
+  for (let d = 1; d < n; d++) {
+    const a = fs.target + d;
+    if (a < n && !fs.entries[a] && !fs.failed.has(a)) return a;
+    const b = fs.target - d;
+    if (b >= 0 && !fs.entries[b] && !fs.failed.has(b)) return b;
+  }
+  return -1;
+}
+
+function frameStatus(): string {
+  const fs = frameSeq!;
+  const loaded = fs.entries.filter(Boolean).length;
+  if (loaded >= fs.list.length) {
+    return `就绪 · ${fs.list.length} 帧逐帧 3DGS · 约 ${viewerPointCount} 点/帧 · 拖时间轴逐帧播放`;
+  }
+  if (!fs.entries[fs.target]) {
+    if (fs.failed.has(fs.target)) {
+      return `第 ${fs.target + 1}/${fs.list.length} 帧加载失败 · 已保留上一帧（已就绪 ${loaded} 帧）`;
+    }
+    return `正在加载第 ${fs.target + 1}/${fs.list.length} 帧…（已就绪 ${loaded} 帧，后台预载中）`;
+  }
+  return `就绪 · 第 ${fs.index + 1}/${fs.list.length} 帧 · 后台预载 ${loaded}/${fs.list.length}`;
+}
+
+function paintFrameStatus(error = false) {
+  if (frameSeq) setStatus(frameStatus(), error);
+}
+
+function showFrame(idx: number) {
+  const fs = frameSeq;
+  if (!fs) return;
+  const e = fs.entries[idx];
+  if (!e) return;
+  for (let i = 0; i < fs.entries.length; i++) {
+    const it = fs.entries[i];
+    if (it) it.visible = i === idx;
+  }
+  fs.index = idx;
+  viewerPointCount = e.pointCount || viewerPointCount;
+  paintFrameStatus();
+}
+
+function loadFrame(i: number): Promise<any> {
+  const fs = frameSeq;
+  if (!fs) return Promise.reject(new Error('无逐帧序列'));
+  const existing = fs.entries[i];
+  if (existing) return Promise.resolve(existing);
+  const inflight = fs.loads.get(i);
+  if (inflight) return inflight;
+  const p = frameLoadChain.then(async () => {
+    // 串行链上可能已被别的请求加载完
+    if (frameSeq?.entries[i]) return frameSeq.entries[i];
+    const urlFrame = new URL(fs.list[i].asset, fs.base).toString();
+    const before = (app.getFullModels?.() ?? []).length;
+    await app.loadGaussian(urlFrame);
+    const all = app.getFullModels?.() ?? [];
+    // app.loadModel 内部会吞掉加载异常（只弹 showError），这里用注册数量判定成败
+    if (all.length !== before + 1) throw new Error(`帧 ${i + 1} 加载失败：${fs.list[i].asset}`);
+    const e = all[all.length - 1];
+    if (!e) throw new Error(`帧 ${i} 未注册`);
+    e.visible = false;
+    // fixModel() 的 fixApplied 只跑一次：之后后台加载的帧必须自己继承当前模型变换，
+    // 否则未套 FIX 的帧会倒立/错位（实测第 2 帧起倒立）。
+    // 以已加载帧的 transform 为准，兼容用户在加载期间手动旋转/预设。
+    const refPc = fs.entries.find(Boolean)?.pointCloud;
+    // 首帧加载时 fixModel 还没跑，参考帧的 transform 仍是 identity；此时必须用 POSE_MAT。
+    const mat = fixApplied && refPc?.transform ? refPc.transform : POSE_MAT;
+    try {
+      e.pointCloud?.setTransform?.(Float32Array.from(mat));
+    } catch { /* 不支持则保持原样 */ }
+    fs.entries[i] = e;
+    fs.loads.delete(i);
+    return e;
+  }).catch((err) => {
+    fs.loads.delete(i);
+    fs.failed.add(i);
+    throw err;
+  });
+  fs.loads.set(i, p);
+  frameLoadChain = p.catch(() => undefined);
+  return p;
+}
+
+/** 后台预载：始终优先当前帧附近；播放推进时自动改追新位置。 */
+async function pumpFrames(seq: FrameSeqState): Promise<void> {
+  while (frameSeq === seq) {
+    const idx = nearestFrame(seq);
+    if (idx < 0) break;
+    progress('download', 0.55 + 0.4 * seq.entries.filter(Boolean).length / seq.list.length,
+      `逐帧预载 ${seq.entries.filter(Boolean).length + 1}/${seq.list.length}`);
+    try {
+      await loadFrame(idx);
+      paintModeCPanel();
+    } catch (e) {
+      console.warn('[web4D] 帧加载失败', idx, e);
+    }
+  }
+  if (frameSeq === seq) {
+    // 自检/自愈：同一动作所有帧必须共用同一 model transform，否则播放时会出现
+    // “第 1 帧正常、后面倒立/错位”。发现漂移就按首帧矩阵拉齐并告警。
+    const loaded = seq.entries.filter(Boolean) as any[];
+    const ref = loaded[0]?.pointCloud?.transform as Float32Array | undefined;
+    if (ref) {
+      let bad = 0;
+      for (const e of loaded) {
+        const m = e.pointCloud?.transform as Float32Array | undefined;
+        if (!m) continue;
+        const diff = Array.from(m).some((vv, i) => Math.abs(vv - ref[i]) > 1e-3);
+        if (diff) {
+          bad++;
+          try { e.pointCloud.setTransform(Float32Array.from(ref)); } catch { /* ignore */ }
+        }
+      }
+      if (bad) {
+        const msg = `逐帧序列有 ${bad} 帧变换矩阵与首帧不一致，已自动拉齐（供应商应保证同一世界坐标/朝向）`;
+        console.warn('[web4D]', msg);
+        postToHost({ type: 'warn', message: msg });
+      }
+    }
+    paintModeCPanel();
+    paintFrameStatus();
+  }
+}
+
+let stageHideTimer = 0;
+
+/** 3D→4D 双阶段 HUD：首帧就是“3D 已就绪”，其余帧进度单独一条。 */
+function paintStageHud() {
+  const hud = document.getElementById('stageHud');
+  const fs = frameSeq;
+  if (!hud) return;
+  if (!fs) { hud.hidden = true; return; }
+  const total = fs.list.length;
+  const loaded = fs.entries.filter(Boolean).length;
+  const failed = fs.failed.size;
+  const settled = loaded + failed;
+  const done = settled >= total;
+  const pct = total ? Math.round((settled / total) * 100) : 0;
+  const q = (id: string) => document.getElementById(id);
+
+  hud.hidden = false;
+  hud.classList.remove('fading');
+  const set = (id: string, text: string) => { const el = q(id); if (el) el.textContent = text; };
+  set('stage3dInfo', `${viewerPointCount.toLocaleString()} 点 · 已就绪`);
+  set('stage4dInfo', `${loaded}/${total} · ${pct}%${failed ? ` · ${failed} 帧失败` : ''}`);
+  set('stageState', done ? (failed ? '4D 部分就绪' : '4D 已就绪') : '3D 就绪 · 4D 载入中');
+  set('stageHint', done
+    ? (failed ? '仍有失败帧，已保留上一帧；请让供应商补帧' : '4D 已就绪 · 自动播放')
+    : '现在看到的是 3D 静帧；4D 预载完成后自动播放');
+  const fill = q('stage4dFill') as HTMLElement | null;
+  if (fill) fill.style.width = `${pct}%`;
+
+  const spin = q('stage4dSpin');
+  if (done) {
+    hud.classList.add('complete');
+    if (spin) { spin.className = 'stage-tick'; spin.textContent = '✓'; }
+    if (!stageHideTimer) {
+      stageHideTimer = window.setTimeout(() => {
+        hud.classList.add('fading');
+        window.setTimeout(() => { hud.hidden = true; }, 500);
+      }, 2400);
+    }
+  } else {
+    hud.classList.remove('complete');
+    if (spin) { spin.className = 'stage-spin'; spin.textContent = ''; }
+  }
+}
+
+function paintModeCPanel() {
+  const fs = frameSeq;
+  if (!fs) return;
+  const badge = document.getElementById('backendBadge');
+  if (badge) badge.textContent = 'WebGPU · 逐帧静态 3DGS';
+  const note = document.getElementById('sourceNote');
+  if (note) {
+    note.replaceChildren();
+    for (const line of [
+      `逐帧静态 3DGS 序列：${fs.list.length} 帧，每帧一个完整 PLY`,
+      `按 ${fs.fps}fps 时间轴切换；不拟合、不转码、不做 ONNX 推理`,
+      '点数允许逐帧不同（Mode C）',
+    ]) {
+      const d = document.createElement('div');
+      d.textContent = line;
+      note.appendChild(d);
+    }
+  }
+  const row = document.getElementById('assetSelectRow');
+  if (row) row.style.display = 'none';
+  const name = document.getElementById('assetName');
+  if (name) name.textContent = `${(ASSET as any).name || 'sequence'} · sequence.json`;
+  const cnt = document.getElementById('assetCount');
+  if (cnt) {
+    const pts = (fs.entries.filter(Boolean) as any[]).map((e) => e.pointCount || 0).filter(Boolean);
+    const lo = pts.length ? Math.min(...pts) : 0;
+    const hi = pts.length ? Math.max(...pts) : 0;
+    cnt.textContent = lo && lo !== hi
+      ? `${fs.list.length} 帧 · 每帧独立静态 3DGS（${lo.toLocaleString()}–${hi.toLocaleString()} 点）`
+      : `${fs.list.length} 帧 · 每帧独立静态 3DGS（约 ${hi.toLocaleString()} 点）`;
+  }
+  const infer = document.getElementById('assetInfer');
+  if (infer) infer.textContent = '无推理 · 时间轴切换整帧';
+  let ch = (globalThis as { __web4dShChannels?: number }).__web4dShChannels;
+  let deg = (globalThis as { __web4dShDeg?: number }).__web4dShDeg;
+  const e0 = fs.entries.find(Boolean) as any;
+  const pd = e0?.pointCloud?.shDeg;
+  if (typeof deg !== 'number' && typeof pd === 'number') {
+    deg = pd;
+    if (!ch) ch = 3 * (pd + 1) ** 2;
+  }
+  if (!ch && e0?.colorChannels) ch = e0.colorChannels;
+  const sh = document.getElementById('assetSh');
+  if (sh && typeof deg === 'number') {
+    sh.textContent = `deg${deg}（${ch ?? '?'}ch）`;
+  }
+  const src = document.getElementById('assetSource');
+  if (src) src.textContent = '用户提交 · 逐帧静态 3DGS · 无 canonical 拟合';
+  paintStageHud();
+}
+
+async function loadFrameSequence(url: string): Promise<void> {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`帧清单 HTTP ${res.status}`);
+  const mf = await res.json() as {
+    v?: number; duration?: number; fps?: number; case?: string;
+    frames?: { t?: number; asset: string }[];
+  };
+  const list = (mf.frames || []).filter((f) => f && f.asset);
+  if (list.length < 2) throw new Error('逐帧清单少于 2 帧');
+  const base = new URL(url, location.href);
+  const duration = Number(mf.duration) || (list.length - 1) / (Number(mf.fps) || 12);
+  const fps = Number(mf.fps) || 12;
+  (ASSET as any).duration = duration;
+  (ASSET as any).name = mf.case || ASSET.name;
+  (ASSET as any).autoOrbit = false;
+  cycleSeconds = duration;
+  const seq: FrameSeqState = {
+    duration, fps, index: 0, list, base,
+    entries: new Array(list.length).fill(null),
+    loads: new Map(), failed: new Set(), target: 0,
+  };
+  frameSeq = seq;
+  (window as any).__web4dFrameSeq = seq;
+  // 首帧同步加载：先出画面、先 ready；其余帧不阻塞首屏，也不反复掀遮罩。
+  progress('download', 0.3, '加载首帧');
+  app.setLoadingUIEnabled?.(true);
+  const first = await loadFrame(0);
+  first.visible = true;
+  viewerPointCount = first.pointCount || 0;
+  paintModeCPanel();
+  paintFrameStatus();
+  progress('attach', 0.9, '首帧已就绪，后台预载其余帧');
+  app.setLoadingUIEnabled?.(false);
+  void pumpFrames(seq);
+}
+
 async function boot() {
   try {
     if (!navigator.gpu) {
@@ -1816,6 +2153,10 @@ async function boot() {
 
     setStatus(`加载 4DGS 资产（${ASSET.name}）…`);
     el('loadingOverlay').classList.remove('hidden');
+    let native4dError = '';
+    if (FRAMES_URL) {
+      await loadFrameSequence(FRAMES_URL);
+    } else {
     progress('download', 0.2, `加载 ${ASSET.name}`);
     // .4dgs 自有容器：单文件自带静态高斯（POS0/COV6/OPAC/SH0C）+ 原生 4D 运动学
     // （MOTN/MUT0/SGMT → toMotionBin 契约字节），无需 ONNX 推理。
@@ -1839,7 +2180,6 @@ async function boot() {
     }
     // 原生 4D 挂载失败不该把整个播放器判死刑：静态基准已经能出图，
     // 降级为「只读静态」并在状态栏说明，而不是弹致命错误框。
-    let native4dError = '';
     if (isContainer ? !!containerNative : !!ASSET.motion) {
       try {
         progress('attach', 0.8, '挂载 4D 运动学');
@@ -1850,6 +2190,7 @@ async function boot() {
         postToHost({ type: 'warn', message: native4dError });
       }
     }
+    }
     applyOrFitCamera();
     // 模型注册到 renderer/modelManager 的时刻不完全确定：加载后连打几次，覆盖晚注册
     fixModelRetry();
@@ -1858,7 +2199,7 @@ async function boot() {
     el('loadingOverlay').classList.add('hidden');
 
     const model = app.getModels?.()?.[0];
-    viewerPointCount = model?.pointCount ?? 0;
+    if (!frameSeq) viewerPointCount = model?.pointCount ?? 0;
     // 实时 SH 阶数：由 DynamicPointCloud 从实际张量通道数推导（48→deg3 / 27→deg2）。
     // 注册时机不固定，连打几次覆盖晚注册；读不到就显示 "–"，绝不写死。
     const paintShDeg = () => {
@@ -1866,6 +2207,10 @@ async function boot() {
       const ch = (globalThis as { __web4dShChannels?: number }).__web4dShChannels;
       const b = document.getElementById('shDeg');
       if (b && typeof deg === 'number') b.textContent = `deg${deg}（${ch}ch）`;
+      if (frameSeq && typeof deg === 'number') {
+        const sh = document.getElementById('assetSh');
+        if (sh) sh.textContent = `deg${deg}（${ch}ch）`;
+      }
     };
     paintShDeg();
     setTimeout(paintShDeg, 300);
@@ -1873,11 +2218,14 @@ async function boot() {
     setStatus(
       native4dError
         ? `就绪（静态基准）· 原生 4D 未挂载：${native4dError}`
-        : `就绪 · ${viewerPointCount} 个高斯基元 · 拖时间轴 / 左键拖拽视角 / 双击对准`,
+        : frameSeq
+          ? frameStatus()
+          : `就绪 · ${viewerPointCount} 个高斯基元 · 拖时间轴 / 左键拖拽视角 / 双击对准`,
       !!native4dError
     );
     applyTime(0);
     viewerReady = true; // 必须先于 ready 事件：宿主拿到 ready 就该能 seek
+    (window as any).__web4dReady = true;
     // 分段流式：首段已由上面的常规路径加载，这里只接管后续段的预取/接力
     if (SEQ_URL && native4dPC) void initSequence();
     // 把当前真实在用的变换矩阵打到控制台：倒立排查时这行就是证据
@@ -1895,6 +2243,7 @@ async function boot() {
         distance: ctl?.center ? Math.hypot(cam.positionV[0] - ctl.center[0], cam.positionV[1] - ctl.center[1], cam.positionV[2] - ctl.center[2]) : null,
       } : null;
     };
+    (window as any).__web4dCapture = (scale = 1) => captureCanvas(scale);
     if (EMBED) {
       // 内嵌模式默认禁用本地时间循环：时间由宿主每帧下发，避免双时钟打架。
       // 作品墙 iframe 无宿主 → selfplay=1 自己跑时间，否则真形变资产会静止在 t=0。

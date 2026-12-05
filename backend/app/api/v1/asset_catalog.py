@@ -328,9 +328,55 @@ def _submissions() -> list[dict]:
     for it in data.get("items", []):
         if not it.get("published"):
             continue
+        poster = _PROJECT / "models" / str(it.get("poster_rel") or "")
+        mode = it.get("mode") or "canonical"
+        if mode == "static-3dgs-sequence":
+            seq = _PROJECT / "models" / str(it.get("sequence_rel") or "")
+            first = _PROJECT / "models" / str(it.get("asset_rel") or "")
+            if not seq.is_file() or not first.is_file():
+                continue
+            q = {
+                "frames": f"/engine/models/{it['sequence_rel']}",
+                "duration": it.get("duration") or 4,
+                "name": it.get("title") or it.get("id"),
+                "orbit": "0", "fit": "1",
+            }
+            rot = it.get("rotation") or [0, 0, 0]
+            pos = it.get("position") or [0, 0, 0]
+            if any(abs(float(v)) > 1e-6 for v in rot):
+                q["rot"] = ",".join(f"{float(v):g}" for v in rot)
+            if any(abs(float(v)) > 1e-6 for v in pos):
+                q["pos"] = ",".join(f"{float(v):g}" for v in pos)
+            if abs(float(it.get("scale") or 1) - 1) > 1e-6:
+                q["scale"] = f"{float(it['scale']):g}"
+            cam = it.get("camera")
+            if (isinstance(cam, (list, tuple)) and len(cam) == 6
+                    and all(isinstance(v, (int, float)) for v in cam)):
+                q["cam"] = ",".join(f"{float(v):g}" for v in cam)
+            prev_rel = str(it.get("preview_rel") or "")
+            preview_url = (f"/engine/models/{prev_rel}"
+                           if prev_rel and (_PROJECT / "models" / prev_rel).is_file() else None)
+            out.append({
+                "id": it["id"], "group": "用户提交 · 逐帧静态 3DGS", "kind": "4dgs",
+                "renderer": "engine", "title": it.get("title") or it["id"],
+                "poster": f"/engine/models/{it['poster_rel']}" if poster.is_file() else "",
+                "preview": preview_url,
+                "created_at": it.get("created_at") or "",
+                "url": "/engine/?" + urlencode(q),
+                "duration": it.get("duration") or 0,
+                "total_seconds": it.get("duration") or 0,
+                "point_count": it.get("points"),
+                "points": f"{int(it.get('points') or 0):,} 点 · 逐帧序列",
+                "sh": {"deg": it.get("sh_deg") or 0, "coeffs": 3 * (int(it.get("sh_deg") or 0) + 1) ** 2},
+                "segments": int(it.get("frames") or 1), "sequence": f"/engine/models/{it['sequence_rel']}",
+                "mode": mode, "fix": None, "audio": "", "has_audio": False,
+                "available": True, "publishable": True,
+                "source": it.get("description") or "本机提交 · 逐帧静态 3DGS",
+                "license": "用户声明已授权 · 仅本机展示",
+            })
+            continue
         asset = _PROJECT / "models" / str(it.get("asset_rel") or "")
         motion = _PROJECT / "models" / str(it.get("motion_rel") or "")
-        poster = _PROJECT / "models" / str(it.get("poster_rel") or "")
         if not asset.is_file() or not motion.is_file():
             continue
         q = {
@@ -338,8 +384,7 @@ def _submissions() -> list[dict]:
             "motion": f"/engine/models/{it['motion_rel']}",
             "duration": it.get("duration") or 4,
             "name": it.get("title") or it.get("id"),
-            "orbit": "0",
-            "fit": "1",
+            "orbit": "0", "fit": "1",
         }
         rot = it.get("rotation") or [0, 0, 0]
         pos = it.get("position") or [0, 0, 0]
@@ -354,12 +399,10 @@ def _submissions() -> list[dict]:
                 and all(isinstance(v, (list, tuple)) and len(v) == 3 for v in bbox)):
             q["bbox"] = ",".join(f"{float(v):g}" for v in (*bbox[0], *bbox[1]))
         out.append({
-            "id": it["id"],
-            "group": "用户提交 · 4DGS",
-            "kind": "4dgs",
-            "renderer": "engine",
-            "title": it.get("title") or it["id"],
+            "id": it["id"], "group": "用户提交 · 4DGS", "kind": "4dgs",
+            "renderer": "engine", "title": it.get("title") or it["id"],
             "poster": f"/engine/models/{it['poster_rel']}" if poster.is_file() else "",
+            "created_at": it.get("created_at") or "",
             "url": "/engine/?" + urlencode(q),
             "duration": it.get("duration") or 0,
             "point_count": it.get("points"),
@@ -418,8 +461,10 @@ def asset_catalog(renderer: str = "", all: int = 0, publishable: int = 0) -> dic
     for x in items:
         x["wall_enabled"] = x["id"] not in disabled
         # 悬浮预览缺省为 null：没生成的资产退回静态海报，不让卡片空白。
+        # 提交资产的 preview 已由资产目录给出（/engine/models/…preview.webp），不要覆盖。
         preview = _PREVIEWS / f"{x['id']}.webp"
-        x["preview"] = f"/previews/{x['id']}.webp" if preview.exists() else None
+        if not x.get("preview"):
+            x["preview"] = f"/previews/{x['id']}.webp" if preview.exists() else None
     if renderer in ("engine", "three", "iframe"):
         items = [x for x in items if x["renderer"] == renderer]
     if publishable:

@@ -63,6 +63,8 @@ export class App {
   private gpu: WebGPUContext | null = null;
   private renderer: GaussianRenderer | null = null;
   private uiController: UIController;
+  /** Mode C 后台预载：默认开；预载期间关闭，避免连续掀开首屏遮罩 */
+  private loadingUiEnabled = true;
   
   // Managers
   private modelManager: ModelManager;
@@ -488,9 +490,18 @@ export class App {
   }
 
   /**
+   * 逐帧序列后台预载时静默：加载器仍走同一回调，但不反复掀开首屏遮罩。
+   */
+  public setLoadingUIEnabled(enabled: boolean): void {
+    this.loadingUiEnabled = enabled;
+    if (!enabled) this.showLoading(false);
+  }
+
+  /**
    * Show loading overlay
    */
   private showLoading(show: boolean, text?: string, pct?: number): void {
+    if (!this.loadingUiEnabled) return;
     if (!this.dom.loadingOverlay) return;
     
     setHidden(this.dom.loadingOverlay, !show);

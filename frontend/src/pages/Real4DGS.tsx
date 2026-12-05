@@ -51,6 +51,10 @@ type CatalogItem = {
   segments: number; available: boolean; wall_enabled: boolean;
   audio?: string; has_audio?: boolean; source?: string; license?: string;
   sequence?: string | null; total_seconds?: number; sequence_error?: string | null;
+  /** 用户提交时间（ISO）；用于网格“最新在前”排序，内置资产为空。 */
+  created_at?: string;
+  mode?: string;
+  preview?: string | null;
 };
 type Visibility = { disabled: string[]; valid_total: number; shown: number; enabled?: boolean };
 
@@ -172,6 +176,9 @@ export default function Real4DGS() {
         const id = `dv-${c.slug}`;
         if (!known.has(id)) merged.push(decorate(syntheticFromCase(c), c, true));
       }
+      // 网格降序：用户提交按 created_at 最新在前；内置资产无时间，保持原顺序跟在后面。
+      const ts = (x: CatalogItem) => Date.parse(x.created_at || "") || 0;
+      merged.sort((a, b) => ts(b) - ts(a));
       setItems(cases);
       setCatalog(merged);
       setVisibility(visRes.data);
@@ -262,8 +269,6 @@ export default function Real4DGS() {
     );
   }, [catalog, group, q]);
 
-  const ready = items.filter((i) => i.onnx).length;
-
   const toggleButton = (r: UnifiedAsset) => {
     const on = r.wall_enabled;
     return (
@@ -291,28 +296,31 @@ export default function Real4DGS() {
           href={r.playUrl}
           target="_blank"
           rel="noreferrer"
-          className={`flex items-center gap-1 rounded bg-emerald-400/15 px-2 py-1 text-emerald-300 hover:bg-emerald-400/25`}
-          title="在引擎 / 原厂播放器中打开"
+          aria-label="播放"
+          className={`flex items-center rounded bg-emerald-400/15 p-1.5 text-emerald-300 hover:bg-emerald-400/25`}
+          title="播放：在引擎 / 原厂播放器中打开"
         >
-          <Play size={12} /> 播放
+          <Play size={13} />
         </a>
       )}
       {r.caseInfo && (
         r.caseInfo.has_source ? (
           <button
             onClick={() => void startJob("build", r.caseInfo as RealCase)}
-            className="flex items-center gap-1 rounded bg-amber-400/15 px-2 py-1 text-amber-300 hover:bg-amber-400/25"
-            title="解码 + SH 转码 + 生成引擎 ONNX（约 1–3 分钟）"
+            aria-label="转码"
+            className="flex items-center rounded bg-amber-400/15 p-1.5 text-amber-300 hover:bg-amber-400/25"
+            title="转码：解码 + SH 转码 + 生成引擎 ONNX（约 1–3 分钟）"
           >
-            <Hammer size={12} /> 转码
+            <Hammer size={13} />
           </button>
         ) : (
           <button
             onClick={() => void startJob("fetch", r.caseInfo as RealCase)}
-            className="flex items-center gap-1 rounded bg-sky-400/15 px-2 py-1 text-sky-300 hover:bg-sky-400/25"
-            title="从 4DV 官方公开 demo 补下高清档（Range 续传，断点可重跑）"
+            aria-label="下载"
+            className="flex items-center rounded bg-sky-400/15 p-1.5 text-sky-300 hover:bg-sky-400/25"
+            title="下载：从 4DV 官方公开 demo 补下高清档（Range 续传，断点可重跑）"
           >
-            <Download size={12} /> 下载
+            <Download size={13} />
           </button>
         )
       )}
@@ -332,15 +340,7 @@ export default function Real4DGS() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader
-        title="真实 4DGS 资产库"
-        description={
-          <>
-            统一目录 <b className="text-emerald-300">{catalog.length}</b> 项 · 4DV 可渲染{" "}
-            <b className="text-emerald-300">{ready}</b>/{items.length} · 卡片墙看效果，技术清单看转码字段。
-          </>
-        }
-      />
+      <PageHeader title="真实 4DGS 资产库" />
 
       {err && (
         <div className="mt-3 flex items-center gap-2 rounded-lg bg-rose-400/10 px-3 py-2 text-xs text-rose-300">
@@ -449,15 +449,19 @@ export default function Real4DGS() {
                       </span>
                       {toggleButton(r)}
                     </div>
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent px-3 pb-2 pt-8">
-                      <div className="truncate text-sm font-medium text-white drop-shadow" title={r.title}>{r.name}</div>
-                      <div className="truncate text-[10px] text-mist-200/80">
-                        {[r.points, r.durationLabel, r.shLabel, r.sourceLabel]
-                          .filter((x) => x && x !== "—").join(" · ") || "暂无转码信息"}
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/85 to-transparent px-3 pb-2 pt-8">
+                      <div className="flex items-end justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-medium text-white drop-shadow" title={r.title}>{r.name}</div>
+                          <div className="truncate text-[10px] text-mist-200/80">
+                            {[r.points, r.durationLabel]
+                              .filter((x) => x && x !== "—").join(" · ") || "暂无转码信息"}
+                          </div>
+                        </div>
+                        <div className="shrink-0 pb-0.5">{actionButtons(r)}</div>
                       </div>
                     </div>
                   </div>
-                  <div className="flex justify-end p-2 pt-0">{actionButtons(r)}</div>
                 </article>
               );
             })}

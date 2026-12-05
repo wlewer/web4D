@@ -417,8 +417,9 @@ export interface AssetInfo {
   /** 资产时域长度（秒） */
   duration: number;
   name: string;
-  /** 'native4d' = GPU 求值；'static' = 只有静态基准（原生 4D 挂载失败时的降级） */
-  backend: 'native4d' | 'static';
+  /** 'native4d' = GPU 求值；'static' = 只有静态基准（原生 4D 挂载失败时的降级）；
+   *  'static-3dgs-sequence' = Mode C 逐帧静态 3DGS，按时间轴切换可见帧 */
+  backend: 'native4d' | 'static' | 'static-3dgs-sequence';
 }
 
 export interface ViewerReady {
@@ -605,7 +606,11 @@ export function validateAssetInfo(raw: unknown): AssetInfo | null {
   if (!isPlainObject(raw)) return null;
   if (typeof raw.main !== 'string' || !raw.main) return null;
   if (!isFiniteNumber(raw.duration) || raw.duration <= 0) return null;
-  const backend = raw.backend === 'native4d' ? 'native4d' : 'static';
+  const backend = raw.backend === 'native4d'
+    ? 'native4d'
+    : raw.backend === 'static-3dgs-sequence'
+      ? 'static-3dgs-sequence'
+      : 'static';
   const out: AssetInfo = {
     main: raw.main,
     duration: raw.duration,
@@ -660,6 +665,16 @@ export function buildViewerUrl(base: string, opts: {
   duration: number;
   fix?: FixKey;
   hostOrigin?: string;
+  /** 分段流式清单（v1）；播放器会按清单 URL 解析段路径，可传签名 URL */
+  seq?: string;
+  subs?: string;
+  audio?: string;
+  /** 单段窗口秒数（清单不可用时的回退窗口） */
+  window?: number;
+  count?: string;
+  cam?: [number, number, number];
+  sh?: string;
+  orbit?: boolean;
 }): string {
   const url = new URL(base, typeof location !== 'undefined' ? location.href : 'http://localhost/');
   const q = url.searchParams;
@@ -668,6 +683,14 @@ export function buildViewerUrl(base: string, opts: {
   if (opts.motion) q.set('motion', opts.motion);
   q.set('duration', String(opts.duration));
   if (opts.fix) q.set('fix', opts.fix);
+  if (opts.seq) q.set('seq', opts.seq);
+  if (opts.subs) q.set('subs', opts.subs);
+  if (opts.audio) q.set('audio', opts.audio);
+  if (opts.window && opts.window > 0) q.set('window', String(opts.window));
+  if (opts.count) q.set('count', opts.count);
+  if (opts.cam) q.set('cam', opts.cam.join(','));
+  if (opts.sh) q.set('sh', opts.sh);
+  if (opts.orbit !== undefined) q.set('orbit', opts.orbit ? '1' : '0');
   if (opts.hostOrigin) q.set('hostOrigin', opts.hostOrigin);
   return url.toString();
 }

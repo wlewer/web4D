@@ -10,15 +10,21 @@ type CatalogItem = {
   segments: number; fix?: string | null; audio?: string; has_audio?: boolean; source?: string; license?: string;
   window_seconds?: number; total_seconds?: number; sequence?: string | null;
   sequence_error?: string | null;
+  /** static-3dgs-sequence = Mode C 逐帧静态 3DGS（非 canonical 拟合） */
+  mode?: string;
+  /** 用户提交时间（ISO）；最新在前排序用 */
+  created_at?: string;
   available: boolean;
   /** 完整档（full/）标记：与普通 80 万点档区分。 */
   full?: boolean;
   /** 资产库展示开关；缺省视为 true（后端旧版降级时作品墙不空白）。 */
   wall_enabled?: boolean;
+  /** 悬浮 5 秒预览（同源 animated WebP）；无则只显示静态海报。 */
+  preview?: string | null;
 };
 type Card = {
   id: string; name: string; searchKey: string; group: string; kind: "4dgs" | "avatar" | "stream"; renderer: "engine" | "iframe";
-  poster: string; url: string; meta: string; chips: { label: string; tone: ChipTone }[];
+  poster: string; preview: string | null; url: string; meta: string; chips: { label: string; tone: ChipTone }[];
   full?: boolean;
 };
 
@@ -44,6 +50,9 @@ export default function Wall() {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<"all" | "4dgs" | "avatar" | "stream">("all");
   const [active, setActive] = useState<string | null>(null);
+  // 悬浮动态预览：同一时刻只允许一张卡播放，5 秒后自动退回海报；离开立即卸载。
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [previewDone, setPreviewDone] = useState<string | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -58,6 +67,8 @@ export default function Wall() {
         if (!alive) return;
         const out: Card[] = (data.items ?? [])
           .filter((x) => x.available && x.wall_enabled !== false && x.renderer !== "three")
+          // 最新提交在前；内置资产 created_at 为空，稳定保持原顺序排在后面。
+          .sort((a, b) => (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0))
           .map((x) => {
           const deg = x.sh?.deg;
           const isIframe = x.renderer === "iframe";
@@ -78,10 +89,17 @@ export default function Wall() {
             kind: isIframe ? "stream" : x.kind === "avatar" ? "avatar" : "4dgs",
             renderer: isIframe ? "iframe" : "engine",
             poster: x.poster,
+            preview: x.preview ?? null,
             url,
             full: !!x.full,
             meta: isIframe
               ? [x.points, "原厂 PlayCanvas 渲染", x.has_audio ? "有原声" : "官方无原声"].filter(Boolean).join(" · ")
+              : (x.mode === "static-3dgs-sequence"
+              ? [
+                  x.points,
+                  deg ? `deg${deg} SH` : "DC",
+                  `${x.segments} 帧 · 逐帧 3DGS · ${Number(x.duration || x.total_seconds || 0).toFixed(1)}s`,
+                ].filter(Boolean).join(" · ")
               : (x.sequence
               ? [
                   x.points,
@@ -97,7 +115,7 @@ export default function Wall() {
                   x.segments > 1 && Number(x.total_seconds || 0) > Number(x.duration || 0)
                     ? `全片 ${Number(x.total_seconds).toFixed(1)}s` : "",
                   x.sequence_error ? "清单异常" : "",
-                ].filter(Boolean).join(" · ")),
+                ].filter(Boolean).join(" · "))),
             chips: isIframe
               ? [
                   ...(x.has_audio
@@ -107,7 +125,9 @@ export default function Wall() {
                   { label: "真实采集 4DGS", tone: "green" as const },
                 ]
               : [
-                  x.full
+                  x.mode === "static-3dgs-sequence"
+                    ? { label: "逐帧 3DGS · 非拟合", tone: "green" as const }
+                    : x.full
                     ? { label: "完整档 · 实验", tone: "amber" as const }
                     : x.kind === "avatar"
                     ? { label: "骨骼高斯 · 非自由视角", tone: "violet" as const }
@@ -135,6 +155,13 @@ export default function Wall() {
   }, [cards, q, kind]);
 
   const activeCard = cards.find((c) => c.id === active) ?? null;
+
+  /** 5 秒上限：超时后隐藏动画层，鼠标不动也退回海报；重新移入会重播。 */
+  useEffect(() => {
+    if (!hoverId) return;
+    const t = window.setTimeout(() => setPreviewDone(hoverId), 5000);
+    return () => window.clearTimeout(t);
+  }, [hoverId]);
 
   const close = useCallback(() => setActive(null), []);
 
@@ -212,8 +239,12 @@ export default function Wall() {
           <button
             key={c.id}
             onClick={() => setActive(c.id)}
+            onMouseEnter={() => { setHoverId(c.id); setPreviewDone(null); }}
+            onMouseLeave={() => { setHoverId(null); setPreviewDone(null); }}
+            onFocus={() => { setHoverId(c.id); setPreviewDone(null); }}
+            onBlur={() => { setHoverId(null); setPreviewDone(null); }}
             className="group overflow-hidden rounded-xl border border-white/5 bg-white/[0.03] text-left transition-colors hover:border-primary/40"
-            title={`${c.group} · ${c.meta}`}
+            title={`${c.group} · ${c.meta} · 悬浮看 5 秒动态`}
           >
             <div className="relative aspect-[4/3] w-full bg-black">
               {c.poster ? (
@@ -221,8 +252,22 @@ export default function Wall() {
               ) : (
                 <div className="flex h-full items-center justify-center text-[11px] text-mist-200/40">无海报</div>
               )}
+              {/* 悬浮动态预览：只有命中卡挂载 animated WebP，5 秒后自动退回海报，离开即卸载 */}
+              {hoverId === c.id && c.preview && previewDone !== c.id && (
+                <>
+                  <img
+                    src={c.preview}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                  />
+                  <span className="pointer-events-none absolute right-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-mist-200 backdrop-blur">
+                    5s 动态
+                  </span>
+                </>
+              )}
               {/* 标题与标识全叠在海报上，不再单独占一行 div */}
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent px-3 pb-2.5 pt-8">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent px-3 pb-2.5 pt-8">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-sm font-medium text-white drop-shadow">{c.name}</span>
                   <Chip tone={c.kind === "avatar" ? "muted" : "green"}>4DGS</Chip>

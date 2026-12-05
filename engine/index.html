@@ -159,6 +159,36 @@
   .drawer[open] > summary { margin-bottom: 10px; }
   .drawer .drawer-body { padding-bottom: 4px; }
   .drawer .hint { margin-bottom: 8px; }
+
+  /* 3D→4D 两阶段进度：先告诉用户“现在已经能看到 3D”，再展示 4D 预载进度 */
+  .stage-hud {
+    position: absolute; left: 18px; bottom: 18px; width: 288px; z-index: 30;
+    padding: 12px 13px 11px; border-radius: 14px; pointer-events: none;
+    background: rgba(12, 15, 22, .86); border: 1px solid rgba(120, 140, 190, .22);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, .45);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    font-size: 11px; color: #c9d2e6; transition: opacity .45s ease, transform .45s ease;
+  }
+  .stage-hud[hidden] { display: none; }
+  .stage-hud.complete { border-color: rgba(74, 222, 128, .4); }
+  .stage-hud.fading { opacity: 0; transform: translateY(6px); }
+  .stage-hud-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+  .stage-hud-head b { color: #e8ecf7; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+  .stage-hud-head span { color: #7ee0c3; font-size: 10px; }
+  .stage-item { margin-top: 7px; }
+  .stage-item-head { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+  .stage-item-head .name { color: #dfe6f5; font-weight: 600; }
+  .stage-item-head .num { margin-left: auto; font-variant-numeric: tabular-nums; color: #8d98b2; }
+  .stage-tick { width: 14px; height: 14px; display: grid; place-items: center; border-radius: 50%; background: rgba(74, 222, 128, .16); color: #4ade80; font-size: 9px; font-weight: 700; }
+  .stage-spin { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(167, 139, 250, .25); border-top-color: #a78bfa; animation: stage-spin .9s linear infinite; }
+  @keyframes stage-spin { to { transform: rotate(360deg); } }
+  .stage-track { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+  .stage-fill { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #8b5cf6, #22d3ee); transition: width .3s ease; }
+  .stage-fill.done { background: linear-gradient(90deg, #22c55e, #4ade80); }
+  .stage-hint { margin-top: 9px; color: #8d98b2; line-height: 1.45; font-size: 10px; }
+  .stage-hud.complete .stage-hint { color: #86efac; }
+  body.embed .stage-hud { left: 10px; bottom: 10px; width: 250px; transform: scale(.92); transform-origin: left bottom; }
+  body.embed .stage-hud.fading { transform: scale(.92) translateY(6px); }
 </style>
 <script>
 // Chrome/Dawn 不允许同一 GPUAdapter 多次 requestDevice。
@@ -196,11 +226,35 @@
     </div>
   </div>
 
+  <div id="stageHud" class="stage-hud" hidden>
+    <div class="stage-hud-head">
+      <b>加载进度</b>
+      <span id="stageState">3D 就绪 · 4D 载入中</span>
+    </div>
+    <div class="stage-item">
+      <div class="stage-item-head">
+        <span class="stage-tick">✓</span>
+        <span class="name">3D 模型</span>
+        <span class="num" id="stage3dInfo">已就绪</span>
+      </div>
+      <div class="stage-track"><i class="stage-fill done" style="width:100%"></i></div>
+    </div>
+    <div class="stage-item">
+      <div class="stage-item-head">
+        <span class="stage-spin" id="stage4dSpin"></span>
+        <span class="name">4D 序列</span>
+        <span class="num" id="stage4dInfo">0/0</span>
+      </div>
+      <div class="stage-track"><i class="stage-fill" id="stage4dFill" style="width:0%"></i></div>
+    </div>
+    <div class="stage-hint" id="stageHint">现在看到的是 3D 静帧；4D 预载完成后自动播放</div>
+  </div>
+
   <div class="ui-container">
     <div class="top-bar">
       <h1 class="title">web4D · <em>4D 高斯渲染器</em></h1>
       <div class="stats">
-        <span class="badge">WebGPU + ONNX Runtime</span>
+        <span class="badge" id="backendBadge">WebGPU + ONNX Runtime</span>
         <span>FPS: <b id="fps">0</b></span>
         <span>高斯基元: <b id="pointCount">0</b></span>
         <span title="实际生效的球谐阶数（由加载张量的通道数实时推导）">SH: <b id="shDeg">–</b></span>
@@ -225,12 +279,12 @@
 
       <div class="panel-section">
         <h3>资产与数据源</h3>
-        <div class="source-note">
+        <div class="source-note" id="sourceNote">
           <div>真实采集 = 4DV <span class="mono">.c.ply</span> 解码转码，<b>非贴图 / 视频</b></div>
           <div><b>real / strict</b>：12 万点降级采样 → 易碎片、拉丝</div>
           <div><b>hq / wedding4d</b>：40 万点去降级全量</div>
         </div>
-        <div class="row" style="margin-bottom:8px">
+        <div class="row" id="assetSelectRow" style="margin-bottom:8px">
           <select id="assetSelect" class="grow" title="切换 4DGS 资产">
             <option value="proc">4DGS · 程序化合成（验证用）</option>
             <option value="real">4DGS · 4DV 婚礼人物（降级对照）</option>
@@ -253,7 +307,7 @@
           <span>模型</span><span class="mono" id="assetName">web4d-4dgs.onnx</span>
           <span>表示</span><span id="assetCount">24,000 个时空高斯基元</span>
           <span>球谐</span><span id="assetSh">–</span>
-          <span>推理</span><span>每帧 ONNX → fp16 高斯参数</span>
+          <span>推理</span><span id="assetInfer">每帧 ONNX → fp16 高斯参数</span>
           <span>渲染</span><span>WebGPU 并行排序 + Splatting</span>
           <span>来源</span><span id="assetSource">Visionary (Apache-2.0)</span>
         </div>
