@@ -3,7 +3,7 @@
 
 素材来源：
   1. 4DV 官方公开 demo 的 webm（本机已有，YouTube 式 2D 预览，但能看出真实运动）
-  2. Gracia detail.previews[].videoPreviewLink（小体积官方预览 MP4，下载到 runtime/gracia/previews，运行时同源）
+  2. Gracia detail.previews[].videoPreviewLink（小体积官方预览 MP4，下载到 models/sources/gracia/previews，运行时同源）
   3. 其余资产（Visionary 合成 / 缺预览案例）用本地海报做轻微推拉动画兜底，明确标 kind=poster
 
 流程：下载 Gracia 预览 → 写 sources.json → Playwright 同源抽 12 帧 → PIL 合成 5s animated WebP。
@@ -22,13 +22,15 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "backend"))
 from gracia_fetch import _req, detail  # noqa: E402
+from app.core.asset_paths import ASSET_PATHS  # noqa: E402
 
 API = "http://127.0.0.1:5180"
-OUT = ROOT / "frontend/public/previews"
+OUT = ASSET_PATHS["previews"]
 FRAMES = ROOT / "verify/out/tmp/preview-frames"
 TMP = ROOT / "verify/out/tmp"
-GRACIA_VID = ROOT / "runtime/gracia/previews"
+GRACIA_VID = ASSET_PATHS["gracia"] / "previews"
 
 # 4DV 官方预览 webm：优先用小体积版本；jazz 无独立 webm，走海报微动兜底。
 DV_VIDEO = {
@@ -56,12 +58,13 @@ def gracia_sources() -> dict[str, str]:
     out: dict[str, str] = {}
     GRACIA_VID.mkdir(parents=True, exist_ok=True)
     jobs: list[tuple[str, str]] = []
-    mint = json.loads((ROOT / "runtime/gracia/mint-assets.json").read_text(encoding="utf-8"))
+    mint = json.loads((ASSET_PATHS["gracia"] / "mint-assets.json").read_text(encoding="utf-8"))
     for x in mint:
-        if x.get("available") is False:
+        # 只处理已实际下载的整包；on-the-court / amy-may 等仅登记项不浪费流量与磁盘。
+        if x.get("available") is False or not (ASSET_PATHS["gracia"] / x["file"]).exists():
             continue
         jobs.append((f"mint-{x['id']}", x["contentId"]))
-    for x in json.loads((ROOT / "runtime/gracia/demos.json").read_text(encoding="utf-8")):
+    for x in json.loads((ASSET_PATHS["gracia"] / "demos.json").read_text(encoding="utf-8")):
         jobs.append((f"gracia-{x['streamingId']}", x["id"]))
 
     for cid_key, content_id in jobs:
