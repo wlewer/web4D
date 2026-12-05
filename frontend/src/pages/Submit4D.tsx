@@ -26,6 +26,10 @@ const natural = (a: File, b: File) => {
   const nb = Number((b.name.match(/\d+/g) || []).pop() || 0);
   return na - nb || a.name.localeCompare(b.name);
 };
+/** 从动作文件夹名生成可编辑的作品名：RobotExpressive-S07_Dance_12fps → RobotExpressive S07 Dance */
+const prettyTitle = (name: string) =>
+  name.replace(/_([0-9]+(?:\.[0-9]+)?)fps$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim() || name;
+
 /** Mode C 标准：1s=13 帧（默认），2s=25 帧（例外）。 */
 const staticFrameHint = (n: number) => {
   if (n === 13) return "标准 1s 动作 · 13 帧";
@@ -206,6 +210,11 @@ export default function Submit4D() {
   }, [staticMode, effectiveFps, fps]);
 
   function addGroups(groups: { name: string; files: File[] }[]) {
+    // 选完文件夹自动带出可编辑的作品名；只填空值，不覆盖用户已输入
+    if (!title.trim()) {
+      const first = groups.find((g) => g.files.length && !/^动作/.test(g.name));
+      if (first) setTitle(prettyTitle(first.name));
+    }
     setActions((prev) => {
       const names = new Set(prev.map((a) => a.name));
       return [
@@ -541,8 +550,9 @@ export default function Submit4D() {
               className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40 ${valid ? "bg-white/10" : "bg-violet-500 hover:bg-violet-400"}`}
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-              {busy ? (phase === "uploading" ? `上传中 ${uploadPct}%` : "构建中…") : valid ? "请先处理上方提示" : "提交并开始构建"}
+              {busy ? (phase === "uploading" ? `上传中 ${uploadPct}%` : "构建中…") : "提交并开始构建"}
             </button>
+            {valid && <div className="text-center text-[10px] text-white/35">还差：{valid}；补齐后按钮自动可用</div>}
           </div>
         </div>
 
