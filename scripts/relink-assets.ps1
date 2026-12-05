@@ -14,6 +14,7 @@ function Resolve-Asset([string]$value, [string]$envName, [string]$fallback) {
   return [System.IO.Path]::GetFullPath((Join-Path $root $raw))
 }
 
+if (-not (Test-Path -LiteralPath (Join-Path $root "runtime"))) { New-Item -ItemType Directory -Path (Join-Path $root "runtime") | Out-Null }
 $targets = @{
   "runtime\4dv"          = Resolve-Asset $cfg.dv "WEB4D_DV_DIR" "models/sources/4dv"
   "runtime\gracia"       = Resolve-Asset $cfg.gracia "WEB4D_GRACIA_DIR" "models/sources/gracia"
