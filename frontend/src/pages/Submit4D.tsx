@@ -355,9 +355,19 @@ export default function Submit4D() {
   return (
     <div className="h-full overflow-y-auto px-6 py-3 text-white scrollbar-hide">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <h1 className="text-lg font-semibold tracking-wide">4D 资产提交</h1>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <h1 className="shrink-0 text-lg font-semibold tracking-wide">4D 资产提交</h1>
+          {job ? (
+            <div className="flex min-w-[200px] max-w-xl flex-1 items-center gap-2">
+              <div className="h-1.5 min-w-[60px] flex-1 overflow-hidden rounded bg-white/10">
+                <div className="h-full bg-violet-400 transition-all" style={{ width: `${Math.round((job.progress || 0) * 100)}%` }} />
+              </div>
+              <span className="shrink-0 text-[10px] text-white/45">{job.status} · {Math.round((job.progress || 0) * 100)}%</span>
+              {!busy && <button onClick={startNew} className="shrink-0 text-[11px] text-white/45 hover:text-white">新建提交</button>}
+              {allPublished && <Link to="/wall" className="shrink-0 text-[11px] text-emerald-300 hover:text-emerald-200">查看作品墙</Link>}
+            </div>
+          ) : <div className="flex-1" />}
+          <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
           {stepItems.map((s, i) => {
             const done = s.done;
             const current = !done && i === currentStep;
@@ -559,39 +569,15 @@ export default function Submit4D() {
         </div>
         )}
 
-        {job && (
-          <div className="glass rounded-2xl p-4">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-medium">构建任务 · {job.title}</div>
-              <div className="flex items-center gap-3 text-[11px] text-white/45">
-                {!busy && <button onClick={startNew} className="text-white/45 hover:text-white">新建提交</button>}
-                {allPublished && <Link to="/wall" className="text-emerald-300 hover:text-emerald-200">查看作品墙</Link>}
-                <span>{job.status} · {Math.round((job.progress || 0) * 100)}%</span>
-              </div>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded bg-white/10"><div className="h-full bg-violet-400 transition-all" style={{ width: `${Math.round((job.progress || 0) * 100)}%` }} /></div>
-            <div className="mt-3 space-y-1.5">
-              {(job.actions || []).map((a: any, i: number) => (
-                <div key={i} className="flex items-center gap-2 text-xs">
-                  {a.status === "succeeded" ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" /> : a.status === "failed" ? <AlertCircle className="h-3.5 w-3.5 text-red-300" /> : <Loader2 className="h-3.5 w-3.5 animate-spin text-white/40" />}
-                  <span className="w-40 truncate text-white/70">{a.name}</span>
-                  <span className="text-white/40">{a.message}</span>
-                </div>
-              ))}
-            </div>
-            {job.status !== "running" && job.status !== "queued" && !(job.results || []).length && (
-              <div className="mt-3 text-[11px] text-rose-300">没有成功动作，请查看上方错误。</div>
-            )}
+        {job && !busy && !(job.results || []).length && (
+          <div className="mb-2 rounded-lg border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+            构建失败：{job.message || "没有成功动作，请查看日志"}
           </div>
         )}
 
         {!!job?.results?.length && (
-          <div className="glass mt-3 rounded-2xl p-4">
-            <div className="mb-1 text-sm font-medium">动作预览与朝向纠正</div>
-            <div className="mb-3 text-[11px] leading-5 text-white/45">
-              拖到满意视角后点“确认上墙”，镜头会保存为海报与开场取景。
-            </div>
-            <div className="grid gap-4">
+          <div className="glass mt-2 overflow-hidden rounded-2xl">
+            <div className="grid gap-2 p-2">
               {job.results.map((it: any) => {
                 const pose = poses[it.id] || { rot: [0, 0, 0], pos: [0, 0, 0], scale: 1 };
                 const ok = published[it.id];
